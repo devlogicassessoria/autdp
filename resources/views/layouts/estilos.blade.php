@@ -46,6 +46,17 @@
     .totais { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
     .total { background:var(--cartao); color:var(--texto); border:1px solid var(--borda); text-align:left; font-size:13px; }
     .total b { display:block; font-size:20px; }
+    a.total, div.total { text-decoration:none; padding:7px 14px; border-radius:6px; min-width:120px; }
+    .legenda { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--suave); margin-bottom:8px; }
+    .legenda i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+    .barra { display:flex; height:12px; border-radius:6px; overflow:hidden; background:#eceef2; }
+    .barra span { display:block; height:100%; }
+    .barra .s-concluida, .legenda .s-concluida { background:var(--verde); }
+    .barra .s-em_andamento, .legenda .s-em_andamento { background:var(--azul); }
+    .barra .s-aguardando_documentacao, .legenda .s-aguardando_documentacao { background:#d99a1e; }
+    .barra .s-pendente, .legenda .s-pendente { background:#b8bfcc; }
+    .barra .s-suspensa, .legenda .s-suspensa { background:#7a5bb0; }
+    .barra .s-em_atraso, .legenda .s-em_atraso { background:var(--vermelho); }
     .total.ativo { outline:2px solid var(--azul); }
     .rolagem { overflow-x:auto; }
     table.quadro td, table.quadro th { padding:4px 6px; }

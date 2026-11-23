@@ -90,6 +90,12 @@ class Rotinas extends Component
     {
         Gate::authorize('viewAny', Competencia::class);
         $this->competenciaId = $competencia->id;
+
+        // Link do Painel: /competencias/{id}/rotinas?atividade=ID abre a atividade (se for desta competência).
+        $atividade = request()->integer('atividade');
+        if ($atividade > 0 && Registro::query()->where('competencia_id', $competencia->id)->whereKey($atividade)->exists()) {
+            $this->abrir($atividade);
+        }
     }
 
     public function updated(string $propriedade): void
@@ -221,9 +227,7 @@ class Rotinas extends Component
                 fn (Builder $q) => $q->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings()))
             ->when($this->situacao !== '' && $this->situacao !== Indicadores::AGUARDANDO_VALIDACAO,
                 fn (Builder $q) => $q->whereRaw('('.Indicadores::situacaoSql().') = ?', [$this->hoje(), $this->situacao]))
-            ->when($this->responsavel === 'eu', fn (Builder $q) => $q->where('r.responsavel_id', auth()->id()))
-            ->when($this->responsavel === 'nenhum', fn (Builder $q) => $q->whereNull('r.responsavel_id'))
-            ->when(ctype_digit($this->responsavel), fn (Builder $q) => $q->where('r.responsavel_id', (int) $this->responsavel));
+            ->tap(fn (Builder $q) => Indicadores::filtrarResponsavel($q, $this->responsavel === 'eu' ? (string) auth()->id() : $this->responsavel));
     }
 
     private function temFiltroDeCelula(): bool

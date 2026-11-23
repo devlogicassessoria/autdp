@@ -3,6 +3,7 @@
 namespace App\Domain\Rotinas;
 
 use App\Domain\Prazos\Situacao;
+use Illuminate\Database\Query\Builder;
 
 /**
  * Expressões SQL das situações calculadas (nunca gravadas), sobre dp.registros com alias "r".
@@ -40,5 +41,15 @@ final class Indicadores
     public static function aguardandoValidacaoBindings(): array
     {
         return [self::ETAPA_ENVIADA_VALIDACAO, self::ETAPA_VALIDADA];
+    }
+
+    /**
+     * Filtro de responsável sobre dp.registros "r": '' todos · 'nenhum' · id do usuário. Outros valores: sem filtro.
+     */
+    public static function filtrarResponsavel(Builder $q, string $filtro): Builder
+    {
+        return $q
+            ->when($filtro === 'nenhum', fn (Builder $q) => $q->whereNull('r.responsavel_id'))
+            ->when(ctype_digit($filtro), fn (Builder $q) => $q->where('r.responsavel_id', (int) $filtro));
     }
 }

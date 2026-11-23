@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Middleware\UsuarioAtivo;
 use App\Livewire\Competencias;
+use App\Livewire\Painel;
 use App\Livewire\Rotinas;
 use App\Models\Competencia;
 use Illuminate\Support\Facades\Route;
@@ -18,10 +19,14 @@ Route::middleware(['auth', UsuarioAtivo::class])->group(function () {
     Route::livewire('/competencias', Competencias::class)->name('competencias');
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
-    // Atalho: competência aberta mais recente (ou a última, se todas estiverem fechadas).
-    Route::get('/rotinas', function () {
-        $competencia = Competencia::query()->orderByRaw("status = 'aberta' DESC")->orderByDesc('referencia')->first();
+    Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');
 
-        return $competencia ? redirect()->route('rotinas', $competencia) : redirect()->route('competencias');
-    })->name('rotinas.atual');
+    // Atalhos: competência aberta mais recente (ou a última, se todas estiverem fechadas).
+    foreach (['rotinas', 'painel'] as $tela) {
+        Route::get("/{$tela}", function () use ($tela) {
+            $competencia = Competencia::query()->orderByRaw("status = 'aberta' DESC")->orderByDesc('referencia')->first();
+
+            return $competencia ? redirect()->route($tela, $competencia) : redirect()->route('competencias');
+        })->name("{$tela}.atual");
+    }
 });
