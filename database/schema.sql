@@ -24,7 +24,8 @@ CREATE TABLE dp.usuarios (
     password      varchar(255) NOT NULL,
     remember_token varchar(100),
     created_at    timestamptz NOT NULL DEFAULT now(),
-    updated_at    timestamptz NOT NULL DEFAULT now()
+    updated_at    timestamptz NOT NULL DEFAULT now(),
+    deve_trocar_senha boolean NOT NULL DEFAULT false   -- senha provisória: troca obrigatória no próximo acesso
 );
 
 -- ---------------------------------------------------------------- cadastro

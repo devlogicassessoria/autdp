@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Historico;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -27,13 +28,18 @@ class UsuarioGerenteSeeder extends Seeder
             return;
         }
 
-        User::create([
+        $u = User::create([
             'nome' => config('dp.gerente.nome'),
             'email' => $email,
             'papel' => User::PAPEL_GERENTE,
             'analista' => false,
             'ativo' => true,
             'password' => $senha,
+            // A senha ficou no .env: troca obrigatória no primeiro acesso (depois, apague-a do .env).
+            'deve_trocar_senha' => true,
         ]);
+        Historico::registrar('usuario', $u->id, 'criacao', null,
+            ['nome' => $u->nome, 'email' => $email, 'papel' => User::PAPEL_GERENTE, 'origem' => 'UsuarioGerenteSeeder']);
+        $this->command?->warn('Gerente criado. A senha do .env vale só para o primeiro acesso: troque-a e apague DP_GERENTE_SENHA do .env.');
     }
 }

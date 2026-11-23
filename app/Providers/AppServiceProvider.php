@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ExigirTrocaDeSenha;
 use App\Http\Middleware\UsuarioAtivo;
 use App\Models\Competencia;
 use App\Models\Registro;
@@ -37,6 +38,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Solicitacao::class, SolicitacaoPolicy::class);
 
         // Também nas requisições /livewire/update (ações e re-render dos componentes).
-        Livewire::addPersistentMiddleware([UsuarioAtivo::class]);
+        Livewire::addPersistentMiddleware([UsuarioAtivo::class, ExigirTrocaDeSenha::class]);
     }
 }

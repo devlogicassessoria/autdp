@@ -1,0 +1,19 @@
+# Lista de PERMITIDOS: tudo fica fora da imagem, exceto o que é preciso para rodar.
+# Nunca entram: secrets/, backups*, .env*, database/seeds/private/, testes, docs, .git.
+*
+!app
+!bootstrap
+!config
+!database
+!lang
+!public
+!resources
+!routes
+!artisan
+!composer.json
+!composer.lock
+!docker/app
+!docker/web
+!docker/backup
+bootstrap/cache/*.php
+database/seeds/private

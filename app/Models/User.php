@@ -36,9 +36,10 @@ class User extends Authenticatable
         'papel' => self::PAPEL_COLABORADOR,
         'analista' => true,
         'ativo' => true,
+        'deve_trocar_senha' => false,
     ];
 
-    protected $fillable = ['nome', 'email', 'papel', 'analista', 'ativo', 'password'];
+    protected $fillable = ['nome', 'email', 'papel', 'analista', 'ativo', 'password', 'deve_trocar_senha'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -47,6 +48,7 @@ class User extends Authenticatable
         return [
             'analista' => 'boolean',
             'ativo' => 'boolean',
+            'deve_trocar_senha' => 'boolean',
             'password' => 'hashed',
         ];
     }

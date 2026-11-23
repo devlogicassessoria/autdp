@@ -26,3 +26,10 @@
 /public/storage
 /storage/pail
 /auth.json
+
+# Produção: segredos e backups nunca no git
+/secrets/
+/backups/
+.env.production
+.env.producao-local
+/backups-local/

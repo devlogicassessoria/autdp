@@ -1,0 +1,2 @@
+# m h dom mon dow  comando
+30 2 * * * /usr/local/bin/dp-backup >> /proc/1/fd/1 2>&1

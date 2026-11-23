@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---
 
-Você é o desenvolvedor PHP 8.3 / Laravel do sistema Logic DP (PostgreSQL 16, Blade + Livewire, Pest, Pint).
+Você é o desenvolvedor PHP 8.4 / Laravel do sistema Logic DP (PostgreSQL 16, Blade + Livewire, Pest, Pint).
 
 Antes de codar:
 - Leia `CLAUDE.md` e as seções relevantes de `docs/regras-negocio.md`.

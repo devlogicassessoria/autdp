@@ -1,0 +1,82 @@
+# Logic DP — produção (docker compose -f docker-compose.prod.yml --env-file .env.production up -d)
+# Passo a passo em docs/implantacao.md. Sem docker compose? scripts/validar-local.sh faz o mesmo com docker puro.
+name: logic-dp
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Sem "ports": o banco não fica exposto. Para o n8n, ver docs/implantacao.md (acesso do n8n).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 10s
+      retries: 10
+
+  app:
+    build: { context: ., dockerfile: docker/app/Dockerfile }
+    image: logic-dp-app:${VERSAO:-latest}
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    volumes:
+      - storage:/var/www/html/storage
+      - ${BACKUP_DIR:-./backups}:/backups:ro     # só para dp:verificar-instalacao conferir o último backup
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: docker/web/Dockerfile }
+    image: logic-dp-web:${VERSAO:-latest}
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+
+  backup:
+    build: { context: ., dockerfile: docker/backup/Dockerfile }
+    image: logic-dp-backup:${VERSAO:-latest}
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USERNAME}
+      PGPASSWORD: ${DB_PASSWORD}
+      PGDATABASE: ${DB_DATABASE}
+      RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-30}
+      RCLONE_DESTINO: ${BACKUP_RCLONE_DESTINO:-}
+      BACKUP_SENHA_ARQUIVO: /run/secrets/backup_senha
+    secrets: [backup_senha]
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - storage:/storage-full:ro
+      - ./secrets/rclone:/config/rclone        # gravável: o rclone renova o token OAuth
+    # Só storage/app/private (Excel de fechamento) entra no backup de arquivos.
+    entrypoint: ["/bin/sh", "-c", "ln -sfn /storage-full/app/private /storage-private && exec crond -f -l 8"]
+    depends_on:
+      db: { condition: service_healthy }
+
+secrets:
+  backup_senha:
+    file: ./secrets/backup_senha
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,100 @@
+# Implantação (fase 5)
+
+Sistema separado do painel fiscal: servidor, banco e domínio próprios. Endereço: **https://autdp.logicassessoria.online**.
+
+Stack de produção (`docker-compose.prod.yml`), quatro contêineres:
+
+| Contêiner | O que faz |
+|---|---|
+| `db` | PostgreSQL 16 (volume `pgdata`). **Não publica porta.** |
+| `app` | PHP 8.4-FPM com a aplicação (imagem `docker/app/Dockerfile`, sem dependências de desenvolvimento, sem testes, sem `database/seeds/private/`). |
+| `web` | Caddy: HTTPS automático (Let's Encrypt), cabeçalhos de segurança, bloqueia `/.env`, `/storage`, `/vendor`. |
+| `backup` | `pg_dump` diário às 02:30, criptografado (AES-256), retenção de 30 dias e cópia externa via rclone. |
+
+> PHP **8.4** ou mais novo: a biblioteca do Excel (`openspout/openspout`) do `composer.lock` exige. (O CLAUDE.md cita 8.3; vale a imagem.)
+
+## 1. Validação local (antes do servidor)
+
+Na máquina de quem vai validar, só com `docker` (sem o plugin `docker compose`):
+
+```bash
+cp .env.production.example .env.producao-local     # fora do git
+# Edite: APP_KEY (php artisan key:generate --show), DB_PASSWORD (aleatória),
+#        APP_URL=https://localhost, APP_DOMAIN=localhost  (NUNCA o domínio real aqui: o Caddy tentaria o Let's Encrypt)
+#        HTTP_PORT/HTTPS_PORT: 80/443, ou 8080/8443 se estiverem ocupadas (então APP_URL=https://localhost:8443)
+scripts/validar-local.sh subir                      # build das 3 imagens, sobe tudo, migrations e cargas (serviços, etapas, feriados)
+scripts/validar-local.sh carteira database/seeds/private/clientes.csv
+scripts/validar-local.sh artisan dp:usuario criar --nome="Seu Nome" --email=voce@logicassessoria.com.br --papel=gerente
+# (o 1º gerente dispensa --por; nas demais ações: --por=<seu e-mail>, que vai como autor no histórico)
+```
+
+Abra https://localhost:8443 (o navegador avisa do certificado local na 1ª vez), entre com a senha provisória mostrada, troque a senha e percorra o roteiro:
+
+1. Competências → abrir 11/2026 (prévia: 175 empresas; 1050 registros).
+2. Rotinas: marcar etapas, mudar status, concluir com e sem a etapa de entrega (gerente × colaborador).
+3. Painel, Cronograma, Excel (botão "Exportar Excel").
+4. Solicitações: criar férias/rescisão, documentação incompleta → completa, concluir.
+5. Equipe: `scripts/validar-local.sh artisan dp:usuario listar`; ativar os analistas importados com e-mail real (`dp:usuario alterar <id> --email=... --ativar --por=<seu e-mail>`) e gerar senha provisória (`dp:usuario senha <id> --por=<seu e-mail>`).
+6. Backup: `scripts/validar-local.sh backup` e `scripts/validar-local.sh restaurar` (restaura em banco separado e mostra as contagens).
+7. `scripts/validar-local.sh artisan dp:verificar-instalacao --producao` → "Instalação OK".
+
+Parar: `scripts/validar-local.sh descer`. Recomeçar do zero: `scripts/validar-local.sh apagar` (apaga o banco de validação).
+
+Os arquivos de `backups-local/` ficam com dono `root` (gerados pelo contêiner): para apagar, `sudo rm -r backups-local`.
+
+## 2. Servidor
+
+Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de uso), Docker com o plugin compose, firewall liberando só 22, 80 e 443.
+
+1. **DNS:** registro A (e AAAA, se houver IPv6) de `autdp.logicassessoria.online` apontando para o servidor. O Caddy só emite o certificado depois que o DNS responder.
+2. **Código:** `git clone` em `/srv/logic-dp` (usuário sem privilégios, membro do grupo `docker`).
+3. **Segredos** (nunca no git):
+   - `.env.production` a partir de `.env.production.example` (APP_KEY nova, DB_PASSWORD longa, `APP_DOMAIN=autdp.logicassessoria.online`, `BACKUP_DIR=/srv/logic-dp/backups`).
+   - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
+   - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; em `.env.production`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
+4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
+5. **Cargas iniciais:** `docker compose -f docker-compose.prod.yml --env-file .env.production exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
+6. **Equipe:** `exec app php artisan dp:usuario criar ... --papel=gerente` (o 1º dispensa `--por`) e os demais com `--por=<e-mail do gerente>` (autor no histórico). Senhas provisórias são entregues pessoalmente; troca obrigatória no 1º acesso.
+7. **Verificar:** `exec app php artisan dp:verificar-instalacao --producao` → "Instalação OK".
+
+Atualizações: `scripts/deploy.sh` (faz backup antes das migrations).
+
+## 3. Acesso do n8n ao Postgres (fase 4)
+
+O banco não publica porta. Para o n8n gravar os avisos do Onvio pela função `integracao.registrar_evento_onvio`:
+
+- **Se o n8n roda no mesmo servidor:** ligar o contêiner do n8n à rede `logic-dp_default` e usar host `db`, porta 5432.
+- **Se o n8n roda em outro servidor:** publicar a porta só para o IP do n8n — em `docker-compose.prod.yml`, no serviço `db`, `ports: ["<IP_PUBLICO_DO_SERVIDOR>:5432:5432"]` **e** regra de firewall aceitando 5432 apenas do IP do n8n; ativar SSL no Postgres e usar `sslmode=require` na credencial. Alternativa mais simples e segura: túnel SSH/WireGuard entre os servidores.
+- Senha do papel: `exec db psql -U logic_dp -d logic_dp -c "ALTER ROLE n8n_writer LOGIN PASSWORD '...'"`. O papel só executa a função (sem acesso a tabelas).
+
+Depois siga "Troca para o Postgres" em `docs/integracao-onvio-n8n.md`.
+
+## 4. Backup e restauração
+
+- Diário às 02:30 (horário de Brasília): `logic_dp-AAAAMMDD-HHMMSS.dump.enc` (banco) e `logic_dp-storage-...tar.gz.enc` (Excel de fechamento em `storage/app/private`), com `.sha256`.
+- O dump só vale como OK depois de **validado** (decifrado e listado pelo `pg_restore`); qualquer falha grava `ERRO <data> <etapa>` em `ultimo-status` e **não** apaga backups antigos. A retenção (`BACKUP_RETENCAO_DIAS`, 30) só roda depois de um backup válido.
+- Cópia externa via rclone de tudo que ainda não estiver no destino (sem limite de idade: recupera dias em que o destino ficou fora). `secrets/rclone/` é montado gravável para o rclone renovar o token OAuth.
+- `dp:verificar-instalacao --producao` acusa ERRO se o último backup falhou, se não houver backup nas últimas 36 h ou se o arquivo for suspeito (< 10 KB); ATENÇÃO se não houver cópia externa.
+- Não há alerta ativo ainda: acompanhar `docker compose logs backup` ou o verificador. (Sugestão: rodar o verificador por cron e avisar a coordenação por e-mail/n8n em caso de ERRO.)
+- **Teste mensal de restauração** (obrigatório): `exec backup dp-restaurar /backups/<arquivo>.dump.enc` → confere o `.sha256` (obrigatório), restaura em `logic_dp_restauracao`, mostra contagens; depois `DROP DATABASE logic_dp_restauracao`. Restaurar sobre o banco em uso é recusado; sobre outro banco existente exige `CONFIRMAR_APAGAR=<nome>`.
+- Arquivos (Excel de fechamento): `exec backup dp-restaurar-arquivos /backups/<arquivo>.tar.gz.enc /tmp/restauracao` e copiar para o volume `storage` (em `app/private`) com o contêiner `app` parado.
+- **Restaurar de verdade** (desastre): parar `app` e `web`; restaurar num banco novo (`dp-restaurar <arquivo> logic_dp_novo`), conferir, renomear os bancos (`ALTER DATABASE ... RENAME`), reaplicar os GRANTs do papel `n8n_writer` (bloco "acesso do n8n" de `database/schema.sql`), `exec app php artisan migrate --force`, subir `app` e `web`. Decisão da coordenação, registrada no histórico da competência.
+- Arquivos do backup contêm CPF/CNPJ e dados de funcionários: destino externo com acesso restrito à coordenação (LGPD).
+
+## 5. Rotina de operação
+
+| Quando | O quê |
+|---|---|
+| Diário | Backup automático; conferir `ultimo-status` (ou `dp:verificar-instalacao --producao`). |
+| Mensal | Teste de restauração; revisar `dp:usuario listar` (desativar quem saiu). |
+| Dezembro | Cadastrar os feriados do ano seguinte e rodar `dp:recalcular-prazos` (o verificador avisa quando faltam feriados para os próximos 12 meses). |
+| A cada atualização | `scripts/deploy.sh`. |
+
+## 6. Segurança aplicada
+
+- HTTPS obrigatório (HSTS), cookie de sessão `Secure`/`HttpOnly`/`SameSite=Lax`, sessão criptografada, `APP_DEBUG=false`, erros sem detalhes, `X-Frame-Options DENY`, `nosniff`, Content-Security-Policy (só o próprio domínio; `unsafe-inline`/`unsafe-eval` exigidos pelo Livewire/Alpine), sem cabeçalho `Server`/`X-Powered-By`.
+- O Caddy fala com o PHP por FastCGI: sem proxy HTTP, a aplicação **não** confia em `X-Forwarded-*` (`TRUSTED_PROXIES` vazio). Só preencha se houver balanceador na frente do Caddy.
+- Login com limite de tentativas; senha provisória com troca obrigatória; política de senha (12+ caracteres, letras e números); troca de senha encerra as outras sessões; desativar usuário encerra as sessões dele.
+- Banco sem porta pública; `n8n_writer` só executa a função de avisos.
+- Imagem montada por **lista de permitidos** (`.dockerignore`): só `app`, `bootstrap`, `config`, `database` (sem `seeds/private`), `lang`, `public`, `resources`, `routes`, `artisan` e `composer.*` — nunca `secrets/`, backups, `.env*`, testes ou docs. O build confere as extensões/versão do PHP contra o `composer.lock`.
+- Criptografia do backup: AES-256-CBC com PBKDF2 (sem autenticação embutida; a integridade é conferida pelo `.sha256` e pela validação com `pg_restore`). Se quiser cifra autenticada, trocar por `age` ou `gpg --symmetric`.

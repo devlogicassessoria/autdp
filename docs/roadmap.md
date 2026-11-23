@@ -28,8 +28,10 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - Mapear afastamento e rubricas quando chegarem os primeiros e-mails reais.
 
 ## Fase 5 — Produção
-- Deploy em servidor próprio (separado do fiscal), HTTPS, backup diário do Postgres, usuários reais.
-- Migração dos dados do protótipo (competência 11/2026) se a equipe já estiver usando.
+- ✔ Stack Docker (`docker-compose.prod.yml`): Caddy com HTTPS automático para `autdp.logicassessoria.online`, PHP 8.4-FPM, Postgres 16 sem porta pública, contêiner de backup (pg_dump diário criptografado, 30 dias, cópia externa via rclone, script de restauração). Validada localmente com `scripts/validar-local.sh` em 23/11/2026 (abertura de 11/2026 com a carteira real, telas, Excel, backup e restauração).
+- ✔ Usuários reais: `dp:usuario` (criar, alterar, ativar/desativar, senha provisória), troca obrigatória no 1º acesso, tela "Minha senha", política de senha; `dp:verificar-instalacao --producao`.
+- ✔ Migração do protótipo: não haverá (decisão de 23/11/2026 — começar do zero).
+- Pendente (fora do repositório): validação local pela equipe, servidor, DNS, destino do backup externo, troca do fluxo n8n (`docs/implantacao.md` e `docs/integracao-onvio-n8n.md`).
 
 ## Pendências de negócio
 - Folha fixa de fevereiro: base 28/02/2027 (domingo) → 01/03/2027 pela regra geral; confirmar.

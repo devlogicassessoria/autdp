@@ -6,7 +6,7 @@ Este projeto é **independente do painel fiscal**. Não compartilha banco, códi
 
 ## Stack
 
-- PHP 8.3 + Laravel (versão estável atual) — Blade + Livewire para as telas, Alpine.js para interações pequenas
+- PHP 8.4+ + Laravel (versão estável atual) — Blade + Livewire para as telas, Alpine.js para interações pequenas
 - PostgreSQL 16 (schemas `dp` e `integracao`)
 - Testes: Pest. Estilo: Laravel Pint (PSR-12)
 - Ambiente local: `docker compose` (Postgres) + `php artisan serve`

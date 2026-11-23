@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Bootstrap do projeto
 
-Pré-requisitos: PHP 8.3 com `pdo_pgsql`, Composer e Docker (para o Postgres).
+Pré-requisitos: PHP 8.4+ com `pdo_pgsql`, `intl` e `zip`, Composer e Docker (para o Postgres).
 
 1. **Laravel** — Criar o app num diretório temporário e trazer para a raiz sem sobrescrever `CLAUDE.md`, `README.md`, `docs/`, `database/schema.sql`, `database/seeds/`, `.claude/`, `.gitignore`, `.env.example` e `docker-compose.yml`:
    ```bash

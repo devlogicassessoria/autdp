@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\SenhaController;
 use App\Http\Controllers\ExportarCompetenciaController;
+use App\Http\Middleware\ExigirTrocaDeSenha;
 use App\Http\Middleware\UsuarioAtivo;
 use App\Livewire\Competencias;
 use App\Livewire\Cronograma;
@@ -17,8 +19,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:20,1');
 });
 
-Route::middleware(['auth', UsuarioAtivo::class])->group(function () {
+Route::middleware(['auth', UsuarioAtivo::class, ExigirTrocaDeSenha::class])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('/senha', [SenhaController::class, 'edit'])->name('senha');
+    Route::put('/senha', [SenhaController::class, 'update'])->middleware('throttle:10,1')->name('senha.salvar');
     Route::redirect('/', '/rotinas');
     Route::livewire('/competencias', Competencias::class)->name('competencias');
     Route::livewire('/solicitacoes', Solicitacoes::class)->name('solicitacoes');

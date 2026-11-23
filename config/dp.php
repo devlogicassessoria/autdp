@@ -10,4 +10,7 @@ return [
         'senha' => env('DP_GERENTE_SENHA'),
         'nome' => env('DP_GERENTE_NOME', 'Coordenação DP'),
     ],
+
+    // Pasta dos backups vista pela aplicação (montada só leitura) — usada por dp:verificar-instalacao --producao.
+    'backup_dir' => env('DP_BACKUP_DIR'),
 ];
