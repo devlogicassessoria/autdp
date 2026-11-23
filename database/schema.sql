@@ -100,7 +100,8 @@ CREATE TABLE dp.competencias (
     aberta_em    timestamptz NOT NULL DEFAULT now(),
     aberta_por   bigint REFERENCES dp.usuarios(id),
     fechada_em   timestamptz,
-    fechada_por  bigint REFERENCES dp.usuarios(id)
+    fechada_por  bigint REFERENCES dp.usuarios(id),
+    CHECK ((status = 'fechada') = (fechada_em IS NOT NULL AND fechada_por IS NOT NULL))
 );
 CREATE INDEX ON dp.competencias (aberta_por);
 CREATE INDEX ON dp.competencias (fechada_por);
@@ -123,6 +124,7 @@ CREATE TABLE dp.registros (
     atualizado_por       bigint REFERENCES dp.usuarios(id),
     created_at           timestamptz NOT NULL DEFAULT now(),
     updated_at           timestamptz NOT NULL DEFAULT now(),
+    tipo_folha           dp.tipo_folha NOT NULL,             -- da empresa na abertura (congela prazo e etapas)
     UNIQUE (competencia_id, empresa_id, servico_codigo),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND data_conclusao IS NOT NULL)),
     CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(pendencias), '') <> '')
@@ -144,6 +146,55 @@ CREATE TABLE dp.registro_etapas (
 );
 CREATE INDEX ON dp.registro_etapas (etapa_id);
 CREATE INDEX ON dp.registro_etapas (concluida_por);
+
+-- Competência fechada é somente leitura: o banco recusa escrita em registros/etapas dela.
+CREATE OR REPLACE FUNCTION dp.bloquear_competencia_fechada() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_competencias bigint[];
+    v_fechada boolean;
+BEGIN
+    IF TG_TABLE_NAME = 'registros' THEN
+        IF TG_OP = 'INSERT' THEN
+            v_competencias := ARRAY[NEW.competencia_id];
+        ELSIF TG_OP = 'UPDATE' THEN
+            v_competencias := ARRAY[OLD.competencia_id, NEW.competencia_id];
+        ELSE
+            v_competencias := ARRAY[OLD.competencia_id];
+        END IF;
+    ELSE
+        SELECT array_agg(r.competencia_id) INTO v_competencias
+        FROM dp.registros r
+        WHERE r.id IN (
+            CASE WHEN TG_OP = 'DELETE' THEN OLD.registro_id ELSE NEW.registro_id END,
+            CASE WHEN TG_OP = 'UPDATE' THEN OLD.registro_id ELSE NULL END
+        );
+    END IF;
+
+    -- Trava a linha da competência (FOR SHARE) SEM filtrar por status: assim a escrita espera
+    -- um fechamento em andamento (FOR UPDATE) e, depois dele, lê o status já confirmado.
+    -- Filtrar por status antes de travar avaliaria a versão antiga ('aberta') e não esperaria.
+    SELECT coalesce(bool_or(t.status = 'fechada'), false) INTO v_fechada
+    FROM (SELECT c.status FROM dp.competencias c WHERE c.id = ANY (v_competencias) FOR SHARE) t;
+
+    IF v_fechada THEN
+        RAISE EXCEPTION 'Competência fechada: somente leitura. Só a gerência pode reabrir.'
+            USING ERRCODE = 'check_violation', HINT = 'dp.bloquear_competencia_fechada';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER registros_bloquear_competencia_fechada
+    BEFORE INSERT OR UPDATE OR DELETE ON dp.registros
+    FOR EACH ROW EXECUTE FUNCTION dp.bloquear_competencia_fechada();
+
+CREATE TRIGGER registro_etapas_bloquear_competencia_fechada
+    BEFORE INSERT OR UPDATE OR DELETE ON dp.registro_etapas
+    FOR EACH ROW EXECUTE FUNCTION dp.bloquear_competencia_fechada();
 
 -- ---------------------------------------------------------------- solicitações por demanda
 CREATE TABLE dp.solicitacoes (

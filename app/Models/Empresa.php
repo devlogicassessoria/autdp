@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use Database\Factories\EmpresaFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Empresa extends Model
 {
+    /** @use HasFactory<EmpresaFactory> */
+    use HasFactory;
+
     public const TIPOS_FOLHA = ['variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha'];
 
     protected $table = 'dp.empresas';

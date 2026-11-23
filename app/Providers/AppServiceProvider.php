@@ -2,10 +2,16 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\UsuarioAtivo;
+use App\Models\Competencia;
+use App\Models\Registro;
 use App\Models\User;
+use App\Policies\CompetenciaPolicy;
+use App\Policies\RegistroPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,5 +29,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('gerenciar', fn (User $u) => $u->ativo && $u->isGerente());
         Gate::define('editar', fn (User $u) => $u->ativo && $u->podeEditar());
         Gate::define('visualizar', fn (User $u) => $u->ativo);
+
+        Gate::policy(Competencia::class, CompetenciaPolicy::class);
+        Gate::policy(Registro::class, RegistroPolicy::class);
+
+        // Também nas requisições /livewire/update (ações e re-render dos componentes).
+        Livewire::addPersistentMiddleware([UsuarioAtivo::class]);
     }
 }

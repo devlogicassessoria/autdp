@@ -40,6 +40,9 @@ dp.feriados (calendário de dias úteis)
 | `integracao.onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP |
 | `integracao.onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |
 
+## Trigger
+- `dp.bloquear_competencia_fechada` (em `dp.registros` e `dp.registro_etapas`): recusa INSERT/UPDATE/DELETE quando a competência está fechada. É a segunda barreira, além da `RegistroPolicy`. Para corrigir algo, a gerência reabre a competência (com justificativa no histórico).
+
 ## Visões
 - `dp.v_registros_situacao` — acrescenta `situacao` com `em_atraso` calculado.
 - `dp.v_pendencias_onvio` — avisos do Onvio não concluídos, com a empresa vinculada quando o cliente foi identificado.

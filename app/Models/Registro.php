@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Um registro por empresa × serviço × competência (dp.registros).
+ */
+class Registro extends Model
+{
+    protected $table = 'dp.registros';
+
+    protected $guarded = ['id', 'competencia_id', 'empresa_id', 'servico_codigo', 'created_at', 'updated_at'];
+
+    protected function casts(): array
+    {
+        return [
+            'prazo_base' => 'date',
+            'prazo' => 'date',
+            'data_inicio' => 'date',
+            'data_conclusao' => 'date',
+            'entrega_confirmada' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<Competencia, $this> */
+    public function competencia(): BelongsTo
+    {
+        return $this->belongsTo(Competencia::class);
+    }
+
+    /** @return BelongsTo<Empresa, $this> */
+    public function empresa(): BelongsTo
+    {
+        return $this->belongsTo(Empresa::class);
+    }
+
+    /** @return BelongsTo<Servico, $this> */
+    public function servico(): BelongsTo
+    {
+        return $this->belongsTo(Servico::class, 'servico_codigo');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function responsavel(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsavel_id');
+    }
+}

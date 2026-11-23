@@ -20,6 +20,7 @@ function novoRegistro(array $campos): int
         'competencia_id' => test()->competenciaId,
         'empresa_id' => test()->empresa->id,
         'servico_codigo' => 'fgts',
+        'tipo_folha' => 'variavel',
     ]);
 }
 

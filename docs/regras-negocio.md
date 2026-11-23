@@ -5,6 +5,7 @@ Fonte da verdade. Toda mudança aqui precisa de aprovação da coordenação de 
 Histórico de decisões:
 - 18/11/2026 — estrutura inicial e carteira de 175 empresas (planilha de controle 11/2026).
 - 19/11/2026 — domésticas não têm código na Domínio (processo no eSocial); produtor rural segue o processo da folha com variáveis; FGTS e INSS no dia 14; **DCTFWeb no dia 20**; prazo em dia não útil **passa para o próximo dia útil**.
+- 23/11/2026 — competência só pode ser aberta **até o mês corrente** (sempre a seguinte à última); abertura **bloqueada** enquanto houver empresa elegível com tipo de folha vazio na importação.
 
 ## 1. Serviços recorrentes (por empresa e competência)
 
@@ -79,7 +80,10 @@ Etapas:
 
 ## 6. Competência
 
-- Abrir (gerente): cria um registro por empresa ativa × serviço aplicável. Empresas entram se `inicio_competencia <= competência` e (`saida_competencia` nula ou `>=` competência).
+- Abrir (gerente): cria um registro por empresa ativa × serviço da competência (aplicável → `pendente` com prazo; senão `nao_aplicavel`). Empresas entram se `inicio_competencia <= competência` e (`saida_competencia` nula ou `>=` competência). O registro guarda o tipo de folha da empresa na abertura (prazo e etapas ficam congelados).
+- Sequência: a primeira competência é o mês corrente; depois, sempre a seguinte à última, e **nunca além do mês corrente** (decisão 23/11/2026).
+- Bloqueio: não abre enquanto houver empresa elegível marcada "Tipo de folha vazio na importação" — sem o tipo, todos os serviços dela virariam `nao_aplicavel` (status final). Decisão 23/11/2026.
+- Fechar: avisa quantas atividades não estão concluídas (tudo que não é `concluida` nem `nao_aplicavel`) e exige confirmação para fechar mesmo assim; salva um Excel da competência como cópia de segurança.
 - Fechar (gerente): congela aplicabilidade e status; vira somente leitura. Reabrir só pela gerência, com registro em histórico.
 - Empresa incluída com competência aberta ganha seus registros na hora.
 

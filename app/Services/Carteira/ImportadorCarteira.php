@@ -2,6 +2,8 @@
 
 namespace App\Services\Carteira;
 
+use App\Domain\Competencias\GeradorRegistros;
+use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\User;
@@ -50,6 +52,11 @@ class ImportadorCarteira
     /** Colunas/observações que nunca podem entrar (senhas, logins de portais). */
     private const PADRAO_CREDENCIAL = '/senha|password|login|usu[aá]rio|gov\.br|conectividade|empregador\s*web/iu';
 
+    /** Motivos de revisão que a própria importação cria (e retira quando o arquivo resolve). */
+    public const MOTIVO_TIPO_VAZIO = 'Tipo de folha vazio na importação';
+
+    public const MOTIVO_SEM_ANALISTA = 'Empresa com folha sem analista';
+
     /** Tamanho máximo das colunas de texto em dp.empresas. */
     private const TAMANHOS = [
         'codigo' => 20, 'razao_social' => 200, 'grupo' => 80, 'terceirizado' => 80,
@@ -61,6 +68,8 @@ class ImportadorCarteira
 
     /** @var array<string, array{id: int, nome: string}> chave sem acento → analista cadastrado */
     private array $analistas = [];
+
+    public function __construct(private GeradorRegistros $gerador) {}
 
     /**
      * Lê o arquivo e monta o plano de importação, sem gravar nada.
@@ -125,10 +134,14 @@ class ImportadorCarteira
             ->map(fn ($codigo) => $codigo.' — '.$existentes[$codigo]->razao_social)
             ->values()->all();
 
-        $aberta = DB::table('dp.competencias')->where('status', 'aberta')->orderBy('referencia')->value('referencia');
-        if ($aberta !== null && ($plano->novas !== [] || $plano->alteradas !== [])) {
-            $plano->avisos[] = 'ATENÇÃO: competência '.substr((string) $aberta, 0, 7).' está aberta. A importação NÃO cria nem ajusta '
-                .'os registros dessa competência para empresas novas ou alteradas — confira as Rotinas antes de fechar.';
+        $abertas = Competencia::query()->where('status', Competencia::ABERTA)->orderBy('referencia')->get()
+            ->map(fn (Competencia $c) => $c->rotulo())->implode(', ');
+        if ($abertas !== '' && $plano->novas !== []) {
+            $plano->avisos[] = "Competência aberta ({$abertas}): as empresas novas elegíveis ganham seus registros na importação.";
+        }
+        if ($abertas !== '' && $plano->alteradas !== []) {
+            $plano->avisos[] = "ATENÇÃO: competência aberta ({$abertas}). Alterações de cadastro (tipo de folha, analista) NÃO mudam "
+                .'os registros já gerados — confira as Rotinas dessas empresas antes de fechar.';
         }
 
         return $plano;
@@ -148,13 +161,25 @@ class ImportadorCarteira
                 $this->criarAnalista($nome, $usuarioId);
             }
 
+            $novasIds = [];
             foreach ($plano->novas as $dados) {
-                $empresa = Empresa::create($this->atributos($dados) + [
+                $empresa = $novasIds[] = Empresa::create($this->atributos($dados) + [
                     'codigo' => $dados['codigo'],
                     'inicio_competencia' => $dados['inicio_competencia'],
                     'revisar' => $dados['revisar'],
                 ]);
                 Historico::registrar('empresa', $empresa->id, 'importacao', null, $this->paraHistorico($empresa->getAttributes()), $usuarioId);
+            }
+            $novasIds = array_map(fn (Empresa $e) => $e->id, $novasIds);
+
+            // §6: empresa incluída com competência aberta ganha seus registros na hora.
+            if ($novasIds !== []) {
+                foreach (Competencia::query()->where('status', Competencia::ABERTA)->orderBy('referencia')->get() as $competencia) {
+                    $totais = $this->gerador->gerar($competencia, $novasIds);
+                    if ($totais['empresas'] > 0) {
+                        Historico::registrar('competencia', $competencia->id, 'inclusao_empresas', null, $totais, $usuarioId);
+                    }
+                }
             }
 
             foreach ($plano->alteradas as $alteracao) {
@@ -264,12 +289,12 @@ class ImportadorCarteira
             return null;
         }
         if ($tipo === null) {
-            $revisar[] = 'Tipo de folha vazio na importação';
+            $revisar[] = self::MOTIVO_TIPO_VAZIO;
         }
 
         $analista = $this->normalizarResponsavel($l['analista']);
         if ($analista === null && $tipo !== null && $tipo !== 'sem_folha') {
-            $revisar[] = 'Empresa com folha sem analista';
+            $revisar[] = self::MOTIVO_SEM_ANALISTA;
         }
 
         $codigoDominio = match (mb_strtoupper($l['codigo_dominio'])) {
@@ -355,10 +380,17 @@ class ImportadorCarteira
             }
         }
 
-        // revisar: acrescenta motivos da importação; nunca apaga marcação manual.
-        if ($dados['revisar'] !== null && ! str_contains((string) $empresa->revisar, $dados['revisar'])) {
-            $revisar = trim(implode('; ', array_filter([$empresa->revisar, $dados['revisar']])));
-            $campos['revisar'] = [$empresa->revisar, $revisar];
+        // revisar: acrescenta os motivos da importação e retira os da própria importação que o
+        // arquivo resolveu. Marcação manual da gerência nunca é apagada.
+        $atuais = array_values(array_filter(array_map('trim', explode(';', (string) $empresa->revisar))));
+        $doArquivo = $dados['revisar'] === null ? [] : explode('; ', $dados['revisar']);
+        $proprios = [self::MOTIVO_TIPO_VAZIO, self::MOTIVO_SEM_ANALISTA];
+        $novos = array_values(array_unique([
+            ...array_filter($atuais, fn ($m) => ! in_array($m, $proprios, true) || in_array($m, $doArquivo, true)),
+            ...$doArquivo,
+        ]));
+        if ($novos !== $atuais) {
+            $campos['revisar'] = [$empresa->revisar, $novos === [] ? null : implode('; ', $novos)];
         }
 
         $inicioAtual = $empresa->inicio_competencia?->format('Y-m-d');

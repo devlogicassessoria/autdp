@@ -31,6 +31,10 @@ O Claude Code lê `CLAUDE.md` automaticamente. Agentes em `.claude/agents/` e sk
 | `/abrir-fechar-competencia` | Ciclo mensal |
 | `/integracao-onvio` | Avisos do Onvio |
 
+## Comandos do dia a dia
+- `php artisan dp:importar-carteira <csv> [--simular]` — carga/atualização da carteira.
+- `php artisan dp:recalcular-prazos` — depois de mudar feriados; só mexe em competências abertas.
+
 ## Observações
 - O hook de formatação em `.claude/settings.json` usa `sh` e `jq`. No Windows, rode o Claude Code pelo WSL ou Git Bash, ou remova o bloco `hooks`.
 - Nunca versionar `.env` nem `database/seeds/private/`.

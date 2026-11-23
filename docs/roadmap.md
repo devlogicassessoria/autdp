@@ -12,7 +12,7 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - Domínio de prazos com o dataset de referência passando.
 
 ## Fase 2 — Rotinas mensais
-- Abrir/fechar/reabrir competência (skill `abrir-fechar-competencia`).
+- ✔ Abrir/fechar/reabrir competência (skill `abrir-fechar-competencia`): tela `/competencias` com prévia, Excel de segurança no fechamento (`storage/app/private/competencias/`), trigger de somente leitura, `dp:recalcular-prazos`, login com papéis. Empresa nova importada com competência aberta já ganha seus registros.
 - Tela de Rotinas da competência (empresa × serviço), edição com status, etapas, pendências, histórico.
 - Painel: totais, andamento por obrigação, analista × obrigação, próximos vencimentos, atrasos, aguardando documentação.
 - Cronograma e exportação Excel.

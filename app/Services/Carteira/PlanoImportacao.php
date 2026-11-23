@@ -41,7 +41,7 @@ class PlanoImportacao
             }
         }
         foreach ($this->alteradas as $a) {
-            if (isset($a['campos']['revisar'])) {
+            if (isset($a['campos']['revisar']) && $a['campos']['revisar'][1] !== null) {
                 $lista[] = "{$a['codigo']} — {$a['campos']['revisar'][1]}";
             }
         }

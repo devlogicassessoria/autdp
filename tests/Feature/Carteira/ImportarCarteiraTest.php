@@ -1,8 +1,11 @@
 <?php
 
+use App\Domain\Competencias\AbrirCompetencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\User;
+use Database\Seeders\FeriadosSeeder;
+use Database\Seeders\ServicosSeeder;
 
 /*
 | Dados fictícios. CNPJ/CPF de teste com dígito verificador válido (gerados), sem relação com clientes reais.
@@ -266,12 +269,34 @@ it('não usa gerente ou visualizador como analista', function () {
         ->and(User::where('nome', 'KELEN')->count())->toBe(2);
 });
 
-it('avisa quando há competência aberta', function () {
+it('avisa que alteração de cadastro não muda registros da competência aberta', function () {
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase()])])->assertSuccessful();
     DB::table('dp.competencias')->insert(['referencia' => '2026-11-01']);
 
-    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase()]), '--simular' => true])
-        ->expectsOutputToContain('competência 2026-11 está aberta')
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'fixa'])]), '--simular' => true])
+        ->expectsOutputToContain('ATENÇÃO: competência aberta (11/2026)')
         ->assertSuccessful();
+});
+
+it('empresa nova com competência aberta ganha seus registros na hora (§6)', function () {
+    $this->seed([ServicosSeeder::class, FeriadosSeeder::class]);
+    $this->travelTo('2026-11-23');
+    $gerente = User::factory()->gerente()->create();
+    $competencia = app(AbrirCompetencia::class)->executar('2026-11', $gerente, '2026-11-23');
+    expect($competencia->registros()->count())->toBe(0);
+
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([
+        linhaBase(),
+        linhaBase(['codigo' => '101', 'inicio_competencia' => '2026-12-01']), // ainda não elegível em 11/2026
+    ])])
+        ->expectsOutputToContain('as empresas novas elegíveis ganham seus registros')
+        ->assertSuccessful();
+
+    $empresa = Empresa::where('codigo', '100')->sole();
+    expect($competencia->registros()->count())->toBe(6)
+        ->and($competencia->registros()->where('empresa_id', $empresa->id)->where('servico_codigo', 'folha')->value('responsavel_id'))->toBe($empresa->analista_id)
+        ->and(DB::table('dp.registro_etapas')->count())->toBe(21)
+        ->and(Historico::where(['entidade' => 'competencia', 'acao' => 'inclusao_empresas'])->sole()->valor_novo['empresas'])->toBe(1);
 });
 
 it('simulação mascara o CPF/CNPJ no diff', function () {
@@ -281,4 +306,16 @@ it('simulação mascara o CPF/CNPJ no diff', function () {
         ->expectsOutputToContain('documento: **********0181 → **********0161')
         ->doesntExpectOutputToContain('11444777000161')
         ->assertSuccessful();
+});
+
+it('retira o próprio motivo de revisão quando o arquivo resolve, mantendo o manual', function () {
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => '', 'analista' => ''])])])->assertSuccessful();
+    $empresa = Empresa::where('codigo', '100')->sole();
+    expect($empresa->revisar)->toBe('Tipo de folha vazio na importação');
+
+    $empresa->update(['revisar' => $empresa->revisar.'; Conferir CNPJ']);
+
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'fixa'])])])->assertSuccessful();
+    expect($empresa->fresh()->tipo_folha)->toBe('fixa')
+        ->and($empresa->fresh()->revisar)->toBe('Conferir CNPJ');
 });

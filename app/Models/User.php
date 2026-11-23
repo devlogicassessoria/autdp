@@ -31,6 +31,13 @@ class User extends Authenticatable
 
     protected $table = 'dp.usuarios';
 
+    /** Mesmos defaults de dp.usuarios: sem isso, um usuário recém-criado fica com ativo = null em memória. */
+    protected $attributes = [
+        'papel' => self::PAPEL_COLABORADOR,
+        'analista' => true,
+        'ativo' => true,
+    ];
+
     protected $fillable = ['nome', 'email', 'papel', 'analista', 'ativo', 'password'];
 
     protected $hidden = ['password', 'remember_token'];

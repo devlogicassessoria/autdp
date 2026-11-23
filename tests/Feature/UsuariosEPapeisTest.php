@@ -45,3 +45,11 @@ it('aplica as permissões por papel no servidor', function (string $papel, bool 
     'visualizador' => ['visualizador', true, false, false, true],
     'colaborador inativo' => ['colaborador', false, false, false, false],
 ]);
+
+it('usuário recém-criado já vem com os defaults do banco (ativo, colaborador)', function () {
+    $u = User::create(['nome' => 'NOVO', 'email' => 'novo@exemplo.test', 'password' => 'x']);
+
+    expect($u->ativo)->toBeTrue()
+        ->and($u->papel)->toBe('colaborador')
+        ->and(Gate::forUser($u)->allows('editar'))->toBeTrue();
+});
