@@ -6,6 +6,7 @@ Histórico de decisões:
 - 18/11/2026 — estrutura inicial e carteira de 175 empresas (planilha de controle 11/2026).
 - 19/11/2026 — domésticas não têm código na Domínio (processo no eSocial); produtor rural segue o processo da folha com variáveis; FGTS e INSS no dia 14; **DCTFWeb no dia 20**; prazo em dia não útil **passa para o próximo dia útil**.
 - 23/11/2026 — competência só pode ser aberta **até o mês corrente** (sempre a seguinte à última); abertura **bloqueada** enquanto houver empresa elegível com tipo de folha vazio na importação.
+- 23/11/2026 — solicitações: checklist mínimo de afastamento, rubricas e "outra" (proposta a validar); solicitação **nunca é excluída** (cancelamento = `suspensa` com motivo); concluir sem a etapa de entrega: **só gerente**, como nas rotinas; responsável: quem lança escolhe na criação, **depois só gerente** troca.
 - 23/11/2026 — concluir sem a etapa de entrega marcada: **só gerente**, com segunda confirmação, em todos os serviços; marcar/desfazer `nao_aplicavel` e desfazer atividade concluída: **só gerente, com motivo**; trocar responsável da atividade: **só gerente**.
 
 ## 1. Serviços recorrentes (por empresa e competência)
@@ -85,6 +86,19 @@ Etapas:
 - **Férias:** Cálculo na Domínio · Recibo conferido · Enviado ao cliente · Recibo salvo na pasta.
 - **Rescisão:** Extrato FGTS p/ fins rescisórios solicitado · Extrato recebido (24h) · Cálculo/TRCT conferido · Enviado para validação · Validado pelo cliente · eSocial enviado · Guia rescisória FGTS (se aplicável) · Seguro-desemprego (se aplicável) · Documentos enviados ao cliente.
 - **13º avulso:** Cálculo conferido · Recibos e extrato salvos · Enviado ao cliente.
+- **Afastamento** (proposta 23/11/2026, a validar): Lançado na Domínio · eSocial enviado (S-2230) · Enviado ao cliente. Guarda só tipo e datas — nada de atestado ou CID.
+- **Lançamento de rubricas** (proposta 23/11/2026, a validar): Lançadas na Domínio · Conferidas · Enviado ao cliente.
+- **Outra:** Enviado ao cliente.
+
+A etapa de entrega de cada tipo é a que tem "enviado(s) ao cliente" (`indica_entrega` em `dp.solicitacao_modelo_etapas`).
+
+Acompanhamento (decisões de 23/11/2026):
+- Status como §3, sem `nao_aplicavel`. Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
+- Nunca excluir: lançamento errado ou desistência do cliente → `suspensa` com motivo (sai das contagens de atraso).
+- Documentação incompleta: sem prazo e `aguardando_documentacao` (com o que falta). Ao informar a data em que ficou completa, o prazo passa a ser o 1º dia útil seguinte. Não conclui com documentação incompleta.
+- Responsável: o padrão acima, ou outro escolhido por quem lança; depois de criada, só gerente troca. Empresa e data de recebimento também só gerente altera depois de criada; o tipo não muda.
+- Data de documentação completa: depois de gravada, só a gerência corrige ou apaga (ela define o prazo). Solicitação concluída não muda datas nem documentação sem antes desfazer a conclusão. Conclusão não antes da documentação completa.
+- Histórico de toda mudança de status, responsável, etapa, documentação e cadastro — sem o nome do funcionário nem os textos livres (título, observações, pendências). **Exceção:** o motivo de suspensão/cancelamento ou de desfazer conclusão vai para o histórico (como nas rotinas); a tela avisa para não escrever nome de funcionário nem dado de saúde no motivo. *A confirmar pela coordenação.*
 
 ## 6. Competência
 

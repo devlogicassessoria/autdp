@@ -18,7 +18,8 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - ✔ Cronograma (`/cronograma`): calendário do mês da competência até o do último prazo, com concluídas/previstas por obrigação em cada prazo, feriados e dias não úteis; tabela equivalente. Exportação Excel (`/competencias/{id}/excel`, qualquer usuário ativo, registrada no histórico): abas Resumo, uma por obrigação e "Todas as atividades" (mesmo arquivo do backup de fechamento), sem CPF/CNPJ.
 
 ## Fase 3 — Solicitações por demanda
-- Cadastro e acompanhamento de admissão, férias, rescisão, 13º avulso, afastamento e rubricas, com etapas e prazo de 1º dia útil.
+- ✔ Tela `/solicitacoes`: cadastro e acompanhamento de admissão, férias, rescisão, 13º avulso, afastamento, rubricas e outra, com etapas, prazo de 1º dia útil (documentação incompleta suspende o prazo), responsável padrão por tipo, histórico; bloco no Painel (em aberto, em atraso e aguardando documentação por tipo).
+- Pendente: aba de solicitações no Excel; validar com a coordenação os checklists de afastamento e rubricas.
 
 ## Fase 4 — Integração Onvio
 - Criar usuário `n8n_writer`; trocar no fluxo n8n os nós de Data table por Postgres (`integracao.*`) e a carteira por `dp.empresas`.

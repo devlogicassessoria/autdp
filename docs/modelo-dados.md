@@ -15,7 +15,7 @@ dp.servicos ──< dp.servico_etapas
 dp.empresas ──< dp.empresa_servico_excecoes >── dp.servicos
 dp.competencias ──< dp.registros >── dp.empresas, dp.servicos
 dp.registros ──< dp.registro_etapas >── dp.servico_etapas
-dp.empresas ──< dp.solicitacoes ──< dp.solicitacao_etapas
+dp.empresas ──< dp.solicitacoes ──< dp.solicitacao_etapas   (modelo: dp.solicitacao_modelo_etapas)
 dp.solicitacoes.onvio_id ── integracao.onvio_solicitacoes.onvio_id ──< integracao.onvio_eventos
 dp.historico (auditoria de tudo)
 dp.feriados (calendário de dias úteis)
@@ -35,7 +35,8 @@ dp.feriados (calendário de dias úteis)
 | `dp.registros` | **Coração do sistema**: 1 linha por empresa × serviço × competência | Único por (competência, empresa, serviço). CHECK: concluída exige entrega confirmada e data; aguardando documentação exige pendência |
 | `dp.registro_etapas` | Etapas marcadas de cada registro | |
 | `dp.solicitacoes` | Demandas avulsas (admissão, férias, rescisão, 13º avulso, afastamento, rubricas) | Prazo nulo enquanto a documentação está incompleta; `onvio_id` liga ao aviso do Onvio |
-| `dp.solicitacao_etapas` | Checklist da solicitação | Copiado do modelo do tipo na criação |
+| `dp.solicitacao_etapas` | Checklist da solicitação | Copiado do modelo do tipo na criação; `indica_entrega` marca a etapa de entrega |
+| `dp.solicitacao_modelo_etapas` | Modelo de checklist por tipo de solicitação | Carga em `database/seeds/solicitacao_etapas.sql` |
 | `dp.historico` | Auditoria | Toda mudança de status, responsável, etapa, cadastro e competência |
 | `integracao.onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP |
 | `integracao.onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |

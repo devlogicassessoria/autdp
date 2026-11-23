@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ServicosSeeder::class,
             FeriadosSeeder::class,
+            SolicitacaoEtapasSeeder::class,
             UsuarioGerenteSeeder::class,
         ]);
     }

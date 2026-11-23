@@ -7,6 +7,7 @@ use App\Livewire\Competencias;
 use App\Livewire\Cronograma;
 use App\Livewire\Painel;
 use App\Livewire\Rotinas;
+use App\Livewire\Solicitacoes;
 use App\Models\Competencia;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,7 @@ Route::middleware(['auth', UsuarioAtivo::class])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::redirect('/', '/rotinas');
     Route::livewire('/competencias', Competencias::class)->name('competencias');
+    Route::livewire('/solicitacoes', Solicitacoes::class)->name('solicitacoes');
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
     Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');

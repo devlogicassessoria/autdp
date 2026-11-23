@@ -50,6 +50,7 @@ class Painel extends Component
             'vencimentos' => $resumo->proximosVencimentos(),
             'atrasos' => $resumo->atrasos(),
             'aguardando' => $resumo->aguardandoDocumentacao(),
+            'solicitacoes' => $resumo->solicitacoesPorTipo(),
             // Quem tem atividade nesta competência ou em qualquer aberta (as listas de atenção cobrem todas as abertas).
             'responsaveis' => DB::table('dp.usuarios as u')
                 ->whereExists(fn ($q) => $q->from('dp.registros as r')

@@ -183,7 +183,7 @@
                     @endif
 
                     @if ($painel['pedeMotivo'])
-                        <label for="motivo">Motivo (fica no histórico)</label>
+                        <label for="motivo">Motivo (fica no histórico — sem nome de funcionário nem dado de saúde)</label>
                         <input id="motivo" type="text" wire:model="motivo" maxlength="2000">
                     @endif
 

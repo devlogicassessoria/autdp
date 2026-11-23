@@ -4,6 +4,7 @@ namespace App\Domain\Painel;
 
 use App\Domain\Prazos\Situacao;
 use App\Domain\Rotinas\Indicadores;
+use App\Domain\Solicitacoes\Catalogo;
 use App\Models\Competencia;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -214,5 +215,31 @@ class ResumoPainel
     public function aguardandoDocumentacao(): array
     {
         return $this->listar($this->naoFinais()->where('r.status', 'aguardando_documentacao'));
+    }
+
+    // ---------------------------------------------------------------- solicitações por demanda
+
+    /**
+     * Solicitações em aberto por tipo (não dependem de competência).
+     *
+     * @return array<string, array{abertas: int, em_atraso: int, aguardando_documentacao: int}>
+     */
+    public function solicitacoesPorTipo(): array
+    {
+        $linhas = $this->filtrar(DB::table('dp.solicitacoes as r'))
+            ->whereNotIn('r.status', Situacao::STATUS_FINAIS)
+            ->groupBy('r.tipo')
+            ->selectRaw("r.tipo::text AS tipo, count(*)::int AS abertas,
+                count(*) FILTER (WHERE r.prazo < ?::date)::int AS em_atraso,
+                count(*) FILTER (WHERE r.status = 'aguardando_documentacao')::int AS aguardando_documentacao", [$this->hoje])
+            ->get()->keyBy('tipo');
+
+        $resultado = [];
+        foreach (Catalogo::TIPOS as $tipo => $_) {
+            $l = $linhas[$tipo] ?? null;
+            $resultado[$tipo] = ['abertas' => $l->abertas ?? 0, 'em_atraso' => $l->em_atraso ?? 0, 'aguardando_documentacao' => $l->aguardando_documentacao ?? 0];
+        }
+
+        return $resultado;
     }
 }

@@ -122,6 +122,29 @@
         @endif
     </section>
 
+    {{-- Solicitações por demanda (não dependem de competência) --}}
+    @php $solFiltro = $filtroRotinas; @endphp
+    <section class="cartao">
+        <h2>Solicitações por demanda <span class="suave">· em aberto</span></h2>
+        <div class="rolagem">
+            <table>
+                <thead><tr><th>Tipo</th><th class="num">Em aberto</th><th class="num">Em atraso</th><th class="num">Aguardando documentação</th></tr></thead>
+                <tbody>
+                    @foreach ($solicitacoes as $tipo => $n)
+                        <tr wire:key="sol-{{ $tipo }}">
+                            <td><a href="{{ route('solicitacoes', ['tipo' => $tipo] + $solFiltro) }}">{{ \App\Domain\Solicitacoes\Catalogo::tipo($tipo) }}</a></td>
+                            <td class="num">{{ $n['abertas'] }}</td>
+                            <td class="num {{ $n['em_atraso'] ? 'atraso' : '' }}">
+                                @if ($n['em_atraso'])<a class="atraso" href="{{ route('solicitacoes', ['tipo' => $tipo, 'situacao' => 'em_atraso'] + $solFiltro) }}">{{ $n['em_atraso'] }}</a>@else 0 @endif
+                            </td>
+                            <td class="num">{{ $n['aguardando_documentacao'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     {{-- Listas de atenção: todas as competências abertas --}}
     @foreach ([
         ['titulo' => 'Em atraso', 'lista' => $atrasos, 'vazio' => 'Nenhuma atividade em atraso.', 'tipo' => 'atraso'],

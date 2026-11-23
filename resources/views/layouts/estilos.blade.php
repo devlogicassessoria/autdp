@@ -71,6 +71,9 @@
     span.ev { display:inline-block; }
     .ev-ok { background:#e6f4ec; color:var(--verde); }
     .ev-atraso { background:#fdecea; color:var(--vermelho); }
+    tr.clicavel { cursor:pointer; }
+    tr.clicavel:hover, tr.selecionada { background:#f3f7fd; }
+    .s-abertas, .s-sem_prazo { background:var(--cartao); }
     .total.ativo { outline:2px solid var(--azul); }
     .rolagem { overflow-x:auto; }
     table.quadro td, table.quadro th { padding:4px 6px; }

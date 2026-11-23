@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Http\Middleware\UsuarioAtivo;
 use App\Models\Competencia;
 use App\Models\Registro;
+use App\Models\Solicitacao;
 use App\Models\User;
 use App\Policies\CompetenciaPolicy;
 use App\Policies\RegistroPolicy;
+use App\Policies\SolicitacaoPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Competencia::class, CompetenciaPolicy::class);
         Gate::policy(Registro::class, RegistroPolicy::class);
+        Gate::policy(Solicitacao::class, SolicitacaoPolicy::class);
 
         // Também nas requisições /livewire/update (ações e re-render dos componentes).
         Livewire::addPersistentMiddleware([UsuarioAtivo::class]);

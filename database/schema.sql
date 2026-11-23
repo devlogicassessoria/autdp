@@ -220,7 +220,13 @@ CREATE TABLE dp.solicitacoes (
     updated_at                 timestamptz NOT NULL DEFAULT now(),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND concluida_em IS NOT NULL)),
     CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(documentacao_pendente), '') <> ''),
-    CHECK (documentacao_completa OR documentacao_completa_em IS NOT NULL OR prazo IS NULL)   -- incompleta = sem prazo
+    CHECK (documentacao_completa OR documentacao_completa_em IS NOT NULL OR prazo IS NULL),  -- incompleta = sem prazo
+    CONSTRAINT solicitacoes_documentacao_apos_recebimento CHECK (documentacao_completa_em IS NULL OR documentacao_completa_em >= recebida_em),
+    CONSTRAINT solicitacoes_conclusao_apos_recebimento CHECK (concluida_em IS NULL OR concluida_em >= recebida_em),
+    CONSTRAINT solicitacoes_sem_nao_aplicavel CHECK (status <> 'nao_aplicavel'),
+    CONSTRAINT solicitacoes_conclusao_so_concluida CHECK (concluida_em IS NULL OR status = 'concluida'),
+    CONSTRAINT solicitacoes_completa_sem_data CHECK (NOT (documentacao_completa AND documentacao_completa_em IS NOT NULL)),
+    CONSTRAINT solicitacoes_concluida_documentacao_completa CHECK (status <> 'concluida' OR documentacao_completa OR documentacao_completa_em IS NOT NULL)
 );
 CREATE INDEX ON dp.solicitacoes (status, prazo);
 CREATE INDEX ON dp.solicitacoes (empresa_id);
@@ -234,9 +240,19 @@ CREATE TABLE dp.solicitacao_etapas (
     concluida      boolean NOT NULL DEFAULT false,
     concluida_em   timestamptz,
     concluida_por  bigint REFERENCES dp.usuarios(id),
+    indica_entrega boolean NOT NULL DEFAULT false,   -- etapa de entrega ao cliente (copiada do modelo)
     PRIMARY KEY (solicitacao_id, ordem)
 );
 CREATE INDEX ON dp.solicitacao_etapas (concluida_por);
+
+-- Checklist de cada tipo de solicitação, copiado para dp.solicitacao_etapas na criação.
+CREATE TABLE dp.solicitacao_modelo_etapas (
+    tipo            dp.tipo_solicitacao NOT NULL,
+    ordem           smallint NOT NULL,
+    descricao       varchar(120) NOT NULL,
+    indica_entrega  boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (tipo, ordem)
+);
 
 -- ---------------------------------------------------------------- auditoria
 CREATE TABLE dp.historico (
