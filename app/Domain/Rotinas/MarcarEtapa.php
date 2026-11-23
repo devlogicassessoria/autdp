@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Domain\Rotinas;
+
+use App\Models\Competencia;
+use App\Models\Historico;
+use App\Models\Registro;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Marca ou desmarca uma etapa do checklist de uma atividade, com quem/quando e histórico.
+ * Recebe o valor desejado (não "inverte"), para clique repetido ou tela desatualizada não desfazer o que outra pessoa fez.
+ * Atividade concluída: só a gerência mexe nas etapas (desfazer conclusão também é só dela).
+ */
+class MarcarEtapa
+{
+    /**
+     * @return bool false quando a etapa já estava no estado pedido
+     */
+    public function executar(int $registroId, int $etapaId, bool $concluida, User $usuario): bool
+    {
+        return DB::transaction(function () use ($registroId, $etapaId, $concluida, $usuario) {
+            // Trava o registro: a conclusão confere a etapa de entrega sob a mesma trava.
+            $registro = Registro::query()->lockForUpdate()->findOrFail($registroId);
+            // Trava a competência antes da Policy (fechamento em andamento termina antes).
+            $registro->setRelation('competencia', Competencia::query()->sharedLock()->findOrFail($registro->competencia_id));
+            Gate::forUser($usuario)->authorize('update', $registro);
+
+            if ($registro->status === 'nao_aplicavel') {
+                throw new RotinaException('Atividade não aplicável: as etapas não se aplicam.');
+            }
+
+            if ($registro->status === 'concluida' && ! $usuario->isGerente()) {
+                throw new RotinaException('Atividade concluída: só a gerência altera as etapas.');
+            }
+
+            $etapa = DB::table('dp.registro_etapas as re')
+                ->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+                ->where('re.registro_id', $registroId)
+                ->where('re.etapa_id', $etapaId)
+                ->first(['re.concluida', 'se.descricao']);
+            if ($etapa === null) {
+                throw new RotinaException('Etapa não encontrada nesta atividade.');
+            }
+            if ((bool) $etapa->concluida === $concluida) {
+                return false;
+            }
+
+            DB::table('dp.registro_etapas')
+                ->where('registro_id', $registroId)->where('etapa_id', $etapaId)
+                ->update([
+                    'concluida' => $concluida,
+                    'concluida_em' => $concluida ? now() : null,
+                    'concluida_por' => $concluida ? $usuario->id : null,
+                ]);
+
+            Historico::registrar('registro', $registroId, 'etapa',
+                ['etapa_id' => $etapaId, 'descricao' => $etapa->descricao, 'concluida' => (bool) $etapa->concluida],
+                ['etapa_id' => $etapaId, 'descricao' => $etapa->descricao, 'concluida' => $concluida],
+                $usuario->id);
+
+            return true;
+        });
+    }
+}

@@ -108,7 +108,31 @@ class GeradorRegistros
     }
 
     /**
-     * Etapas conforme o tipo de folha da empresa: as específicas do tipo substituem as gerais.
+     * Etapas conforme o tipo de folha congelado no registro: as específicas do tipo substituem as gerais.
+     */
+    private const SQL_ETAPAS = <<<'SQL'
+        INSERT INTO dp.registro_etapas (registro_id, etapa_id)
+        SELECT r.id, se.id
+        FROM dp.registros r
+        JOIN dp.servico_etapas se ON se.servico_codigo = r.servico_codigo
+        WHERE (
+                se.tipo_folha = r.tipo_folha
+             OR (se.tipo_folha IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM dp.servico_etapas esp
+                    WHERE esp.servico_codigo = r.servico_codigo AND esp.tipo_folha = r.tipo_folha))
+          )
+        SQL;
+
+    /**
+     * Cria as etapas de um registro que está passando a ser aplicável (gerência desfez "não aplicável"),
+     * ainda antes de o novo status ser gravado. Etapas já existentes são mantidas.
+     */
+    public function criarEtapasDoRegistro(int $registroId): int
+    {
+        return DB::affectingStatement(self::SQL_ETAPAS.' AND r.id = ? ON CONFLICT DO NOTHING', [$registroId]);
+    }
+
+    /**
      * Registros não aplicáveis não recebem etapas.
      *
      * @param  list<int>  $empresaIds
@@ -117,22 +141,10 @@ class GeradorRegistros
     {
         $total = 0;
         foreach (array_chunk($empresaIds, self::LOTE) as $lote) {
-            $total += DB::affectingStatement(<<<'SQL'
-                INSERT INTO dp.registro_etapas (registro_id, etapa_id)
-                SELECT r.id, se.id
-                FROM dp.registros r
-                JOIN dp.servico_etapas se ON se.servico_codigo = r.servico_codigo
-                WHERE r.competencia_id = ?
-                  AND r.empresa_id = ANY (?::bigint[])
-                  AND r.status <> 'nao_aplicavel'
-                  AND (
-                        se.tipo_folha = r.tipo_folha
-                     OR (se.tipo_folha IS NULL AND NOT EXISTS (
-                            SELECT 1 FROM dp.servico_etapas esp
-                            WHERE esp.servico_codigo = r.servico_codigo AND esp.tipo_folha = r.tipo_folha))
-                  )
-                ON CONFLICT DO NOTHING
-                SQL, [$competenciaId, '{'.implode(',', $lote).'}']);
+            $total += DB::affectingStatement(
+                self::SQL_ETAPAS." AND r.status <> 'nao_aplicavel' AND r.competencia_id = ? AND r.empresa_id = ANY (?::bigint[]) ON CONFLICT DO NOTHING",
+                [$competenciaId, '{'.implode(',', $lote).'}'],
+            );
         }
 
         return $total;

@@ -13,6 +13,25 @@ final class Situacao
 
     public const EM_ATRASO = 'em_atraso';
 
+    /** Status gravados (dp.status_atividade), na ordem de exibição. */
+    public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', 'concluida', 'suspensa', 'nao_aplicavel'];
+
+    /** Rótulos de tela (regras §3); inclui a situação calculada "em atraso". */
+    public const ROTULOS = [
+        'pendente' => 'Pendente',
+        'em_andamento' => 'Em andamento',
+        'aguardando_documentacao' => 'Aguardando documentação',
+        'concluida' => 'Concluída',
+        'suspensa' => 'Suspensa',
+        'nao_aplicavel' => 'Não aplicável',
+        self::EM_ATRASO => 'Em atraso',
+    ];
+
+    public static function rotulo(string $situacao): string
+    {
+        return self::ROTULOS[$situacao] ?? $situacao;
+    }
+
     public static function emAtraso(DateTimeInterface|string|null $prazo, string $status, DateTimeInterface|string $hoje): bool
     {
         if ($prazo === null || in_array($status, self::STATUS_FINAIS, true)) {

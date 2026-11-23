@@ -6,6 +6,7 @@ Histórico de decisões:
 - 18/11/2026 — estrutura inicial e carteira de 175 empresas (planilha de controle 11/2026).
 - 19/11/2026 — domésticas não têm código na Domínio (processo no eSocial); produtor rural segue o processo da folha com variáveis; FGTS e INSS no dia 14; **DCTFWeb no dia 20**; prazo em dia não útil **passa para o próximo dia útil**.
 - 23/11/2026 — competência só pode ser aberta **até o mês corrente** (sempre a seguinte à última); abertura **bloqueada** enquanto houver empresa elegível com tipo de folha vazio na importação.
+- 23/11/2026 — concluir sem a etapa de entrega marcada: **só gerente**, com segunda confirmação, em todos os serviços; marcar/desfazer `nao_aplicavel` e desfazer atividade concluída: **só gerente, com motivo**; trocar responsável da atividade: **só gerente**.
 
 ## 1. Serviços recorrentes (por empresa e competência)
 
@@ -51,7 +52,14 @@ A gerência pode excluir um serviço de uma empresa específica (`dp.empresa_ser
 | `nao_aplicavel` | Serviço não se aplica à empresa |
 | *Em atraso* | **Calculado**: prazo < hoje e status não final. Nunca gravado. |
 
-Para a folha, concluir sem a etapa "Enviada ao cliente" marcada exige uma segunda confirmação.
+Edição da atividade (tela de Rotinas, decisões de 23/11/2026):
+- Concluir exige confirmar a entrega/transmissão e informar a data (não futura, não anterior ao 1º dia da competência).
+- Sem a etapa de entrega marcada ("Enviada ao cliente", "Transmitida" etc.), o colaborador não conclui; o **gerente** conclui com segunda confirmação, registrada no histórico. Vale para todos os serviços.
+- `suspensa` exige motivo. Marcar ou desfazer `nao_aplicavel` e desfazer uma atividade `concluida`: só gerente, com motivo. Desfazer conclusão apaga a data de conclusão e a confirmação de entrega.
+- Gerente que torna aplicável um serviço não aplicável: o prazo é calculado pelo tipo de folha congelado e as etapas são criadas; se o tipo de folha não prevê o serviço, é recusado.
+- Etapas de atividade concluída: só gerente altera.
+- Responsável da atividade: só gerente troca (para usuário ativo que pode editar).
+- Pendências, observações e motivos não aceitam senhas, logins de portais nem CID (LGPD).
 
 ## 4. Etapas (checklists dos fluxogramas do DP)
 

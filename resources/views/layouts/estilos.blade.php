@@ -18,7 +18,8 @@
     .selo.fechada { background:#eceef2; color:var(--suave); }
     .atraso { color:var(--vermelho); font-weight:600; }
     button, .botao { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--azul); background:var(--azul); color:#fff; cursor:pointer; }
-    button.secundario { background:#fff; color:var(--azul); }
+    button.secundario, .botao.secundario { background:#fff; color:var(--azul); }
+    .botao { display:inline-block; text-decoration:none; font-size:14px; padding:5px 12px; }
     button.perigo { border-color:var(--vermelho); background:var(--vermelho); }
     button.link { border:0; background:none; color:var(--azul); padding:0; }
     button:disabled { opacity:.5; cursor:not-allowed; }
@@ -36,5 +37,43 @@
     .erro-campo { color:var(--vermelho); font-size:13px; margin-top:4px; }
     .login { max-width:380px; margin:64px auto; }
     .login .campo { margin-bottom:14px; }
-    @media (max-width: 640px) { th:nth-child(n+5), td:nth-child(n+5) { display:none; } }
+    .suave { color:var(--suave); }
+    .cabecalho { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .cabecalho h1 { margin:0; }
+    select, input[type=search], input[type=text], input[type=date] { font:inherit; padding:6px 8px; border:1px solid var(--borda); border-radius:6px; background:#fff; }
+    .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .filtros input[type=search] { flex:1 1 220px; }
+    .totais { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .total { background:var(--cartao); color:var(--texto); border:1px solid var(--borda); text-align:left; font-size:13px; }
+    .total b { display:block; font-size:20px; }
+    .total.ativo { outline:2px solid var(--azul); }
+    .rolagem { overflow-x:auto; }
+    table.quadro td, table.quadro th { padding:4px 6px; }
+    table.quadro td.empresa { min-width:220px; max-width:320px; }
+    .empresa .suave { display:block; font-size:12px; }
+    .celula { display:block; width:100%; min-width:92px; text-align:left; padding:4px 8px; border-radius:6px; border:1px solid transparent; font-size:13px; line-height:1.25; color:var(--texto); background:#eceef2; }
+    .celula small { display:block; color:var(--suave); font-size:11px; }
+    .celula.apagada { opacity:.3; }
+    .celula.selecionada { border-color:var(--azul); box-shadow:0 0 0 1px var(--azul); }
+    .s-pendente { background:#eceef2; color:var(--texto); }
+    .s-em_andamento { background:#e3edfb; color:var(--azul); }
+    .s-aguardando_documentacao, .s-aguardando_validacao { background:#fff4e0; color:var(--amarelo); }
+    .s-concluida { background:#e6f4ec; color:var(--verde); }
+    .s-suspensa { background:#efe9f7; color:#5b3a8c; }
+    .s-nao_aplicavel { background:transparent; color:#9aa1ad; }
+    .s-em_atraso { background:#fdecea; color:var(--vermelho); font-weight:600; }
+    .painel { position:fixed; top:0; right:0; bottom:0; width:min(440px, 100vw); overflow-y:auto; background:var(--cartao); border-left:1px solid var(--borda); box-shadow:-8px 0 24px rgba(0,0,0,.08); padding:16px 20px; z-index:10; }
+    .painel-topo { display:flex; justify-content:space-between; gap:12px; margin-bottom:8px; }
+    .painel h2 { font-size:15px; margin:16px 0 8px; }
+    .painel label { margin-top:10px; }
+    .painel select, .painel input[type=text], .painel input[type=date] { width:100%; }
+    .painel fieldset { border:0; padding:0; margin:0; }
+    .painel .opcao { font-weight:400; }
+    .painel .bloco { background:var(--fundo); border-radius:6px; padding:4px 12px 10px; margin-top:10px; }
+    .etapas, .historico { list-style:none; padding:0; margin:0; }
+    .etapas li { padding:4px 0; border-bottom:1px solid var(--borda); }
+    .etapas label { margin:0; font-weight:400; }
+    .etapas small { display:block; margin-left:22px; }
+    .historico li { padding:6px 0; border-bottom:1px solid var(--borda); font-size:13px; }
+    @media (max-width: 640px) { table.competencias th:nth-child(n+5), table.competencias td:nth-child(n+5) { display:none; } }
 </style>

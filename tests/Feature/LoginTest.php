@@ -6,11 +6,11 @@ it('mostra a tela de login', function () {
     $this->get('/login')->assertOk()->assertSee('Entrar');
 });
 
-it('usuário ativo entra e vai para competências', function () {
+it('usuário ativo entra e vai para as rotinas', function () {
     $u = User::factory()->create(['email' => 'ana@exemplo.test', 'password' => 'senha-correta-123']);
 
     $this->post('/login', ['email' => 'ana@exemplo.test', 'password' => 'senha-correta-123'])
-        ->assertRedirect(route('competencias'));
+        ->assertRedirect(route('rotinas.atual'));
     $this->assertAuthenticatedAs($u);
 });
 

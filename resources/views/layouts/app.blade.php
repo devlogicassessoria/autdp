@@ -10,7 +10,7 @@
     <header class="topo">
         <strong>Logic DP</strong>
         @auth
-            <nav><a href="{{ route('competencias') }}">Competências</a></nav>
+            <nav><a href="{{ route('rotinas.atual') }}">Rotinas</a> · <a href="{{ route('competencias') }}">Competências</a></nav>
             <form method="POST" action="{{ route('logout') }}" class="sair">
                 @csrf
                 <span>{{ auth()->user()->nome }} · {{ auth()->user()->papel }}</span>

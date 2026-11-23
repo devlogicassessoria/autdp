@@ -96,7 +96,7 @@
         @if ($competencias->isEmpty())
             <p>Nenhuma competência aberta ainda.</p>
         @else
-            <table>
+            <table class="competencias">
                 <thead>
                     <tr>
                         <th>Competência</th><th>Status</th><th class="num">Atividades</th><th class="num">Concluídas</th>
@@ -114,6 +114,7 @@
                             <td>{{ $c->aberta_em?->format('d/m/Y') }} {{ $c->abertaPor?->nome }}</td>
                             <td>{{ $c->fechada_em?->format('d/m/Y') }} {{ $c->fechadaPor?->nome }}</td>
                             <td>
+                                <a class="botao secundario" href="{{ route('rotinas', $c->id) }}">Rotinas</a>
                                 @can('fechar', $c)
                                     <button type="button" class="secundario" wire:click="prepararFechamento({{ $c->id }})">Fechar</button>
                                 @endcan

@@ -41,7 +41,7 @@ class LoginController extends Controller
         RateLimiter::clear($chave);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('competencias'));
+        return redirect()->intended(route('rotinas.atual'));
     }
 
     public function destroy(Request $request): RedirectResponse
