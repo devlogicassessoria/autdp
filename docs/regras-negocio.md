@@ -94,6 +94,7 @@ Etapas:
 - Fechar: avisa quantas atividades não estão concluídas (tudo que não é `concluida` nem `nao_aplicavel`) e exige confirmação para fechar mesmo assim; salva um Excel da competência como cópia de segurança.
 - Fechar (gerente): congela aplicabilidade e status; vira somente leitura. Reabrir só pela gerência, com registro em histórico.
 - Empresa incluída com competência aberta ganha seus registros na hora.
+- Exportação Excel (implementada em 23/11/2026, **a confirmar pela coordenação**): qualquer usuário ativo, inclusive visualizador, baixa a planilha da competência; cada exportação fica no histórico (quem e quando). Contém código, razão social, tipo de folha, situação, prazos, responsável, datas, etapas, **pendências e observações** (texto livre). Não contém CPF/CNPJ. O mesmo arquivo é a cópia de segurança do fechamento.
 
 ## 7. Feriados
 

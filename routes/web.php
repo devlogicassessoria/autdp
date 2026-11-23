@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\ExportarCompetenciaController;
 use App\Http\Middleware\UsuarioAtivo;
 use App\Livewire\Competencias;
+use App\Livewire\Cronograma;
 use App\Livewire\Painel;
 use App\Livewire\Rotinas;
 use App\Models\Competencia;
@@ -20,9 +22,12 @@ Route::middleware(['auth', UsuarioAtivo::class])->group(function () {
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
     Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');
+    Route::livewire('/competencias/{competencia}/cronograma', Cronograma::class)->whereNumber('competencia')->name('cronograma');
+    Route::post('/competencias/{competencia}/excel', ExportarCompetenciaController::class)
+        ->whereNumber('competencia')->middleware('throttle:10,1')->name('competencias.excel');
 
     // Atalhos: competência aberta mais recente (ou a última, se todas estiverem fechadas).
-    foreach (['rotinas', 'painel'] as $tela) {
+    foreach (['rotinas', 'painel', 'cronograma'] as $tela) {
         Route::get("/{$tela}", function () use ($tela) {
             $competencia = Competencia::query()->orderByRaw("status = 'aberta' DESC")->orderByDesc('referencia')->first();
 

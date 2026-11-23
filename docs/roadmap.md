@@ -15,7 +15,7 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - ✔ Abrir/fechar/reabrir competência (skill `abrir-fechar-competencia`): tela `/competencias` com prévia, Excel de segurança no fechamento (`storage/app/private/competencias/`), trigger de somente leitura, `dp:recalcular-prazos`, login com papéis. Empresa nova importada com competência aberta já ganha seus registros.
 - ✔ Tela de Rotinas da competência (`/rotinas`): quadro empresa × serviço com totais e filtros (situação, incluindo em atraso e aguardando validação; serviço; responsável; tipo de folha; busca), painel da atividade com status, etapas, pendências, observações, responsável e histórico; trava contra edição simultânea.
 - ✔ Painel (`/painel`): totais, andamento por obrigação e analista × obrigação da competência escolhida; listas de atenção (atrasos, vencimentos nos próximos 7 dias, aguardando documentação) de **todas as competências abertas**; filtro por responsável; links abrem a atividade nas Rotinas.
-- Cronograma e exportação Excel.
+- ✔ Cronograma (`/cronograma`): calendário do mês da competência até o do último prazo, com concluídas/previstas por obrigação em cada prazo, feriados e dias não úteis; tabela equivalente. Exportação Excel (`/competencias/{id}/excel`, qualquer usuário ativo, registrada no histórico): abas Resumo, uma por obrigação e "Todas as atividades" (mesmo arquivo do backup de fechamento), sem CPF/CNPJ.
 
 ## Fase 3 — Solicitações por demanda
 - Cadastro e acompanhamento de admissão, férias, rescisão, 13º avulso, afastamento e rubricas, com etapas e prazo de 1º dia útil.

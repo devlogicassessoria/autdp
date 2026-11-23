@@ -14,6 +14,7 @@
                 </option>
             @endforeach
         </select>
+        <form method="POST" action="{{ route('competencias.excel', $competencia->id) }}" class="inline">@csrf<button type="submit" class="secundario">Exportar Excel</button></form>
     </div>
 
     @if (! $competencia->isAberta())

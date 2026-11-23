@@ -11,6 +11,7 @@ use App\Models\Historico;
 use App\Models\Registro;
 use App\Models\User;
 use App\Services\Carteira\ImportadorCarteira;
+use App\Services\Exportacao\ExportadorCompetencia;
 use Database\Seeders\FeriadosSeeder;
 use Database\Seeders\ServicosSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -18,7 +19,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use OpenSpout\Reader\XLSX\Reader;
 
 beforeEach(function () {
     $this->seed([ServicosSeeder::class, FeriadosSeeder::class]);
@@ -152,18 +152,11 @@ it('fecha, grava quem fechou e salva o Excel de segurança', function () {
         ->and($c->fechada_em)->not->toBeNull();
 
     Storage::disk('local')->assertExists($arquivo);
-    $reader = new Reader;
-    $reader->open(Storage::disk('local')->path($arquivo));
-    $linhas = [];
-    foreach ($reader->getSheetIterator() as $sheet) {
-        foreach ($sheet->getRowIterator() as $row) {
-            $linhas[] = $row->toArray();
-        }
-    }
-    $reader->close();
+    $abas = lerPlanilha(Storage::disk('local')->path($arquivo));
+    $linhas = $abas[ExportadorCompetencia::ABA_TODAS];
     expect($linhas)->toHaveCount(37)
         ->and($linhas[0][0])->toBe('Código')
-        ->and(implode(' ', array_merge(...$linhas)))->not->toContain('documento');
+        ->and(implode(' ', array_merge(...array_merge(...array_values($abas)))))->not->toContain('documento');
 
     $h = Historico::where(['entidade' => 'competencia', 'entidade_id' => $c->id, 'acao' => 'fechamento'])->sole();
     expect($h->valor_novo)->toMatchArray(['nao_concluidas' => 25, 'copia_excel' => $arquivo]);

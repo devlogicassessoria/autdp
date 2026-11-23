@@ -2,6 +2,7 @@
 
 use App\Domain\Prazos\DefinicaoServico;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
 /*
@@ -45,4 +46,24 @@ function catalogoDaCarga(): array
     }
 
     return $catalogo;
+}
+
+/**
+ * Lê um .xlsx: nome da aba → linhas (valores).
+ *
+ * @return array<string, list<list<mixed>>>
+ */
+function lerPlanilha(string $arquivo): array
+{
+    $reader = new Reader;
+    $reader->open($arquivo);
+    $abas = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $abas[$sheet->getName()][] = $row->toArray();
+        }
+    }
+    $reader->close();
+
+    return $abas;
 }

@@ -115,6 +115,7 @@
                             <td>{{ $c->fechada_em?->format('d/m/Y') }} {{ $c->fechadaPor?->nome }}</td>
                             <td>
                                 <a class="botao secundario" href="{{ route('rotinas', $c->id) }}">Rotinas</a>
+                                <form method="POST" action="{{ route('competencias.excel', $c->id) }}" class="inline">@csrf<button type="submit" class="secundario">Excel</button></form>
                                 @can('fechar', $c)
                                     <button type="button" class="secundario" wire:click="prepararFechamento({{ $c->id }})">Fechar</button>
                                 @endcan
