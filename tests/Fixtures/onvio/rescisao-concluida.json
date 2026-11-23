@@ -1,0 +1,12 @@
+{
+  "onvio_id": "F037F50A008B4060967573E67ED762BA",
+  "evento": "concluida",
+  "tipo": "Rescisão",
+  "subtipo": "Cálculo",
+  "titulo": "Aviso Indenizado de Funcionário Fictício",
+  "cliente_onvio": "SIGMA TELECOMUNICACOES PE LTDA",
+  "recebido_em": "2026-11-21T18:00:00.000Z",
+  "link": "https://onvio.com.br/br-portal-do-cliente/service-requesting/termination/calculation?id=F037F50A008B4060967573E67ED762BA",
+  "assunto": "Solicitação concluída",
+  "message_id": "<msg-3@exemplo.invalid>"
+}

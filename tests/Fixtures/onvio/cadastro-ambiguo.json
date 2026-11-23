@@ -1,0 +1,12 @@
+{
+  "onvio_id": "017923309ABD41CE8F2DC51EB5131614",
+  "evento": "tramite",
+  "tipo": "Admissão / Cadastro",
+  "subtipo": "Cadastro de empregado",
+  "titulo": "cadastro de empregado",
+  "cliente_onvio": "KAPPA ALFA LTDA",
+  "recebido_em": "2026-11-20T12:00:00.000Z",
+  "link": "https://onvio.com.br/br-portal-do-cliente/service-requesting/payroll-registration/employee?id=017923309ABD41CE8F2DC51EB5131614",
+  "assunto": "Trâmite no Onvio",
+  "message_id": "<msg-4@exemplo.invalid>"
+}

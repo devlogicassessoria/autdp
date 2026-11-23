@@ -43,6 +43,20 @@ class CriarSolicitacao
         return DB::transaction(function () use ($n, $usuario, $empresa, $funcionario, $titulo, $observacoes, $canal, $recebida, $pendente, $responsavelId) {
             $prazo = Regras::prazo($recebida, $n->documentacaoCompleta, null);
 
+            // Vínculo com o aviso do Onvio: existe e ainda não virou solicitação. Criar a partir dele = conferido.
+            $onvioId = $n->onvioId === null ? null : strtoupper(trim($n->onvioId));
+            if ($onvioId !== null) {
+                $aviso = DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->lockForUpdate()->first();
+                if ($aviso === null) {
+                    throw new SolicitacaoException('Aviso do Onvio não encontrado.');
+                }
+                if (Solicitacao::query()->where('onvio_id', $onvioId)->exists()) {
+                    throw new SolicitacaoException('Este aviso do Onvio já virou uma solicitação no DP.');
+                }
+                DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->where('lida', false)
+                    ->update(['lida' => true, 'lida_por' => $usuario->id, 'lida_em' => now()]);
+            }
+
             $s = Solicitacao::query()->create([
                 'tipo' => $n->tipo,
                 'empresa_id' => $empresa->id,
@@ -57,6 +71,7 @@ class CriarSolicitacao
                 'status' => $n->documentacaoCompleta ? 'pendente' : 'aguardando_documentacao',
                 'observacoes' => $observacoes,
                 'criada_por' => $usuario->id,
+                'onvio_id' => $onvioId,
             ]);
 
             $etapas = DB::affectingStatement(
@@ -74,7 +89,7 @@ class CriarSolicitacao
             Historico::registrar('solicitacao', $s->id, 'criacao', null, [
                 'tipo' => $n->tipo, 'empresa_id' => $empresa->id, 'recebida_em' => $recebida, 'prazo' => $prazo,
                 'responsavel_id' => $responsavelId, 'documentacao_completa' => $n->documentacaoCompleta,
-            ], $usuario->id);
+            ] + ($onvioId ? ['onvio_id' => $onvioId] : []), $usuario->id);
 
             return $s;
         });

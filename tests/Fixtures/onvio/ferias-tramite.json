@@ -1,0 +1,12 @@
+{
+  "onvio_id": "7B4B073A38514C699F4DFDC30D13848C",
+  "evento": "tramite",
+  "tipo": "Férias",
+  "subtipo": "Aviso prévio de férias",
+  "titulo": "SOLICITAÇÃO DE TESTE",
+  "cliente_onvio": "ACME ASSESSORIA EMPRESARIAL LTDA",
+  "recebido_em": "2026-11-21T15:30:00.000Z",
+  "link": "https://onvio.com.br/br-portal-do-cliente/service-requesting/vacation/prior-notice?id=7B4B073A38514C699F4DFDC30D13848C",
+  "assunto": "Trâmite no Onvio",
+  "message_id": "<msg-2@exemplo.invalid>"
+}

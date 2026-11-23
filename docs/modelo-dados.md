@@ -44,6 +44,10 @@ dp.feriados (calendário de dias úteis)
 ## Trigger
 - `dp.bloquear_competencia_fechada` (em `dp.registros` e `dp.registro_etapas`): recusa INSERT/UPDATE/DELETE quando a competência está fechada. É a segunda barreira, além da `RegistroPolicy`. Para corrigir algo, a gerência reabre a competência (com justificativa no histórico).
 
+## Funções
+- `integracao.registrar_evento_onvio(jsonb)` — única porta de escrita do n8n (SECURITY DEFINER; papel `n8n_writer` só executa). Ver `docs/integracao-onvio-n8n.md`.
+- `integracao.normalizar_nome(text)` — nome sem acento, maiúsculo, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL (casamento de cliente).
+
 ## Visões
 - `dp.v_registros_situacao` — acrescenta `situacao` com `em_atraso` calculado.
 - `dp.v_pendencias_onvio` — avisos do Onvio não concluídos, com a empresa vinculada quando o cliente foi identificado.

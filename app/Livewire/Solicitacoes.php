@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Domain\Onvio\Avisos as AvisosOnvio;
 use App\Domain\Prazos\Situacao;
 use App\Domain\Rotinas\Indicadores;
 use App\Domain\Solicitacoes\AlteracaoSolicitacao;
@@ -66,6 +67,10 @@ class Solicitacoes extends Component
     /** @var array<string, mixed> */
     public array $form = [];
 
+    /** Aviso do Onvio que originou a nova solicitação (vem de /onvio; o navegador não troca). */
+    #[Locked]
+    public ?string $onvioOrigem = null;
+
     public ?string $mensagem = null;
 
     public ?string $erro = null;
@@ -76,6 +81,11 @@ class Solicitacoes extends Component
         $id = request()->integer('solicitacao');
         if ($id > 0 && Solicitacao::query()->whereKey($id)->exists()) {
             $this->abrir($id);
+        }
+        // "Criar solicitação no DP" a partir de um aviso do Onvio.
+        $onvio = strtoupper((string) request()->query('onvio', ''));
+        if ($onvio !== '' && Gate::allows('create', Solicitacao::class)) {
+            $this->novaDoOnvio($onvio);
         }
     }
 
@@ -115,6 +125,31 @@ class Solicitacoes extends Component
         ];
     }
 
+    private function novaDoOnvio(string $onvioId): void
+    {
+        $aviso = DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->first();
+        if ($aviso === null) {
+            return;
+        }
+        $existente = Solicitacao::query()->where('onvio_id', $onvioId)->value('id');
+        if ($existente) {
+            $this->abrir($existente);
+            $this->mensagem = 'Este aviso do Onvio já virou esta solicitação.';
+
+            return;
+        }
+        $this->nova();
+        $this->onvioOrigem = $onvioId;
+        $empresaId = $aviso->cliente_ok ? Empresa::query()->where('codigo', $aviso->cod_cliente)->where('ativo', true)->value('id') : null;
+        $this->form = array_merge($this->form, [
+            'tipo' => AvisosOnvio::tipoDp((string) $aviso->tipo),
+            'empresa_id' => $empresaId ? (string) $empresaId : '',
+            'titulo' => (string) ($aviso->titulo ?? ''),
+            'canal' => 'onvio',
+            'recebida_em' => Carbon::parse($aviso->aberta_em ?? $aviso->ultimo_evento_em)->timezone(config('app.timezone'))->toDateString(),
+        ]);
+    }
+
     public function criar(CriarSolicitacao $criar): void
     {
         Gate::authorize('create', Solicitacao::class);
@@ -132,6 +167,7 @@ class Solicitacoes extends Component
                 titulo: $f['titulo'] ?? null,
                 observacoes: $f['observacoes'] ?? null,
                 responsavelId: ctype_digit((string) ($f['responsavel_id'] ?? '')) ? (int) $f['responsavel_id'] : null,
+                onvioId: $this->onvioOrigem,
             ), auth()->user());
             $this->abrir($s->id);
             $this->mensagem = 'Solicitação registrada'.($s->prazo ? ' — prazo '.$s->prazo->format('d/m/Y').'.' : ' — sem prazo até a documentação ficar completa.');
@@ -197,7 +233,7 @@ class Solicitacoes extends Component
 
     public function fecharPainel(): void
     {
-        $this->reset(['modo', 'solicitacaoId', 'versao', 'statusOriginal', 'form', 'mensagem', 'erro']);
+        $this->reset(['modo', 'solicitacaoId', 'versao', 'statusOriginal', 'form', 'mensagem', 'erro', 'onvioOrigem']);
     }
 
     private function carregar(Solicitacao $s): void

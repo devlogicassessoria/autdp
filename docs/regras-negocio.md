@@ -110,6 +110,12 @@ Acompanhamento (decisões de 23/11/2026):
 - Empresa incluída com competência aberta ganha seus registros na hora.
 - Exportação Excel (implementada em 23/11/2026, **a confirmar pela coordenação**): qualquer usuário ativo, inclusive visualizador, baixa a planilha da competência; cada exportação fica no histórico (quem e quando). Contém código, razão social, tipo de folha, situação, prazos, responsável, datas, etapas, **pendências e observações** (texto livre). Não contém CPF/CNPJ. O mesmo arquivo é a cópia de segurança do fechamento.
 
+## 6a. Avisos do Onvio (fase 4, 23/11/2026)
+
+- O aviso de trâmite não diz se quem mexeu foi o cliente ou o analista: todo evento novo volta o aviso para "não conferido" até alguém da equipe conferir.
+- **Destaque na tela de pendências:** aviso não concluído no Onvio cujo último evento já passou do 1º dia útil seguinte (mesma régua das solicitações por demanda, §5). Regra operacional, sem prazo legal. *A confirmar pela coordenação.*
+- Conferir, confirmar cliente e criar solicitação a partir do aviso: gerente e colaborador. Trocar um cliente já confirmado: só gerente.
+
 ## 7. Feriados
 
 Tabela `dp.feriados` (nacionais, Carnaval segunda e terça, Sexta-feira Santa, Corpus Christi, Consciência Negra 20/11 e os municipais de Goiânia 24/05 e 24/10). Gerência mantém pela tela. Carga inicial 2026–2027 em `database/seeds/feriados.sql`.

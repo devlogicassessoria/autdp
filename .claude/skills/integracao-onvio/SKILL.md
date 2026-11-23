@@ -39,4 +39,5 @@ Normalizar (sem acento, maiúsculas, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL) e
 Ao conferir uma pendência de férias, rescisão ou admissão, o sistema oferece "Criar solicitação" com tipo, empresa, `recebida_em = aberta_em` (ou data do evento) e `onvio_id` preenchidos — o prazo é calculado pela skill `regras-prazos-dp`.
 
 ## Estado atual (23/11/2026)
-O fluxo n8n `QqI1ukYVbsE3Um0S` está ativo gravando em **Data tables do n8n** (`dp_onvio_solicitacoes`, `dp_onvio_eventos`, `dp_clientes`). Quando o Postgres do Logic DP estiver no ar, trocar os nós de Data table por nós Postgres (usuário `n8n_writer`) apontando para `integracao.*` e ler a carteira de `dp.empresas`.
+- No Logic DP: função `integracao.registrar_evento_onvio(jsonb)` (idempotência, casamento de cliente e upsert), papel `n8n_writer` só com EXECUTE, telas `/onvio`, sino e "Criar solicitação no DP", comando `dp:importar-onvio` para as Data tables. Testes em `tests/Feature/Onvio` com `tests/Fixtures/onvio/`.
+- No n8n: o fluxo `QqI1ukYVbsE3Um0S` **continua gravando nas Data tables** até o deploy (o Postgres ainda não é acessível). Passo a passo da troca em `docs/integracao-onvio-n8n.md` ("Troca para o Postgres"); código novo do nó em `integracao/n8n/interpretar-email-onvio.js`.

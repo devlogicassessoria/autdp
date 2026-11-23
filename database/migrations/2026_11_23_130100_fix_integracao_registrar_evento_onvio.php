@@ -1,0 +1,135 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Correções em integracao.registrar_evento_onvio (revisão de 23/11/2026):
+ * - recusa recebido_em no futuro (congelaria o aviso);
+ * - evento atrasado não sobrescreve tipo, título, cliente nem link;
+ * - candidatos só com códigos inteiros (sem cortar no meio de um código);
+ * - chave sem message_id independente do fuso da sessão.
+ * Grants preservados (CREATE OR REPLACE mantém o dono e as permissões).
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        DB::unprepared(<<<'SQL'
+            CREATE OR REPLACE FUNCTION integracao.registrar_evento_onvio(p jsonb) RETURNS text
+            LANGUAGE plpgsql SECURITY DEFINER SET search_path = integracao, dp, pg_temp AS $$
+            DECLARE
+                v_onvio   text := upper(btrim(coalesce(p->>'onvio_id', '')));
+                v_evento  text := coalesce(nullif(btrim(p->>'evento'), ''), 'outro');
+                v_em      timestamptz;
+                v_tipo    text := left(coalesce(nullif(btrim(p->>'tipo'), ''), 'Verificar'), 60);
+                v_subtipo text := left(nullif(btrim(p->>'subtipo'), ''), 80);
+                v_titulo  text := left(nullif(btrim(p->>'titulo'), ''), 250);
+                v_cliente text := left(nullif(btrim(p->>'cliente_onvio'), ''), 200);
+                v_link    text := btrim(coalesce(p->>'link', ''));
+                v_assunto text := left(nullif(btrim(p->>'assunto'), ''), 250);
+                v_msg     text := left(nullif(btrim(p->>'message_id'), ''), 250);
+                v_status  text;
+                v_alvo    text;
+                v_cand    text;
+                v_cods    text[];
+                v_resp    text;
+                v_id      bigint;
+            BEGIN
+                IF v_onvio !~ '^[0-9A-F]{32}$' THEN
+                    RAISE EXCEPTION 'onvio_id inválido' USING ERRCODE = 'invalid_parameter_value';
+                END IF;
+                IF v_link !~ '^https://onvio\.com\.br/br-portal-do-cliente/service-requesting/' THEN
+                    RAISE EXCEPTION 'link do Onvio inválido' USING ERRCODE = 'invalid_parameter_value';
+                END IF;
+                BEGIN
+                    v_em := (p->>'recebido_em')::timestamptz;
+                EXCEPTION WHEN others THEN
+                    v_em := NULL;
+                END;
+                IF v_em IS NULL THEN
+                    RAISE EXCEPTION 'recebido_em inválido' USING ERRCODE = 'invalid_parameter_value';
+                END IF;
+                -- Data futura (cabeçalho Date errado) congelaria o aviso: todo evento real pareceria "fora de ordem".
+                IF v_em > now() + interval '1 day' THEN
+                    RAISE EXCEPTION 'recebido_em no futuro' USING ERRCODE = 'invalid_parameter_value';
+                END IF;
+                IF v_evento NOT IN ('cadastrada', 'tramite', 'concluida', 'outro') THEN
+                    v_evento := 'outro';
+                END IF;
+                v_status := CASE v_evento WHEN 'cadastrada' THEN 'Aguardando escritório' WHEN 'tramite' THEN 'Nova movimentação'
+                                          WHEN 'concluida' THEN 'Concluída' ELSE 'Verificar' END;
+                -- Sem message_id: chave derivada do próprio aviso (mesmo aviso → mesma chave).
+                -- Chave independente do fuso da sessão (n8n em UTC × Laravel em America/Sao_Paulo).
+                v_msg := coalesce(v_msg, 'sem-id:' || md5(v_onvio || '|' || v_evento || '|' || extract(epoch FROM v_em)::text));
+
+                -- Cliente: nome normalizado igual; senão prefixo em qualquer direção (skill integracao-onvio).
+                v_alvo := integracao.normalizar_nome(v_cliente);
+                IF v_alvo <> '' THEN
+                    SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
+                    FROM dp.empresas e WHERE e.ativo AND integracao.normalizar_nome(e.razao_social) = v_alvo;
+                    IF v_cods IS NULL THEN
+                        SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
+                        FROM dp.empresas e, LATERAL (SELECT integracao.normalizar_nome(e.razao_social) AS n) x
+                        WHERE e.ativo AND x.n <> '' AND (x.n LIKE v_alvo || ' %' OR v_alvo LIKE x.n || ' %');
+                    END IF;
+                END IF;
+                -- Candidatos: só códigos inteiros; se não couberem em 80 caracteres, nenhum (escolha pela carteira toda).
+                v_cand := array_to_string(v_cods, '|');
+                IF length(v_cand) > 80 THEN
+                    v_cand := NULL;
+                END IF;
+                IF cardinality(v_cods) = 1 THEN
+                    SELECT u.nome INTO v_resp
+                    FROM dp.empresas e
+                    LEFT JOIN dp.usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
+                    WHERE e.codigo = v_cods[1];
+                END IF;
+
+                INSERT INTO integracao.onvio_eventos (onvio_id, evento, tipo, subtipo, titulo, cliente_onvio, cod_cliente, recebido_em, assunto, message_id)
+                VALUES (v_onvio, v_evento, v_tipo, v_subtipo, v_titulo, v_cliente, v_cand, v_em, v_assunto, v_msg)
+                ON CONFLICT (message_id) DO NOTHING
+                RETURNING id INTO v_id;
+                IF v_id IS NULL THEN
+                    RETURN 'duplicado';
+                END IF;
+
+                INSERT INTO integracao.onvio_solicitacoes AS s
+                    (onvio_id, tipo, subtipo, titulo, cliente_onvio, cod_cliente, cliente_ok, responsavel, status,
+                     ultimo_evento, ultimo_evento_em, aberta_em, link, lida, updated_at)
+                VALUES (v_onvio, v_tipo, v_subtipo, v_titulo, v_cliente, v_cand,
+                        coalesce(cardinality(v_cods) = 1, false), left(v_resp, 80), v_status,
+                        v_evento, v_em, CASE WHEN v_evento = 'cadastrada' THEN v_em END, v_link, false, now())
+                ON CONFLICT (onvio_id) DO UPDATE SET
+                    -- Descrição e link: do evento mais recente; evento atrasado só preenche o que estiver vazio.
+                    tipo          = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN EXCLUDED.tipo ELSE s.tipo END,
+                    subtipo       = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN coalesce(EXCLUDED.subtipo, s.subtipo) ELSE coalesce(s.subtipo, EXCLUDED.subtipo) END,
+                    titulo        = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN coalesce(EXCLUDED.titulo, s.titulo) ELSE coalesce(s.titulo, EXCLUDED.titulo) END,
+                    cliente_onvio = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN coalesce(EXCLUDED.cliente_onvio, s.cliente_onvio) ELSE coalesce(s.cliente_onvio, EXCLUDED.cliente_onvio) END,
+                    -- Cliente confirmado (pelo casamento ou pelo DP) nunca é sobrescrito.
+                    cod_cliente   = CASE WHEN s.cliente_ok THEN s.cod_cliente ELSE coalesce(EXCLUDED.cod_cliente, s.cod_cliente) END,
+                    responsavel   = CASE WHEN s.cliente_ok THEN s.responsavel ELSE EXCLUDED.responsavel END,
+                    cliente_ok    = s.cliente_ok OR EXCLUDED.cliente_ok,
+                    -- Evento que chega fora de ordem (mais antigo) não muda status nem conferência.
+                    status           = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN EXCLUDED.status ELSE s.status END,
+                    ultimo_evento    = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN EXCLUDED.ultimo_evento ELSE s.ultimo_evento END,
+                    ultimo_evento_em = greatest(EXCLUDED.ultimo_evento_em, s.ultimo_evento_em),
+                    lida             = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN false ELSE s.lida END,
+                    lida_por         = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN NULL ELSE s.lida_por END,
+                    lida_em          = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN NULL ELSE s.lida_em END,
+                    aberta_em        = coalesce(s.aberta_em, EXCLUDED.aberta_em),
+                    link             = CASE WHEN EXCLUDED.ultimo_evento_em >= s.ultimo_evento_em THEN EXCLUDED.link ELSE s.link END,
+                    updated_at       = now();
+
+                RETURN 'registrado';
+            END $$;
+            SQL);
+    }
+
+    public function down(): void
+    {
+        // Volta à versão da migration 2026_11_23_130000 recriando-a por ela mesma.
+        $anterior = require database_path('migrations/2026_11_23_130000_create_integracao_registrar_evento_onvio.php');
+        $anterior->up();
+    }
+};

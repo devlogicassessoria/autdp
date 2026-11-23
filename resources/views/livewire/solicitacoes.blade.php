@@ -92,6 +92,7 @@
             <div class="painel-topo"><strong>Nova solicitação</strong>
                 <button type="button" class="link" wire:click="fecharPainel" aria-label="Fechar painel">✕</button></div>
             @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
+            @if ($onvioOrigem)<div class="aviso ok">A partir do aviso do Onvio — confira empresa, funcionário e data de recebimento.</div>@endif
             <form wire:submit="criar">
                 <label for="n-tipo">Tipo</label>
                 <select id="n-tipo" wire:model.live="form.tipo">

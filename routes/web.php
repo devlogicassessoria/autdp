@@ -6,6 +6,7 @@ use App\Http\Middleware\UsuarioAtivo;
 use App\Livewire\Competencias;
 use App\Livewire\Cronograma;
 use App\Livewire\Painel;
+use App\Livewire\PendenciasOnvio;
 use App\Livewire\Rotinas;
 use App\Livewire\Solicitacoes;
 use App\Models\Competencia;
@@ -21,6 +22,7 @@ Route::middleware(['auth', UsuarioAtivo::class])->group(function () {
     Route::redirect('/', '/rotinas');
     Route::livewire('/competencias', Competencias::class)->name('competencias');
     Route::livewire('/solicitacoes', Solicitacoes::class)->name('solicitacoes');
+    Route::livewire('/onvio', PendenciasOnvio::class)->name('onvio');
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
     Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');

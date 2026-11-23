@@ -74,6 +74,17 @@
     tr.clicavel { cursor:pointer; }
     tr.clicavel:hover, tr.selecionada { background:#f3f7fd; }
     .s-abertas, .s-sem_prazo { background:var(--cartao); }
+    .sino { margin-left:auto; position:relative; }
+    .sino + .sair { margin-left:0; }
+    .sino summary { list-style:none; cursor:pointer; font-size:18px; }
+    .sino summary::-webkit-details-marker { display:none; }
+    .sino .contador { display:inline-block; min-width:18px; padding:0 5px; border-radius:999px; background:var(--vermelho); color:#fff; font-size:11px; font-weight:700; vertical-align:top; }
+    .sino-lista { position:absolute; right:0; top:28px; width:min(360px, 90vw); background:var(--cartao); border:1px solid var(--borda); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.12); padding:12px; z-index:20; }
+    .sino-lista a { display:block; padding:6px 0; border-bottom:1px solid var(--borda); color:var(--texto); text-decoration:none; font-size:13px; }
+    .sino-lista small { display:block; }
+    tr.linha-atraso { background:#fff6f5; }
+    td.acoes-linha { white-space:nowrap; }
+    td.acoes-linha > * { display:block; margin-bottom:4px; }
     .total.ativo { outline:2px solid var(--azul); }
     .rolagem { overflow-x:auto; }
     table.quadro td, table.quadro th { padding:4px 6px; }
