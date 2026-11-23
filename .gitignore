@@ -1,0 +1,28 @@
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/storage/*.key
+/storage/logs/*
+/bootstrap/cache/*.php
+.env
+.env.*.local
+.phpunit.result.cache
+/.idea/
+/.vscode/
+.DS_Store
+
+# Dados reais de clientes (CNPJ/CPF) — nunca versionar
+/database/seeds/private/
+
+# Configuração pessoal do Claude Code
+/.claude/settings.local.json
+
+# Laravel
+*.log
+.env.backup
+.env.production
+/.phpunit.cache
+/public/storage
+/storage/pail
+/auth.json

@@ -1,0 +1,42 @@
+---
+name: integracao-onvio
+description: Como os avisos do Onvio (e-mails da Thomson Reuters) viram pendências no Logic DP — leitura do e-mail, mapeamento de tipos, eventos, cliente, idempotência e tela de notificações. Use ao mexer no fluxo n8n, no schema integracao ou na aba de notificações.
+---
+
+# Integração Onvio → n8n → Logic DP
+
+Contrato completo: `docs/integracao-onvio-n8n.md`. Exemplos reais (anonimizar antes de usar em teste): `exemplos-emails.md` nesta pasta.
+
+## Leitura do e-mail
+- Remetente: `brasil@thomsonreuters.com`. Filtro Gmail do fluxo: `from:thomsonreuters.com onvio`.
+- Link: `https://onvio.com.br/br-portal-do-cliente/service-requesting/<tipo>/<subtipo>?id=<ID>` → `onvio_id` (32 hex, maiúsculo), tipo e subtipo.
+- Evento pelo texto: "foi cadastrada" → `cadastrada`; "um trâmite" → `tramite`; "foi concluída" → `concluida`; outro → `outro`.
+- Cliente: texto entre "para o cliente"/"para a empresa" e o ponto antes de "Clique".
+- Título: entre "solicitação de" e "foi …", sem os prefixos "serviço", "aviso prévio de férias", "cálculo de férias".
+
+## Mapeamento de tipos (caminho do link)
+| Caminho | Tipo |
+|---|---|
+| `vacation` | Férias (`prior-notice` = aviso prévio de férias) |
+| `termination` | Rescisão (`calculation` = cálculo) |
+| `payroll-registration` | Admissão / Cadastro (`employee` = cadastro de empregado) |
+| `leave`, `absence`, `removal` | Afastamento — **não confirmado**, ajustar com o 1º e-mail real |
+| `payroll-entries` | Lançamento de rubricas — **não confirmado** |
+| outro | `Outros (<caminho>)` → revisar e incluir no mapa |
+
+## Status gravado
+`cadastrada` → "Aguardando escritório" · `tramite` → "Nova movimentação" · `concluida` → "Concluída" · `outro` → "Verificar".
+O aviso de trâmite não diz se foi o cliente ou o analista: "Nova movimentação" exige conferência humana (botão "Conferido" grava `lida`, `lida_por`, `lida_em`).
+
+## Cliente
+Normalizar (sem acento, maiúsculas, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL) e comparar com `dp.empresas.razao_social` normalizada: igual → ok; senão prefixo em qualquer direção. Um candidato → `cliente_ok = true`; vários → `cod_cliente` com candidatos separados por `|` e `cliente_ok = false` ("cliente a confirmar" na tela, a pessoa escolhe e o sistema grava o vínculo).
+
+## Idempotência
+- `integracao.onvio_eventos.message_id` único.
+- `integracao.onvio_solicitacoes` upsert por `onvio_id`; `aberta_em` só no evento `cadastrada`.
+
+## Ligação com as solicitações do DP
+Ao conferir uma pendência de férias, rescisão ou admissão, o sistema oferece "Criar solicitação" com tipo, empresa, `recebida_em = aberta_em` (ou data do evento) e `onvio_id` preenchidos — o prazo é calculado pela skill `regras-prazos-dp`.
+
+## Estado atual (23/11/2026)
+O fluxo n8n `QqI1ukYVbsE3Um0S` está ativo gravando em **Data tables do n8n** (`dp_onvio_solicitacoes`, `dp_onvio_eventos`, `dp_clientes`). Quando o Postgres do Logic DP estiver no ar, trocar os nós de Data table por nós Postgres (usuário `n8n_writer`) apontando para `integracao.*` e ler a carteira de `dp.empresas`.

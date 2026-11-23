@@ -1,0 +1,115 @@
+# Regras de negócio do Departamento Pessoal
+
+Fonte da verdade. Toda mudança aqui precisa de aprovação da coordenação de DP e deve ser refletida em `app/Domain/Prazos/` e nos testes.
+
+Histórico de decisões:
+- 18/11/2026 — estrutura inicial e carteira de 175 empresas (planilha de controle 11/2026).
+- 19/11/2026 — domésticas não têm código na Domínio (processo no eSocial); produtor rural segue o processo da folha com variáveis; FGTS e INSS no dia 14; **DCTFWeb no dia 20**; prazo em dia não útil **passa para o próximo dia útil**.
+
+## 1. Serviços recorrentes (por empresa e competência)
+
+| Código | Serviço | Periodicidade | Regra de prazo (data base) |
+|---|---|---|---|
+| `folha` | Fechamento da folha | Mensal | Doméstica: 2º dia útil do mês seguinte · Variáveis: 3º dia útil do mês seguinte · Fixa e pró-labore: dia 30 da competência (último dia, se o mês não tiver 30) |
+| `fgts` | Entrega do FGTS salário | Mensal | Dia 14 do mês seguinte |
+| `inss` | Entrega do INSS salário | Mensal | Dia 14 do mês seguinte |
+| `dctf` | Entrega da DCTFWeb | Mensal | Dia 20 do mês seguinte |
+| `d13a` | 13º — 1ª parcela | Anual (competência 11) | 25/11 |
+| `f13a` | FGTS do 13º — 1ª parcela | Anual (competência 11) | 14/12 |
+| `d13b` | 13º — 2ª parcela | Anual (competência 12) | 14/12 |
+| `i13b` | INSS do 13º — 2ª parcela | Anual (competência 12) | 14/01 do ano seguinte |
+| `f13b` | FGTS do 13º — 2ª parcela | Anual (competência 12) | 14/01 do ano seguinte |
+
+**Ajuste de dia não útil:** se a data base cair em sábado, domingo ou feriado cadastrado, o prazo é o **próximo dia útil**. Regras de "n-ésimo dia útil" já resultam em dia útil.
+
+Pendente de confirmação: folha fixa de fevereiro (base 28/02/2027, domingo) vai para 01/03/2027 pela regra geral. Confirmar se é isso ou o último dia útil de fevereiro.
+
+Os prazos acima são **internos de entrega ao cliente** informados pelo DP. Prazos legais de recolhimento são outra coisa e, se forem controlados, devem ser campos separados.
+
+## 2. Aplicabilidade por tipo de folha
+
+| Tipo de folha | folha | fgts | inss | dctf | 13º (d13a, f13a, d13b, i13b, f13b) |
+|---|---|---|---|---|---|
+| `variavel` (folha com variáveis, inclui produtor rural) | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `fixa` | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `domestica` (eSocial Doméstico, DAE) | ✔ | ✔ | ✔ | — | ✔ |
+| `prolabore` | ✔ | — | ✔ | ✔ | — |
+| `sem_folha` | — | — | — | — | — |
+
+A gerência pode excluir um serviço de uma empresa específica (`dp.empresa_servico_excecoes`). Serviço não aplicável aparece como `nao_aplicavel` e fica fora das contagens.
+
+## 3. Status
+
+| Status | Significado |
+|---|---|
+| `pendente` | Não iniciada |
+| `aguardando_documentacao` | Depende de documento/informação do cliente — exige texto em "pendências" |
+| `em_andamento` | Execução iniciada (grava data de início automaticamente) |
+| `concluida` | **Entregue/transmitida** — exige confirmação e data de conclusão |
+| `suspensa` | Interrompida por motivo registrado |
+| `nao_aplicavel` | Serviço não se aplica à empresa |
+| *Em atraso* | **Calculado**: prazo < hoje e status não final. Nunca gravado. |
+
+Para a folha, concluir sem a etapa "Enviada ao cliente" marcada exige uma segunda confirmação.
+
+## 4. Etapas (checklists dos fluxogramas do DP)
+
+**Folha (variáveis, fixa, pró-labore):** Informações recebidas · Lançado/importado na Domínio · Cálculo conferido · Enviada para validação · Validada pelo cliente · Relatórios salvos · eSocial transmitido (S-1200/1210/1299) · Enviada ao cliente.
+Indicador "aguardando validação do cliente" = "Enviada para validação" marcada e "Validada pelo cliente" não.
+
+**Folha doméstica:** Informações recebidas · Folha lançada no eSocial Doméstico · Cálculo conferido · Enviada para validação · Validada pelo cliente · Recibos salvos na pasta · Folha encerrada no eSocial · Enviada ao cliente.
+
+**FGTS:** Guia emitida (FGTS Digital) · Salva na pasta · Enviada ao cliente. Doméstica: DAE emitido (eSocial Doméstico) · Salvo na pasta · Enviado ao cliente.
+**INSS:** DARF emitido (DCTFWeb) · Salvo na pasta · Enviado ao cliente. Doméstica: DAE.
+**DCTFWeb:** Valores conferidos · Transmitida.
+**13º 1ª/2ª parcela:** Cálculo conferido · Recibos e extrato salvos · (2ª: eSocial 13º transmitido) · Enviado ao cliente.
+**Guias do 13º:** Guia/DARF emitida · Enviada ao cliente.
+
+## 5. Solicitações por demanda
+
+Tipos: admissão, férias, rescisão, 13º avulso, afastamento, lançamento de rubricas.
+**Prazo:** 1º dia útil **após** o recebimento da solicitação; se a documentação estiver incompleta, 1º dia útil após a data em que ficou completa (enquanto incompleta: sem prazo, status `aguardando_documentacao`).
+**Responsável padrão:** rescisão → responsável de rescisões da empresa; demais → analista da folha.
+
+Etapas:
+- **Admissão:** Documentos salvos na pasta · Cadastro na Domínio · Relatórios admissionais gerados · Enviado ao cliente.
+- **Férias:** Cálculo na Domínio · Recibo conferido · Enviado ao cliente · Recibo salvo na pasta.
+- **Rescisão:** Extrato FGTS p/ fins rescisórios solicitado · Extrato recebido (24h) · Cálculo/TRCT conferido · Enviado para validação · Validado pelo cliente · eSocial enviado · Guia rescisória FGTS (se aplicável) · Seguro-desemprego (se aplicável) · Documentos enviados ao cliente.
+- **13º avulso:** Cálculo conferido · Recibos e extrato salvos · Enviado ao cliente.
+
+## 6. Competência
+
+- Abrir (gerente): cria um registro por empresa ativa × serviço aplicável. Empresas entram se `inicio_competencia <= competência` e (`saida_competencia` nula ou `>=` competência).
+- Fechar (gerente): congela aplicabilidade e status; vira somente leitura. Reabrir só pela gerência, com registro em histórico.
+- Empresa incluída com competência aberta ganha seus registros na hora.
+
+## 7. Feriados
+
+Tabela `dp.feriados` (nacionais, Carnaval segunda e terça, Sexta-feira Santa, Corpus Christi, Consciência Negra 20/11 e os municipais de Goiânia 24/05 e 24/10). Gerência mantém pela tela. Carga inicial 2026–2027 em `database/seeds/feriados.sql`.
+
+## 8. Casos de teste de referência (feriados 2026–2027 carregados)
+
+| Competência | Serviço / tipo | Prazo esperado |
+|---|---|---|
+| 2026-11 | folha / variável | 2026-12-03 |
+| 2026-11 | folha / doméstica | 2026-12-02 |
+| 2026-11 | folha / fixa | 2026-11-30 |
+| 2026-12 | folha / variável | 2027-01-06 |
+| 2026-12 | folha / doméstica | 2027-01-05 |
+| 2026-12 | folha / fixa | 2026-12-30 |
+| 2027-01 | folha / fixa | 2027-02-01 (30/01 é sábado) |
+| 2027-02 | folha / fixa | 2027-03-01 (base 28/02, domingo — ver pendência) |
+| 2026-11 | fgts | 2026-12-14 |
+| 2026-11 | dctf | 2026-12-21 (20/12 é domingo) |
+| 2026-12 | dctf | 2027-01-20 |
+| 2027-01 | fgts | 2027-02-15 (14/02 é domingo) |
+| 2027-01 | dctf | 2027-02-22 (20/02 é sábado) |
+| 2027-02 | fgts | 2027-03-15 |
+| 2027-02 | dctf | 2027-03-22 |
+| 2026-11 | d13a | 2026-11-25 |
+| 2026-11 | f13a | 2026-12-14 |
+| 2026-12 | d13b | 2026-12-14 |
+| 2026-12 | i13b / f13b | 2027-01-14 |
+| Solicitação recebida 2026-11-19 | — | 2026-11-23 (20/11 feriado + fim de semana) |
+| Solicitação recebida 2026-11-20 | — | 2026-11-23 |
+| Solicitação recebida 2026-12-24 | — | 2026-12-28 |

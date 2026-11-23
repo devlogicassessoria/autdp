@@ -1,0 +1,35 @@
+# Roadmap
+
+Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreSQL; integração com Onvio por e-mail via n8n.
+
+## Já existe (fora deste repositório)
+- Protótipo publicado no claude.ai ("Fechamento DP — Logic") com competência 11/2026 e 175 empresas — serve de referência de telas e regras.
+- Fluxo n8n "DP - Notificações do Onvio" ativo, gravando em Data tables do n8n.
+
+## Fase 1 — Base (skill `bootstrap-projeto`)
+- Laravel + Livewire + Pest + Postgres; migrations a partir de `database/schema.sql`; seeders de serviços, etapas e feriados; login e papéis.
+- `dp:importar-carteira` com as 175 empresas.
+- Domínio de prazos com o dataset de referência passando.
+
+## Fase 2 — Rotinas mensais
+- Abrir/fechar/reabrir competência (skill `abrir-fechar-competencia`).
+- Tela de Rotinas da competência (empresa × serviço), edição com status, etapas, pendências, histórico.
+- Painel: totais, andamento por obrigação, analista × obrigação, próximos vencimentos, atrasos, aguardando documentação.
+- Cronograma e exportação Excel.
+
+## Fase 3 — Solicitações por demanda
+- Cadastro e acompanhamento de admissão, férias, rescisão, 13º avulso, afastamento e rubricas, com etapas e prazo de 1º dia útil.
+
+## Fase 4 — Integração Onvio
+- Criar usuário `n8n_writer`; trocar no fluxo n8n os nós de Data table por Postgres (`integracao.*`) e a carteira por `dp.empresas`.
+- Sino de notificações, tela de pendências do Onvio, "cliente a confirmar", "criar solicitação a partir do aviso".
+- Mapear afastamento e rubricas quando chegarem os primeiros e-mails reais.
+
+## Fase 5 — Produção
+- Deploy em servidor próprio (separado do fiscal), HTTPS, backup diário do Postgres, usuários reais.
+- Migração dos dados do protótipo (competência 11/2026) se a equipe já estiver usando.
+
+## Pendências de negócio
+- Folha fixa de fevereiro: base 28/02/2027 (domingo) → 01/03/2027 pela regra geral; confirmar.
+- Confirmar se trâmites feitos pela Domínio geram e-mail do Onvio.
+- Remover senhas da planilha antiga de controle e trocar as expostas.
