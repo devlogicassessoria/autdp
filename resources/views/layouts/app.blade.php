@@ -7,6 +7,7 @@
         ['Cronograma', 'cronograma.atual', 'cronograma*'],
         ['Solicitações', 'solicitacoes', 'solicitacoes'],
         ['Onvio', 'onvio', 'onvio'],
+        ['Acessórias', 'acessorias', 'acessorias'],
         ['Clientes', 'clientes', 'clientes'],
         ['Competências', 'competencias', 'competencias'],
     ];

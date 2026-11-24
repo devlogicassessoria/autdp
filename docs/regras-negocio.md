@@ -125,6 +125,42 @@ Acompanhamento (decisões de 23/11/2026):
 - **Destaque na tela de pendências:** aviso não concluído no Onvio cujo último evento já passou do 1º dia útil seguinte (mesma régua das solicitações por demanda, §5). Regra operacional, sem prazo legal. *A confirmar pela coordenação.*
 - Conferir, confirmar cliente e criar solicitação a partir do aviso: gerente e colaborador. Trocar um cliente já confirmado: só gerente.
 
+## 6c. Conferência com o Acessórias (decisões do DP em 24/11/2026)
+
+O Acessórias é o sistema em que o escritório envia documentos e guias aos clientes. A conferência compara o que está lá com os registros do DP.
+
+- **Somente leitura nos dois lados.** O sistema só consulta o Acessórias (nunca inclui, altera ou exclui nada lá) e **a conferência não altera** status, etapa, prazo, data de conclusão nem aplicabilidade de nenhum registro. Ela só aponta; quem corrige é a pessoa, pela tela de Rotinas e com as regras do §3.
+- **Envio pelo Acessórias não conclui nem sugere conclusão.** O envio pode ter sido por outro canal (Onvio, e-mail, Digisac); a conferência mostra a diferença e a pessoa conclui em Rotinas, se for o caso.
+- **Prazo de referência é sempre o interno** (§1). Prazo técnico e data de atraso do Acessórias aparecem só como colunas informativas, sem marcar a linha como divergência. O "atrasada" do Acessórias tem rótulo próprio e não muda o "em atraso" interno.
+- **Mapa obrigação do Acessórias → serviço** (departamento Pessoal):
+
+| Serviço | Obrigação no Acessórias |
+|---|---|
+| folha | `RecibodePagamento`; domésticas: `Recibo de Pagamento - Doméstica` |
+| fgts | `GUIA FGTS`; domésticas: `GUIA DAE` |
+| inss | `GUIA DARF INSS-IRRF`; domésticas: `GUIA DAE` (a mesma guia vale para fgts e inss) |
+
+  `ExtratoMensal` vai junto com a folha e é complementar (não é a entrega da folha), assim como relatórios de FGTS Digital, encargos e líquidos. 13º, DCTFWeb, férias, admissão e parcelamentos ficam fora desta conferência.
+- **Chave do cruzamento:** CNPJ/CPF do cliente (`empresas.documento`; domésticas pelo CPF) × serviço × competência. Cliente sem documento ou com documento repetido fica em "verificar cadastro".
+- **Situações apontadas** (por empresa × serviço × competência):
+
+| Situação | Quando |
+|---|---|
+| Em dia | concluída no DP e enviada no Acessórias (data diferente da conclusão: só aviso) |
+| Enviado no Acessórias, aberto no DP | enviado lá; no DP pendente, em andamento ou aguardando documentação → conferir em Rotinas |
+| Concluído no DP sem envio no Acessórias | concluída no DP; lá não enviada ou sem a obrigação → verificar o envio (concluída no DP e "Dispensada" lá = aplicabilidade diferente) |
+| Aberto nos dois | não enviado lá e não concluído no DP (o atraso interno segue o §3) |
+| Aplicabilidade diferente | não aplicável/suspensa no DP e a obrigação ativa lá, ou aplicável no DP e "Dispensada" lá → gerência avalia (marcar/desfazer "não aplicável" e trocar tipo de folha seguem §3 e §6b) |
+| Sem a obrigação no Acessórias | aplicável no DP e a obrigação não existe lá |
+| Fora da carteira | obrigação lá e cliente sem registro no DP na competência |
+| Verificar | mais de uma entrega para a mesma chave; situação desconhecida do Acessórias; data de envio com situação de não enviada ou "Dispensada"; cadastro sem documento, com documento inválido ou repetido entre clientes; consulta com erro, ainda não feita ou incoerente (sem dados, mas com entregas) |
+| Guia não lida | enviada há mais de 5 dias corridos e o cliente não abriu (*prazo a confirmar*) |
+
+  Não aplicável nos dois lados = em dia. Competência fechada também é conferida (só leitura, como todo o resto).
+- **Quem usa:** todos os usuários ativos veem a conferência (CNPJ/CPF oculto para o visualizador, como no §6b); só a gerência dispara a atualização manual. A atualização automática roda uma vez por dia útil para as competências abertas (*horário a confirmar*).
+- **LGPD:** o histórico de comentários do Acessórias não é gravado (pode ter dados de funcionários); guardamos só datas, situação e se a guia foi lida. O token de acesso fica só no `.env` do servidor.
+- *Em aberto:* significado exato de prazo técnico × data de atraso do Acessórias; prazo para cobrar guia não lida; horário da atualização automática.
+
 ## 7. Feriados
 
 Tabela `feriados` (nacionais, Carnaval segunda e terça, Sexta-feira Santa, Corpus Christi, Consciência Negra 20/11 e os municipais de Goiânia 24/05 e 24/10). Gerência mantém pela tela. Carga inicial 2026–2027 em `database/seeds/feriados.sql`.

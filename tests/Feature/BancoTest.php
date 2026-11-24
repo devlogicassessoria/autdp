@@ -88,3 +88,28 @@ it('solicitação aguardando documentação exige o que está pendente', functio
 it('solicitação com documentação incompleta não tem prazo', function () {
     novaSolicitacao(['documentacao_completa' => false, 'documentacao_pendente' => 'RG', 'prazo' => '2026-11-23']);
 })->throws(QueryException::class, 'solicitacoes_sem_prazo_doc_incompleta_check');
+
+it('conferência Acessórias: competência dia 1, manual exige quem disparou e conclusão exige data', function (array $campos, string $constraint) {
+    expect(fn () => DB::table('acessorias_sincronizacoes')->insert($campos + ['competencia' => '2026-11-01', 'origem' => 'agendada']))
+        ->toThrow(QueryException::class, $constraint);
+})->with([
+    'competência fora do dia 1' => [['competencia' => '2026-11-15'], 'acessorias_sincronizacoes_competencia_dia_1_check'],
+    'manual sem disparada_por' => [['origem' => 'manual'], 'acessorias_sincronizacoes_manual_check'],
+    'concluída sem concluida_em' => [['situacao' => 'concluida'], 'acessorias_sincronizacoes_conclusao_check'],
+]);
+
+it('conferência Acessórias: no máximo uma sincronização em andamento por competência', function () {
+    DB::table('acessorias_sincronizacoes')->insert(['competencia' => '2026-11-01', 'origem' => 'agendada']);
+    DB::table('acessorias_sincronizacoes')->insert(['competencia' => '2026-11-01', 'origem' => 'agendada']);
+})->throws(QueryException::class, 'acessorias_sincronizacoes_uma_em_andamento');
+
+it('conferência Acessórias: aceita mais de uma entrega para a mesma chave (tela mostra verificar)', function () {
+    $sync = DB::table('acessorias_sincronizacoes')->insertGetId(['competencia' => '2026-11-01', 'origem' => 'agendada']);
+    $entrega = [
+        'competencia' => '2026-11-01', 'empresa_id' => $this->empresa->id, 'servico_codigo' => 'fgts', 'obrigacao' => 'GUIA FGTS',
+        'status_acs' => 'Pendente', 'sincronizacao_id' => $sync, 'consultado_em' => now(),
+    ];
+    DB::table('acessorias_entregas')->insert([$entrega, $entrega]);
+
+    expect(DB::table('acessorias_entregas')->count())->toBe(2);
+});

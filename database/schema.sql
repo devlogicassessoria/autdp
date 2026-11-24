@@ -307,6 +307,89 @@ CREATE TABLE onvio_eventos (
     assunto        varchar(250),
     message_id     varchar(250) UNIQUE          -- evita duplicar o mesmo e-mail
 );
+-- ---------------------------------------------------------------- conferência Acessórias
+-- Fotografia SOMENTE LEITURA das entregas do Acessórias (folha, fgts, inss) — regras-negocio.md §6c.
+-- Nunca altera registros/historico. Sem trigger de competência fechada e sem GRANT ao n8n.
+-- LGPD: não guarda comentários do Acessórias nem o token.
+-- competencia NÃO é FK de competencias: pode-se conferir mês que não existe no sistema.
+
+-- Uma linha por execução.
+CREATE TABLE acessorias_sincronizacoes (
+    id                   bigserial PRIMARY KEY,
+    competencia          date NOT NULL,                      -- 1º dia do mês
+    origem               varchar(10) NOT NULL,               -- agendada, manual
+    disparada_por        bigint REFERENCES usuarios(id),     -- obrigatório quando manual
+    iniciada_em          timestamptz NOT NULL DEFAULT now(),
+    concluida_em         timestamptz,
+    situacao             varchar(15) NOT NULL DEFAULT 'em_andamento', -- em_andamento, concluida, falhou
+    empresas_consultadas integer NOT NULL DEFAULT 0,
+    entregas_lidas       integer NOT NULL DEFAULT 0,
+    erros                integer NOT NULL DEFAULT 0,
+    mensagem_erro        text,                               -- só texto técnico, sem dados de cliente
+    CONSTRAINT acessorias_sincronizacoes_competencia_dia_1_check CHECK (extract(day FROM competencia) = 1),
+    CONSTRAINT acessorias_sincronizacoes_origem_check CHECK (origem IN ('agendada', 'manual')),
+    CONSTRAINT acessorias_sincronizacoes_manual_check CHECK (origem <> 'manual' OR disparada_por IS NOT NULL),
+    CONSTRAINT acessorias_sincronizacoes_situacao_check CHECK (situacao IN ('em_andamento', 'concluida', 'falhou')),
+    CONSTRAINT acessorias_sincronizacoes_conclusao_check CHECK ((situacao = 'em_andamento') = (concluida_em IS NULL)),
+    CONSTRAINT acessorias_sincronizacoes_periodo_check CHECK (concluida_em IS NULL OR concluida_em >= iniciada_em),
+    CONSTRAINT acessorias_sincronizacoes_contadores_check CHECK (empresas_consultadas >= 0 AND entregas_lidas >= 0 AND erros >= 0)
+);
+CREATE INDEX acessorias_sincronizacoes_competencia_idx ON acessorias_sincronizacoes (competencia, iniciada_em DESC);
+CREATE INDEX acessorias_sincronizacoes_disparada_por_idx ON acessorias_sincronizacoes (disparada_por);
+-- No máximo uma execução em andamento por competência.
+CREATE UNIQUE INDEX acessorias_sincronizacoes_uma_em_andamento ON acessorias_sincronizacoes (competencia) WHERE situacao = 'em_andamento';
+COMMENT ON TABLE acessorias_sincronizacoes IS 'Execuções da leitura do Acessórias (só leitura). No máximo uma em andamento por competência. mensagem_erro: só texto técnico, sem dados de cliente.';
+
+-- Última consulta de cada empresa na competência (upsert). Sem linha = não consultada.
+CREATE TABLE acessorias_consultas (
+    id                bigserial PRIMARY KEY,
+    competencia       date NOT NULL,
+    empresa_id        bigint NOT NULL REFERENCES empresas(id),
+    documento         varchar(14) NOT NULL,                  -- CPF (11) ou CNPJ (14), sem máscara; aceita CNPJ alfanumérico
+    sincronizacao_id  bigint NOT NULL REFERENCES acessorias_sincronizacoes(id),
+    consultado_em     timestamptz NOT NULL,
+    resultado         varchar(10) NOT NULL,                  -- ok, sem_dados ("Nenhum dado encontrado."), erro
+    CONSTRAINT acessorias_consultas_competencia_dia_1_check CHECK (extract(day FROM competencia) = 1),
+    CONSTRAINT acessorias_consultas_documento_check CHECK (documento ~ '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$'),
+    CONSTRAINT acessorias_consultas_resultado_check CHECK (resultado IN ('ok', 'sem_dados', 'erro')),
+    CONSTRAINT acessorias_consultas_unica UNIQUE (competencia, empresa_id)
+);
+CREATE INDEX acessorias_consultas_empresa_idx ON acessorias_consultas (empresa_id);
+CREATE INDEX acessorias_consultas_sincronizacao_idx ON acessorias_consultas (sincronizacao_id);
+COMMENT ON TABLE acessorias_consultas IS 'Última consulta ao Acessórias de cada empresa na competência (upsert por competencia, empresa_id). Sem linha = não consultada.';
+
+-- Fotografia das entregas mapeadas. SEM UNIQUE por (competencia, empresa_id, servico_codigo): mais de uma
+-- linha para a mesma chave = "verificar" na tela. A cada consulta, as linhas da competência × empresa são
+-- substituídas (DELETE + INSERT na mesma transação). GUIA DAE (doméstica) vira uma linha para fgts e outra para inss.
+CREATE TABLE acessorias_entregas (
+    id                bigserial PRIMARY KEY,
+    competencia       date NOT NULL,
+    empresa_id        bigint NOT NULL REFERENCES empresas(id),
+    servico_codigo    varchar(10) NOT NULL REFERENCES servicos(codigo), -- folha, fgts, inss
+    obrigacao         varchar(120) NOT NULL,                 -- nome no Acessórias
+    status_acs        varchar(40) NOT NULL,                  -- texto cru: Ent. antecipada, Atrasada!...
+    prazo_tecnico     date,                                  -- EntDtPrazo (informativo)
+    atraso_a_partir   date,                                  -- EntDtAtraso (informativo)
+    enviado_em        date,                                  -- EntDtEntrega; NULL quando 0000-00-00
+    finalizado_em     timestamptz,                           -- EntDtFinalizacao
+    guia_lida         boolean NOT NULL DEFAULT false,        -- EntGuiaLida preenchido (sem data)
+    sincronizacao_id  bigint NOT NULL REFERENCES acessorias_sincronizacoes(id),
+    consultado_em     timestamptz NOT NULL,
+    CONSTRAINT acessorias_entregas_competencia_dia_1_check CHECK (extract(day FROM competencia) = 1)
+);
+CREATE INDEX acessorias_entregas_chave_idx ON acessorias_entregas (competencia, empresa_id, servico_codigo);
+CREATE INDEX acessorias_entregas_competencia_servico_idx ON acessorias_entregas (competencia, servico_codigo);
+CREATE INDEX acessorias_entregas_empresa_idx ON acessorias_entregas (empresa_id);
+CREATE INDEX acessorias_entregas_servico_idx ON acessorias_entregas (servico_codigo);
+CREATE INDEX acessorias_entregas_sincronizacao_idx ON acessorias_entregas (sincronizacao_id);
+COMMENT ON TABLE acessorias_entregas IS 'Fotografia das entregas do Acessórias (só leitura). Sem UNIQUE por competência × empresa × serviço: mais de uma linha = verificar. A cada consulta as linhas da competência × empresa são substituídas (DELETE + INSERT na mesma transação). Não guarda comentários (LGPD).';
+COMMENT ON COLUMN acessorias_entregas.servico_codigo IS 'folha, fgts ou inss. GUIA DAE (doméstica) gera uma linha para fgts e outra para inss.';
+COMMENT ON COLUMN acessorias_entregas.status_acs IS 'Texto cru do Acessórias (ex.: Ent. antecipada, Atrasada!).';
+COMMENT ON COLUMN acessorias_entregas.prazo_tecnico IS 'EntDtPrazo (informativo; o prazo de referência é o interno).';
+COMMENT ON COLUMN acessorias_entregas.atraso_a_partir IS 'EntDtAtraso (informativo).';
+COMMENT ON COLUMN acessorias_entregas.enviado_em IS 'EntDtEntrega; NULL quando 0000-00-00 (não enviado).';
+COMMENT ON COLUMN acessorias_entregas.guia_lida IS 'EntGuiaLida preenchido (a API não informa a data da leitura).';
+
 CREATE INDEX ON onvio_eventos (onvio_id, recebido_em DESC);
 
 -- ---------------------------------------------------------------- visões

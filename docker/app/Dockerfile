@@ -15,7 +15,7 @@ RUN composer dump-autoload --no-dev --optimize --no-interaction \
 FROM php:8.4-fpm-alpine
 RUN apk add --no-cache icu-libs libpq libzip tzdata \
  && apk add --no-cache --virtual .build $PHPIZE_DEPS icu-dev libpq-dev libzip-dev \
- && docker-php-ext-install -j"$(nproc)" pdo_pgsql intl zip opcache \
+ && docker-php-ext-install -j"$(nproc)" pdo_pgsql intl zip opcache pcntl \
  && apk del .build \
  && cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 ENV TZ=America/Sao_Paulo \

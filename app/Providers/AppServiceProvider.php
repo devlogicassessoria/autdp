@@ -32,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('gerenciar', fn (User $u) => $u->ativo && $u->isGerente());
         Gate::define('editar', fn (User $u) => $u->ativo && $u->podeEditar());
         Gate::define('visualizar', fn (User $u) => $u->ativo);
+        // Atualização manual da conferência com o Acessórias (§6c): só a gerência dispara.
+        Gate::define('atualizar-conferencia-acessorias', fn (User $u) => $u->ativo && $u->isGerente());
 
         Gate::policy(Competencia::class, CompetenciaPolicy::class);
         Gate::policy(Registro::class, RegistroPolicy::class);

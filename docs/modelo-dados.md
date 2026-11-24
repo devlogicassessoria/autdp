@@ -3,6 +3,7 @@
 DDL completo: `database/schema.sql` (testado em PostgreSQL 16 e 18). **Um único schema** (`DB_SCHEMA`, padrão `logic_dp`) guarda tudo:
 - as tabelas do sistema (escritas pela aplicação Laravel);
 - as tabelas da integração com o Onvio (`onvio_solicitacoes`, `onvio_eventos`), escritas pelo n8n só por meio da função `registrar_evento_onvio`;
+- as tabelas da conferência com o Acessórias (`acessorias_*`), fotografia somente leitura gravada pelo comando de sincronização do próprio sistema;
 - a infraestrutura do Laravel (`migrations`, `sessions`, `cache`, `jobs`, `password_reset_tokens`). Não existe `users`: a autenticação usa `usuarios`.
 
 Na máquina de desenvolvimento o schema fica no banco compartilhado `projetosdev` (que tem schemas de outros projetos — nunca tocar neles); os testes usam o schema `logic_dp_test` no mesmo banco. No servidor, o banco é o do contêiner `db`, com o mesmo schema `logic_dp`.
@@ -20,6 +21,9 @@ registros ──< registro_etapas >── servico_etapas
 empresas ──< solicitacoes ──< solicitacao_etapas   (modelo: solicitacao_modelo_etapas)
 solicitacoes.onvio_id ── onvio_solicitacoes.onvio_id ──< onvio_eventos
 historico (auditoria de tudo)
+acessorias_sincronizacoes ──< acessorias_consultas >── empresas
+acessorias_sincronizacoes ──< acessorias_entregas >── empresas, servicos
+   (competencia é data, não FK de competencias; nada aqui escreve em registros/historico)
 feriados (calendário de dias úteis)
 ```
 
@@ -42,6 +46,12 @@ feriados (calendário de dias úteis)
 | `historico` | Auditoria | Toda mudança de status, responsável, etapa, cadastro e competência |
 | `onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP |
 | `onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |
+| `acessorias_sincronizacoes` | Cada execução da leitura do Acessórias (agendada ou manual) | `competencia` dia 1, sem FK (pode conferir mês que não existe no sistema). Manual exige `disparada_por`; `concluida`/`falhou` exigem `concluida_em`. No máximo uma `em_andamento` por competência (índice único parcial). `mensagem_erro` só técnica |
+| `acessorias_consultas` | Resultado da consulta de cada empresa na competência: `ok`, `sem_dados` ou `erro` | Único por (competência, empresa), upsert a cada sincronização. Sem linha = não consultada. `documento` só CPF/CNPJ sem máscara |
+| `acessorias_entregas` | Fotografia das entregas do Acessórias mapeadas para folha/fgts/inss (§6c) | **Sem** único por competência × empresa × serviço: mais de uma linha = "verificar". Substituída a cada consulta (DELETE + INSERT da competência × empresa na mesma transação). `GUIA DAE` vira uma linha para fgts e outra para inss. Sem comentários do Acessórias (LGPD) |
+
+### Conferência Acessórias (só leitura)
+As tabelas `acessorias_*` são só um retrato do Acessórias para a tela de conferência: não alteram `registros` nem geram `historico`, não têm o trigger de competência fechada (competência fechada também é conferida) e o papel `n8n_writer` não tem acesso a elas. Prazo técnico e data de atraso do Acessórias são informativos; o "em atraso" interno continua vindo de `v_registros_situacao`.
 
 ## Trigger
 - `bloquear_competencia_fechada` (em `registros` e `registro_etapas`): recusa INSERT/UPDATE/DELETE quando a competência está fechada. É a segunda barreira, além da `RegistroPolicy`. Para corrigir algo, a gerência reabre a competência (com justificativa no histórico).

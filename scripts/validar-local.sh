@@ -4,7 +4,7 @@
 # As configurações de produção (debug desligado, https em localhost, sessão segura) são aplicadas por cima,
 # num arquivo temporário apagado em seguida. Os contêineres usam a rede do host para falar com o Postgres local.
 #
-#   scripts/validar-local.sh subir             # build, sobe app/web/backup, cria o schema, migrations e cargas
+#   scripts/validar-local.sh subir             # build, sobe app/scheduler/queue/web/backup, cria o schema, migrations e cargas
 #   scripts/validar-local.sh carteira database/seeds/private/clientes.csv
 #   scripts/validar-local.sh artisan dp:usuario criar --nome="Gerente" --email=... --papel=gerente   (demais ações: --por=<e-mail>)
 #   scripts/validar-local.sh backup            # roda um backup agora (só o schema do sistema)
@@ -70,9 +70,16 @@ PY
     docker build -q -f docker/web/Dockerfile -t logic-dp-web:local . >/dev/null
     docker build -q -f docker/backup/Dockerfile -t logic-dp-backup:local . >/dev/null
 
-    docker rm -f $P-app $P-web $P-backup >/dev/null 2>&1 || true
+    docker rm -f $P-app $P-scheduler $P-queue $P-web $P-backup >/dev/null 2>&1 || true
     docker run -d --name $P-app --network host --restart unless-stopped --env-file "$ENV_APP" \
-        -v $P-storage:/var/www/html/storage -v "$BACKUPS":/backups:ro logic-dp-app:local >/dev/null
+        -v $P-storage:/var/www/html/storage -v "$BACKUPS":/backups:ro -e DB_QUEUE_RETRY_AFTER=3300 logic-dp-app:local >/dev/null
+    # Agendador e worker da fila: mesma imagem do app (como no docker-compose.prod.yml).
+    docker run -d --name $P-scheduler --network host --restart unless-stopped --env-file "$ENV_APP" \
+        -e DB_QUEUE_RETRY_AFTER=3300 -v $P-storage:/var/www/html/storage logic-dp-app:local \
+        php artisan schedule:work >/dev/null
+    docker run -d --name $P-queue --network host --restart unless-stopped --stop-timeout 300 --env-file "$ENV_APP" \
+        -e DB_QUEUE_RETRY_AFTER=3300 -v $P-storage:/var/www/html/storage logic-dp-app:local \
+        php artisan queue:work --sleep=5 --tries=1 --timeout=3100 --max-time=3600 --memory=256 >/dev/null
     docker run -d --name $P-web --network host --restart unless-stopped \
         -e APP_DOMAIN=localhost -e PHP_FASTCGI=127.0.0.1:9000 \
         -v $P-caddy-data:/data -v $P-caddy-config:/config logic-dp-web:local >/dev/null
@@ -117,11 +124,11 @@ case "${1:-}" in
     artisan) shift; docker exec -it $P-app php artisan "$@" ;;
     backup) docker exec $P-backup dp-backup ;;
     restaurar) restaurar ;;
-    descer) docker stop $P-web $P-app $P-backup >/dev/null && echo "Parado." ;;
+    descer) docker stop $P-web $P-queue $P-scheduler $P-app $P-backup >/dev/null && echo "Parado." ;;
     apagar)
         read -r -p "Apagar contêineres e volumes da stack local (o banco projetosdev NÃO é tocado)? [s/N] " r
         [ "$r" = "s" ] || exit 1
-        docker rm -f $P-app $P-web $P-backup >/dev/null 2>&1 || true
+        docker rm -f $P-app $P-scheduler $P-queue $P-web $P-backup >/dev/null 2>&1 || true
         docker volume rm $P-storage $P-caddy-data $P-caddy-config >/dev/null 2>&1 || true ;;
     *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

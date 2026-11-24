@@ -11,10 +11,15 @@ description: Sincroniza as entregas de folha, FGTS e INSS do Acessórias com os 
 - Scripts ou código no sistema que leiam o Acessórias devem ter uma trava explícita (só aceitar ferramentas `consultar_*` / método `GET`).
 - Token: nunca no repositório. No Claude Code fica no MCP em escopo local (`~/.claude.json`); no Laravel, se um dia houver, em `.env` (`ACESSORIAS_TOKEN`), só com `.env.example` sem valor.
 
-## Do lado interno, também não grava sozinho
-O resultado é **conferência**. Nada de mudar `registros` automaticamente:
-- Regra 2 do CLAUDE.md: `concluida` exige confirmação explícita + `data_conclusao`. A data do Acessórias pode ser **sugerida**, mas quem confirma é a pessoa (colaborador/gerente) na tela, com linha em `historico`.
-- Competência fechada é somente leitura: divergência em competência fechada vira apontamento, não correção.
+## Do lado interno, só aponta (docs/regras-negocio.md §6c)
+Regras aprovadas pelo DP em 24/11/2026 — o §6c é a fonte da verdade; esta skill só resume:
+- A conferência **não altera nada** em `registros` (status, etapa, prazo, data de conclusão, aplicabilidade) e **não sugere conclusão**: o envio pode ter sido por outro canal. Quem corrige é a pessoa, na tela de Rotinas.
+- Prazo de referência é o interno; prazo técnico/atraso do Acessórias são **colunas informativas**, sem marcar divergência por linha.
+- Todos os usuários ativos veem; só gerente dispara atualização manual; a automática roda 1×/dia útil nas competências abertas.
+
+## API REST (para código do sistema)
+- `GET https://api.acessorias.com/deliveries/{cnpj só dígitos}/?DtInitial=YYYY-MM-DD&DtFinal=YYYY-MM-DD&department_id=3` com `Authorization: Bearer <token>` — mesmo conteúdo do MCP (`Entregas[]`). `GET /departments/ListAll` e `/companies/...` também respondem.
+- Cliente HTTP do sistema **só com GET** e teste garantindo isso.
 
 ## Como consultar (contrato observado em 24/11/2026)
 - Departamento Pessoal no Acessórias: `department_id = 3`. Sempre filtre por ele.
@@ -59,27 +64,19 @@ Nomes **reais** vistos no DP (dept. 3). A correspondência é proposta e precisa
 | Serviço interno (`servicos.codigo`) | Nome no Acessórias | Status do mapa |
 |---|---|---|
 | `folha` | `RecibodePagamento`; `Recibo de Pagamento - Doméstica` (domésticas) | **confirmado pelo DP em 24/11/2026** |
-| `fgts` | `GUIA FGTS` | a confirmar |
-| `inss` | `GUIA DARF INSS-IRRF` | a confirmar |
+| `fgts` | `GUIA FGTS`; domésticas: `GUIA DAE` | **confirmado em 24/11/2026** |
+| `inss` | `GUIA DARF INSS-IRRF`; domésticas: `GUIA DAE` (mesma guia conta para fgts e inss) | **confirmado em 24/11/2026** |
 | complementares (não contam como entrega) | `ExtratoMensal` (vai **junto com a folha**: nunca usar como a entrega da folha), `RELATORIO FGTS DIGITAL`, `EncargosdeINSS`, `EncargosdaEmpresa`, `RelatóriodeLíquidos` | informativo |
 
 Prazos observados no Acessórias (competência M): `RecibodePagamento` dia 25 de M+1; `Recibo de Pagamento - Doméstica` ~04 de M+1; `ExtratoMensal` 06–08 de M+1; FGTS/INSS prazo técnico 19 e atraso 24 de M+1 (out/2026).
-| fora do escopo | `Parcelamento INSS`, 13º, férias, admissão, provisões, `GUIA DAE`, `Obrigações DP` | ignorar nesta skill |
+| fora do escopo | `Parcelamento INSS`, 13º (inclusive `DAE - Doméstico 13º`), férias, admissão, provisões, `Obrigações DP` | ignorar nesta skill |
 
 ## Cruzamento com a rotina interna
 Chave: **empresa** (`empresas.documento` = `Identificador` só com dígitos) × **serviço** (mapa acima) × **competência** (`EntCompetencia` = `competencias.referencia`).
 
 Do lado interno, ler de `registros` (+ `empresas`, `competencias`, `usuarios`): `status`, `prazo`, `responsavel_id`, `data_conclusao`, `entrega_confirmada`, `tipo_folha`. "Em atraso" interno é **calculado** (prazo < hoje e status não final), nunca lido de coluna.
 
-Classificação de cada linha:
-1. **OK**: concluída nos dois lados (interno `concluida` e Acessórias `Ent.*`).
-2. **Enviado no Acessórias, aberto no DP**: `EntDtEntrega` preenchida e registro não final → sugerir conclusão com essa data (confirmação humana).
-3. **Concluído no DP, sem envio no Acessórias**: registro `concluida` e `EntDtEntrega = 0000-00-00` → verificar se o documento foi mesmo enviado ao cliente.
-4. **Atrasada / em risco**: não enviada e `EntDtAtraso` ≤ hoje (atrasada) ou ≤ 2 dias úteis (risco). Dias úteis pela tabela `feriados` (skill `regras-prazos-dp`).
-5. **Divergência de prazo**: `registros.prazo` ≠ `EntDtAtraso`/`EntDtPrazo` → apontar; não altere prazo interno (regra 5 do CLAUDE.md).
-6. **Não aplicável**: `Dispensada` × `nao_aplicavel` (ou divergência entre eles).
-7. **Sem par**: empresa/obrigação só existe de um lado (CNPJ não encontrado, obrigação não cadastrada no Acessórias, empresa inativa).
-8. **Guia não lida**: enviada há mais de X dias e `EntGuiaLida` vazio → cobrar o cliente (X configurável).
+Classificação de cada linha: **use a tabela de situações do §6c de `docs/regras-negocio.md`** (em dia; enviado no Acessórias e aberto no DP; concluído no DP sem envio; aberto nos dois; aplicabilidade diferente; sem a obrigação no Acessórias; fora da carteira; verificar; guia não lida). Prazo do Acessórias não gera situação. Mais de uma entrega para a mesma chave → "verificar", nunca escolher uma sozinho.
 
 ## Saída
 Tabela (tela, CSV ou relatório) com colunas separadas por origem:
@@ -91,7 +88,6 @@ Tabela (tela, CSV ou relatório) com colunas separadas por origem:
 - CNPJ é dado de cliente: relatórios exportados ficam fora do git (ex.: `database/seeds/private/` ou scratchpad).
 
 ## Pontos em aberto
-- Confirmar com o DP o mapa de FGTS e INSS (folha já confirmada).
-- Confirmar o significado de `EntDtPrazo` × `EntDtAtraso` (técnico × legal) antes de comparar com `registros.prazo`.
+- Significado de `EntDtPrazo` × `EntDtAtraso` (técnico × legal); prazo para cobrar guia não lida; horário da atualização automática (§6c).
 - Data de leitura/resposta do cliente: não disponível na API hoje.
 - Se for virar funcionalidade do sistema (comando `dp:conferir-acessorias` ou tela), seguir o fluxo `especialista-dp` → `dev-laravel` → `revisor-qualidade`, com cliente HTTP só de `GET` e teste garantindo que nenhuma chamada de escrita existe.

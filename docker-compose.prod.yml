@@ -30,9 +30,46 @@ services:
       # O banco é o contêiner "db" (ignora DB_HOST/DB_PORT do .env).
       DB_HOST: db
       DB_PORT: 5432
+      DB_QUEUE_RETRY_AFTER: 3300
     volumes:
       - storage:/var/www/html/storage
       - ${BACKUP_DIR:-./backups}:/backups:ro     # só para dp:verificar-instalacao conferir o último backup
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Agendador do Laravel (routes/console.php): conferência diária com o Acessórias etc. Mesma imagem do app.
+  scheduler:
+    image: logic-dp-app:${VERSAO:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_QUEUE_RETRY_AFTER: 3300
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Worker da fila (QUEUE_CONNECTION=database): botão "Atualizar agora" da conferência com o Acessórias.
+  # retry_after (3300 s) > timeout do job mais longo (3000 s), senão o job seria entregue de novo enquanto roda.
+  # No deploy, o worker termina o job em curso (até stop_grace_period); se for cortado, a sincronização
+  # interrompida é marcada "falhou" após 2 h e pode ser pedida de novo.
+  queue:
+    image: logic-dp-app:${VERSAO:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_QUEUE_RETRY_AFTER: 3300
+    command: ["php", "artisan", "queue:work", "--sleep=5", "--tries=1", "--timeout=3100", "--max-time=3600", "--memory=256"]
+    stop_grace_period: 5m
+    volumes:
+      - storage:/var/www/html/storage
     depends_on:
       db: { condition: service_healthy }
 

@@ -146,6 +146,10 @@
     td.acoes-linha { white-space:nowrap; }
     td.acoes-linha .grupo { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
     .nome-empresa { display:block; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* Conferência com o Acessórias: colunas agrupadas pela origem */
+    table.conferencia tr.grupos th { text-align:center; position:static; }
+    table.conferencia .grupo-acs, table.conferencia .grupo-conf { border-left:2px solid var(--borda); }
+    table.conferencia td .selo { margin:1px 2px 1px 0; }
 
     /* Filtros */
     .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
