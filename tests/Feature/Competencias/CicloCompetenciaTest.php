@@ -3,6 +3,7 @@
 use App\Domain\Competencias\AbrirCompetencia;
 use App\Domain\Competencias\CompetenciaException;
 use App\Domain\Competencias\FecharCompetencia;
+use App\Domain\Competencias\PreviaAbertura;
 use App\Domain\Competencias\ReabrirCompetencia;
 use App\Domain\Competencias\RecalcularPrazos;
 use App\Models\Competencia;
@@ -250,11 +251,28 @@ it('comando dp:recalcular-prazos', function () {
     $this->artisan('dp:recalcular-prazos')->expectsOutputToContain('Competência 11/2026: 0 registro(s)')->assertSuccessful();
 });
 
-it('não abre competência além do mês corrente', function () {
+it('abre a competência do mês seguinte só a partir da última semana do mês', function () {
     abrir('2026-11');
 
-    expect(fn () => abrir('2026-12'))->toThrow(CompetenciaException::class, 'só pode ser aberta a partir de 01/12/2026');
-    expect(abrir('2026-12', '2026-12-01')->status)->toBe('aberta');
+    expect(fn () => abrir('2026-12', '2026-11-23'))->toThrow(CompetenciaException::class, 'só pode ser aberta a partir de 24/11/2026');
+    expect(abrir('2026-12', '2026-11-24')->status)->toBe('aberta')        // últimos 7 dias de novembro
+        ->and(fn () => abrir('2027-01', '2026-12-24'))->toThrow(CompetenciaException::class, 'a partir de 25/12/2026');
+    expect(abrir('2027-01', '2026-12-25')->status)->toBe('aberta');
+});
+
+it('janela de abertura: últimos 7 dias do mês liberam o mês seguinte', function (string $hoje, string $ate) {
+    expect(PreviaAbertura::podeAbrirAte($hoje)->format('Y-m'))->toBe($ate);
+})->with([
+    ['2026-11-01', '2026-11'], ['2026-11-23', '2026-11'], ['2026-11-24', '2026-12'], ['2026-11-30', '2026-12'],
+    ['2027-02-21', '2027-02'], ['2027-02-22', '2027-03'], ['2026-12-31', '2027-01'],
+]);
+
+it('a competência 12 traz a 2ª parcela do 13º e suas guias', function () {
+    abrir('2026-11');
+    $dez = abrir('2026-12', '2026-11-24');
+
+    $servicos = Registro::query()->where('competencia_id', $dez->id)->distinct()->pluck('servico_codigo')->sort()->values()->all();
+    expect($servicos)->toContain('d13b', 'i13b', 'f13b')->not->toContain('d13a', 'f13a');
 });
 
 it('bloqueia a abertura enquanto houver empresa elegível sem tipo de folha', function () {

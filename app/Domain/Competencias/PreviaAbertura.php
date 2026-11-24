@@ -32,12 +32,25 @@ final readonly class PreviaAbertura
         public array $semTipoFolha = [],
     ) {}
 
+    /** Dias da "última semana do mês": a competência seguinte libera nos últimos 7 dias do mês. */
+    public const DIAS_ULTIMA_SEMANA = 7;
+
     /**
-     * Decisão do DP em 23/11/2026: competência só abre até o mês corrente.
+     * Até onde se pode abrir (decisão do DP em 24/11/2026): o mês corrente e, a partir do início da
+     * última semana do mês (últimos 7 dias), também o mês seguinte.
      */
     public static function podeAbrirAte(?string $hoje = null): CarbonImmutable
     {
-        return CarbonImmutable::parse($hoje ?? now()->toDateString())->startOfMonth();
+        $dia = CarbonImmutable::parse($hoje ?? now()->toDateString())->startOfDay();
+        $mes = $dia->startOfMonth();
+
+        return $dia->greaterThanOrEqualTo(self::liberadaEm($mes->addMonthNoOverflow())) ? $mes->addMonthNoOverflow() : $mes;
+    }
+
+    /** Primeiro dia em que a competência pode ser aberta: início da última semana do mês anterior. */
+    public static function liberadaEm(CarbonImmutable $referencia): CarbonImmutable
+    {
+        return $referencia->startOfMonth()->subDays(self::DIAS_ULTIMA_SEMANA)->startOfDay();
     }
 
     public function bloqueada(): bool

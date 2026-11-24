@@ -38,7 +38,7 @@ class AbrirCompetencia
 
             $limite = PreviaAbertura::podeAbrirAte($hoje);
             if ($ref->greaterThan($limite)) {
-                throw new CompetenciaException("A competência {$ref->format('m/Y')} só pode ser aberta a partir de {$ref->format('01/m/Y')}.");
+                throw new CompetenciaException("A competência {$ref->format('m/Y')} só pode ser aberta a partir de ".PreviaAbertura::liberadaEm($ref)->format('d/m/Y').'.');
             }
 
             $previa = PreviaAbertura::para($ref);
