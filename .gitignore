@@ -21,7 +21,6 @@
 # Laravel
 *.log
 .env.backup
-.env.production
 /.phpunit.cache
 /public/storage
 /storage/pail
@@ -30,6 +29,4 @@
 # Produção: segredos e backups nunca no git
 /secrets/
 /backups/
-.env.production
-.env.producao-local
 /backups-local/

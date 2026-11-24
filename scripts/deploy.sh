@@ -4,9 +4,10 @@
 #        → troca dos contêineres → caches → backup (garante o 1º) → verificação.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-COMPOSE=(docker compose -f docker-compose.prod.yml --env-file .env.production)
+COMPOSE=(docker compose -f docker-compose.prod.yml)
 
-[ -f .env.production ] || { echo "Falta .env.production (copie de .env.production.example)."; exit 1; }
+[ -f .env ] || { echo "Falta o .env (copie de .env.example e preencha com os valores de servidor)."; exit 1; }
+grep -q '^APP_ENV=production' .env || { echo "O .env do servidor precisa de APP_ENV=production (veja os comentários \"servidor:\" no .env.example)."; exit 1; }
 [ -s secrets/backup_senha ] || { echo "Falta secrets/backup_senha (senha de criptografia do backup)."; exit 1; }
 
 git pull --ff-only

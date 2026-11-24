@@ -1,4 +1,5 @@
-# Logic DP — produção (docker compose -f docker-compose.prod.yml --env-file .env.production up -d)
+# Logic DP — produção. Use scripts/deploy.sh (chama docker compose -f docker-compose.prod.yml).
+# Lê o .env do servidor (o compose carrega o .env sozinho para as variáveis ${...}).
 # Passo a passo em docs/implantacao.md. Sem docker compose? scripts/validar-local.sh faz o mesmo com docker puro.
 name: logic-dp
 
@@ -24,8 +25,9 @@ services:
     build: { context: ., dockerfile: docker/app/Dockerfile }
     image: logic-dp-app:${VERSAO:-latest}
     restart: unless-stopped
-    env_file: .env.production
+    env_file: .env
     environment:
+      # O banco é o contêiner "db" (ignora DB_HOST/DB_PORT do .env).
       DB_HOST: db
       DB_PORT: 5432
     volumes:

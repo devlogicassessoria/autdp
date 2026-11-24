@@ -24,7 +24,7 @@ scripts/validar-local.sh artisan dp:usuario criar --nome="Seu Nome" --email=voce
 # (o 1º gerente dispensa --por; nas demais ações: --por=<seu e-mail>, que vai como autor no histórico)
 ```
 
-O `subir` cria e completa o `.env.producao-local` sozinho (APP_KEY e senha do banco gerados, domínio sempre `localhost`); não copie nem edite o `.env.production.example` para a validação local — ele é só para o servidor.
+Há um único `.env` (copiado do `.env.example`). Na sua máquina ele serve ao desenvolvimento (`php artisan serve`) e à validação: o `subir` aplica por cima as configurações de produção (debug desligado, https, sessão segura, banco interno, `localhost`) sem alterar o arquivo. O banco da validação é separado do de desenvolvimento, com a mesma senha do `.env`.
 
 Abra https://localhost (o navegador avisa do certificado local na 1ª vez), entre com a senha provisória mostrada, troque a senha e percorra o roteiro:
 
@@ -47,11 +47,11 @@ Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de us
 1. **DNS:** registro A (e AAAA, se houver IPv6) de `autdp.logicassessoria.online` apontando para o servidor. O Caddy só emite o certificado depois que o DNS responder.
 2. **Código:** `git clone` em `/srv/logic-dp` (usuário sem privilégios, membro do grupo `docker`).
 3. **Segredos** (nunca no git):
-   - `.env.production` a partir de `.env.production.example` (APP_KEY nova, DB_PASSWORD longa, `APP_DOMAIN=autdp.logicassessoria.online`, `BACKUP_DIR=/srv/logic-dp/backups`).
+   - `.env` a partir do `.env.example`, trocando cada valor pelo indicado em "servidor:" (APP_ENV=production, APP_DEBUG=false, APP_KEY nova, DB_PASSWORD longa, `APP_URL`/`APP_DOMAIN` com autdp.logicassessoria.online, sessão segura, `BACKUP_DIR=/srv/logic-dp/backups`).
    - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
-   - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; em `.env.production`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
+   - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; no `.env`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
 4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
-5. **Cargas iniciais:** `docker compose -f docker-compose.prod.yml --env-file .env.production exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
+5. **Cargas iniciais:** `docker compose -f docker-compose.prod.yml exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
 6. **Equipe:** `exec app php artisan dp:usuario criar ... --papel=gerente` (o 1º dispensa `--por`) e os demais com `--por=<e-mail do gerente>` (autor no histórico). Senhas provisórias são entregues pessoalmente; troca obrigatória no 1º acesso.
 7. **Verificar:** `exec app php artisan dp:verificar-instalacao --producao` → "Instalação OK".
 
