@@ -2,6 +2,7 @@
 
 use App\Domain\Competencias\AbrirCompetencia;
 use App\Domain\Competencias\FecharCompetencia;
+use App\Domain\Competencias\GeradorRegistros;
 use App\Domain\Cronograma\CronogramaCompetencia;
 use App\Livewire\Cronograma;
 use App\Models\Competencia;
@@ -64,18 +65,18 @@ function cronograma(string $responsavel = ''): CronogramaCompetencia
 /** @return array<string, object> "prazo servico" → linha */
 function prazosPorChave(array $prazos): array
 {
-    return collect($prazos)->keyBy(fn ($p) => "{$p->prazo} {$p->servico_codigo}")->all();
+    return collect($prazos)->keyBy(fn ($p) => "{$p->prazo} {$p->servico_codigo}".($p->tipo_folha ? ":{$p->tipo_folha}" : ''))->all();
 }
 
 it('agrupa as atividades aplicáveis por data de prazo e obrigação', function () {
     $p = prazosPorChave(cronograma()->prazos($this->novembro));
 
     expect(array_keys($p))->toBe([
-        '2026-11-25 d13a', '2026-11-30 folha', '2026-12-03 folha',
+        '2026-11-25 d13a', '2026-11-30 folha:prolabore', '2026-12-03 folha:variavel',
         '2026-12-14 fgts', '2026-12-14 inss', '2026-12-14 f13a', '2026-12-21 dctf',
     ]);
     expect($p['2026-11-25 d13a'])->previstas->toBe(2)->concluidas->toBe(0)->abertas->toBe(2)->estado->toBe('atraso');
-    expect($p['2026-12-03 folha'])->previstas->toBe(2)->concluidas->toBe(1)->abertas->toBe(1)->estado->toBe('aberto');
+    expect($p['2026-12-03 folha:variavel'])->previstas->toBe(2)->concluidas->toBe(1)->abertas->toBe(1)->estado->toBe('aberto');
     expect($p['2026-12-14 fgts']->previstas)->toBe(2);          // GAMA (pró-labore) não tem FGTS
     expect($p['2026-12-21 dctf']->previstas)->toBe(3);          // 20/12 é domingo
 });
@@ -84,16 +85,16 @@ it('prazo sem nada em aberto fica "ok"; suspensa fica à parte, fora das previst
     DB::table('registros')->where('servico_codigo', 'folha')->where('empresa_id', $this->beta->id)
         ->update(['status' => 'suspensa']);
 
-    expect(prazosPorChave(cronograma()->prazos($this->novembro))['2026-12-03 folha'])
+    expect(prazosPorChave(cronograma()->prazos($this->novembro))['2026-12-03 folha:variavel'])
         ->previstas->toBe(1)->suspensas->toBe(1)->concluidas->toBe(1)->abertas->toBe(0)->estado->toBe('ok');
-    Livewire::actingAs($this->ana)->test(Cronograma::class, ['competencia' => $this->novembro])->assertSee('Folha: 1/1')->assertSee('+1 susp.');
+    Livewire::actingAs($this->ana)->test(Cronograma::class, ['competencia' => $this->novembro])->assertSee('Folha c/ variáveis: 1/1')->assertSee('+1 susp.');
 });
 
 it('filtra por responsável', function () {
     $p = prazosPorChave(cronograma((string) $this->ana->id)->prazos($this->novembro));
-    expect($p['2026-11-25 d13a']->previstas)->toBe(1)->and($p)->not->toHaveKey('2026-11-30 folha');
+    expect($p['2026-11-25 d13a']->previstas)->toBe(1)->and($p)->not->toHaveKey('2026-11-30 folha:prolabore');
 
-    expect(prazosPorChave(cronograma('nenhum')->prazos($this->novembro)))->toHaveKeys(['2026-11-30 folha', '2026-12-21 dctf']);
+    expect(prazosPorChave(cronograma('nenhum')->prazos($this->novembro)))->toHaveKeys(['2026-11-30 folha:prolabore', '2026-12-21 dctf']);
 });
 
 it('calendário vai do mês da competência ao do último prazo, com feriados e dias não úteis', function () {
@@ -243,4 +244,20 @@ it('mês que começa no sábado completa a primeira e a última semana', functio
         ->and(array_slice($meses[0]['semanas'][0], 0, 6))->toBe([null, null, null, null, null, null])
         ->and($meses[0]['semanas'][0][6]['data'])->toBe('2027-05-01')
         ->and(collect($meses[0]['semanas'])->every(fn ($s) => count($s) === 7))->toBeTrue();
+});
+
+it('fechamento da folha sai separado por tipo; as demais obrigações não', function () {
+    $fixa = Empresa::factory()->tipo('fixa')->create(['razao_social' => 'FIXA LTDA']);
+    $dom = Empresa::factory()->tipo('domestica')->create(['razao_social' => 'MARIA']);
+    app(GeradorRegistros::class)->gerar($this->novembro, [$fixa->id, $dom->id]);
+
+    $p = prazosPorChave(cronograma()->prazos($this->novembro));
+    expect($p)->toHaveKeys(['2026-11-30 folha:fixa', '2026-11-30 folha:prolabore', '2026-12-02 folha:domestica', '2026-12-03 folha:variavel'])
+        ->and($p['2026-11-30 folha:fixa'])->nome_curto->toBe('Folha fixa')->previstas->toBe(1)
+        ->and($p['2026-12-02 folha:domestica']->nome_curto)->toBe('Folha doméstica')
+        ->and($p['2026-12-14 fgts']->previstas)->toBe(4);           // FGTS não é separado por tipo
+
+    Livewire::actingAs($this->ana)->test(Cronograma::class, ['competencia' => $this->novembro])
+        ->assertSee(['Folha fixa: 0/1', 'Pró-labore: 0/1', 'Folha doméstica: 0/1', 'Folha c/ variáveis: 1/2'])
+        ->assertSeeHtml(e(route('rotinas', ['competencia' => $this->novembro->id, 'servico' => 'folha', 'tipoFolha' => 'domestica'])));
 });

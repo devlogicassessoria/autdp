@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Cor (como no protótipo): "ok" sem nada em aberto; "atraso" prazo vencido com algo em aberto; senão "aberto".
  * Previstas = aplicáveis não suspensas; suspensas aparecem à parte (não contam como abertas nem concluídas).
+ *
+ * O fechamento da folha sai separado por tipo de folha (o congelado na atividade), porque cada tipo tem seu prazo
+ * (§1): doméstica 2º dia útil, com variáveis 3º dia útil, fixa e pró-labore dia 30.
  */
 class CronogramaCompetencia
 {
@@ -30,6 +33,14 @@ class CronogramaCompetencia
     /**
      * @return list<object{prazo: string, servico_codigo: string, nome: string, nome_curto: string, previstas: int, suspensas: int, concluidas: int, abertas: int, estado: string}>
      */
+    /** Rótulos do fechamento da folha por tipo, na ordem em que aparecem num mesmo dia. */
+    public const FOLHA_POR_TIPO = [
+        'domestica' => ['Folha doméstica', 'Fechamento da folha — doméstica (2º dia útil)'],
+        'variavel' => ['Folha c/ variáveis', 'Fechamento da folha — com variáveis (3º dia útil)'],
+        'fixa' => ['Folha fixa', 'Fechamento da folha — fixa (dia 30)'],
+        'prolabore' => ['Pró-labore', 'Fechamento da folha — pró-labore (dia 30)'],
+    ];
+
     public function prazos(Competencia $competencia): array
     {
         $finais = Situacao::STATUS_FINAIS;
@@ -39,9 +50,11 @@ class CronogramaCompetencia
             ->where('r.competencia_id', $competencia->id)
             ->whereIn('r.status', array_values(array_diff(Situacao::STATUS, ['nao_aplicavel'])))
             ->whereNotNull('r.prazo')
-            ->groupBy('r.prazo', 'r.servico_codigo', 's.nome', 's.nome_curto', 's.ordem')
+            ->groupBy('r.prazo', 'r.servico_codigo', 's.nome', 's.nome_curto', 's.ordem', DB::raw("(CASE WHEN r.servico_codigo = 'folha' THEN r.tipo_folha END)"))
             ->orderBy('r.prazo')->orderBy('s.ordem')
+            ->orderByRaw("array_position(array['domestica','variavel','fixa','prolabore']::tipo_folha[], (CASE WHEN r.servico_codigo = 'folha' THEN r.tipo_folha END))")
             ->selectRaw("r.prazo::text AS prazo, r.servico_codigo, s.nome, s.nome_curto,
+                (CASE WHEN r.servico_codigo = 'folha' THEN r.tipo_folha END)::text AS tipo_folha,
                 count(*) FILTER (WHERE r.status <> 'suspensa')::int AS previstas,
                 count(*) FILTER (WHERE r.status = 'suspensa')::int AS suspensas,
                 count(*) FILTER (WHERE r.status = 'concluida')::int AS concluidas,
@@ -49,6 +62,9 @@ class CronogramaCompetencia
             ->get();
 
         return $linhas->map(function ($l) {
+            if ($l->tipo_folha !== null && isset(self::FOLHA_POR_TIPO[$l->tipo_folha])) {
+                [$l->nome_curto, $l->nome] = self::FOLHA_POR_TIPO[$l->tipo_folha];
+            }
             $l->estado = match (true) {
                 $l->abertas === 0 => 'ok',
                 $l->prazo < $this->hoje => 'atraso',
