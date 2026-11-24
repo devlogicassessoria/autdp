@@ -7,7 +7,9 @@ description: Importa ou atualiza a carteira de empresas do DP a partir de CSV (d
 
 Arquivo padrão: `database/seeds/private/clientes.csv` (separador `;`, UTF-8). **Fora do git** — contém CNPJ/CPF.
 
-Colunas: `codigo; codigo_dominio (S/N); razao_social; documento; grupo; qtd_funcionarios; tipo_folha; analista; resp_rescisao; terceirizado; canal_recebimento; canal_envio; observacao_fixa; inicio_competencia`
+Colunas: `codigo; codigo_dominio (S/N); razao_social; documento; grupo; qtd_funcionarios; tipo_folha; analista; terceirizado; canal_recebimento; canal_envio; observacao_fixa; inicio_competencia`
+
+A coluna antiga `resp_rescisao` (arquivos anteriores a 24/11/2026) é aceita e **ignorada**, com aviso no relatório: não existe mais responsável separado para rescisões — o analista faz todas as obrigações da empresa.
 
 `tipo_folha`: `variavel | fixa | domestica | prolabore | sem_folha`. Domésticas usam código `D01..Dnn` e `codigo_dominio = N` (processo no eSocial, sem código na Domínio).
 
@@ -27,5 +29,5 @@ Resultado esperado na carga inicial: 175 empresas (91 variáveis, 35 fixas, 20 d
 Senhas, logins de portais (gov.br, Conectividade Social, Empregador Web) ou observações com credenciais. Se a origem tiver essas colunas, ignore e avise no relatório. A planilha antiga do DP tinha senhas em texto aberto — elas não podem entrar no sistema.
 
 ## Planilha mensal de controle (.xls) do DP
-Aba da competência (ex. "10 2026"). Colunas: `CÓDIGO, RAZÃO SOCIAL, CNPJ/CPF, GRUPO, FUNCIONÁRIOS, RESPONSAVEL FOLHA, RESPONSÁVEL RESCISÕES, TERCEIRIZAÇÃO, CLASSIFICAÇÃO, MEIO DE RECEBIMENTO INFORMAÇÕES, MEIO DE ENVIO FOLHA`.
+Aba da competência (ex. "10 2026"). Colunas: `CÓDIGO, RAZÃO SOCIAL, CNPJ/CPF, GRUPO, FUNCIONÁRIOS, RESPONSAVEL FOLHA, RESPONSÁVEL RESCISÕES, TERCEIRIZAÇÃO, CLASSIFICAÇÃO, MEIO DE RECEBIMENTO INFORMAÇÕES, MEIO DE ENVIO FOLHA`. `RESPONSAVEL FOLHA` → `analista`; `RESPONSÁVEL RESCISÕES` é descartada (24/11/2026: o analista faz também as rescisões).
 Mapeamento de `CLASSIFICAÇÃO`: FOLHA VARIÁVEL e PRODUTOR RURAL → `variavel`; FIXAS → `fixa`; DOMESTICA → `domestica`; PRÓ -LABORE → `prolabore`; SEM FOLHA, SEM FUNCIONÁRIO, SEM MOVIMENTO, FOLHA COM OUTRA CONTABILIDADE → `sem_folha`. Corrigir grafias (ACESSSÓRIAS → ACESSÓRIAS). "NÃO APLICÁVEL"/"SEM MOVIMENTO" no responsável = sem analista.

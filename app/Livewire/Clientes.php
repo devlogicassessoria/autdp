@@ -57,7 +57,7 @@ class Clientes extends Component
     /** @var array<string, mixed> */
     public array $form = [];
 
-    /** Repassar atividades/solicitações em aberto quando o analista ou o responsável de rescisões mudar. */
+    /** Repassar atividades/solicitações em aberto (inclusive rescisões) quando o analista mudar. */
     public bool $repassar = true;
 
     /** @var list<string> */
@@ -109,7 +109,7 @@ class Clientes extends Component
         $this->modo = 'nova';
         $this->form = [
             'codigo' => '', 'codigo_dominio' => true, 'razao_social' => '', 'documento' => '', 'grupo' => '',
-            'qtd_funcionarios' => '', 'tipo_folha' => '', 'analista_id' => '', 'resp_rescisao_id' => '',
+            'qtd_funcionarios' => '', 'tipo_folha' => '', 'analista_id' => '',
             'terceirizado' => '', 'canal_recebimento' => '', 'canal_envio' => '', 'observacao_fixa' => '', 'revisar' => '',
             'inicio_competencia' => substr((string) ($ultimaAberta ?? now()->toDateString()), 0, 7),
             'saida_competencia' => '', 'ativo' => true,
@@ -129,7 +129,7 @@ class Clientes extends Component
             'codigo' => $e->codigo, 'codigo_dominio' => $e->codigo_dominio, 'razao_social' => $e->razao_social,
             'documento' => Gate::allows('editar') ? Documento::formatar($e->documento) : '',
             'grupo' => (string) $e->grupo, 'qtd_funcionarios' => (string) $e->qtd_funcionarios, 'tipo_folha' => $e->tipo_folha,
-            'analista_id' => (string) $e->analista_id, 'resp_rescisao_id' => (string) $e->resp_rescisao_id,
+            'analista_id' => (string) $e->analista_id,
             'terceirizado' => (string) $e->terceirizado, 'canal_recebimento' => (string) $e->canal_recebimento,
             'canal_envio' => (string) $e->canal_envio, 'observacao_fixa' => (string) $e->observacao_fixa,
             // Tipo vazio na importação: gravado como "sem folha"; a gerência precisa escolher de fato.
@@ -189,11 +189,10 @@ class Clientes extends Component
 
         $lista = $consulta
             ->leftJoin('usuarios as a', 'a.id', '=', 'e.analista_id')
-            ->leftJoin('usuarios as r', 'r.id', '=', 'e.resp_rescisao_id')
             ->orderBy('e.razao_social')
             ->offset(($this->pagina - 1) * self::POR_PAGINA)
             ->limit(self::POR_PAGINA)
-            ->get(['e.*', 'a.nome as analista_nome', 'a.ativo as analista_ativo', 'r.nome as rescisao_nome']);
+            ->get(['e.*', 'a.nome as analista_nome', 'a.ativo as analista_ativo']);
 
         return view('livewire.clientes', [
             'lista' => $lista,
@@ -234,8 +233,7 @@ class Clientes extends Component
         if ($this->analista === 'nenhum') {
             $q->whereNull('e.analista_id');
         } elseif ($this->analista !== '') {
-            $id = (int) $this->analista;
-            $q->where(fn (Builder $w) => $w->where('e.analista_id', $id)->orWhere('e.resp_rescisao_id', $id));
+            $q->where('e.analista_id', (int) $this->analista);
         }
 
         return $q;
@@ -256,7 +254,8 @@ class Clientes extends Component
     }
 
     /**
-     * Carteira por analista: clientes ativos de cada um (por tipo de folha) e de quantos cuida das rescisões.
+     * Carteira por analista: clientes ativos de cada um, por tipo de folha (o analista faz todas as
+     * obrigações da empresa, inclusive rescisões).
      *
      * @return list<array<string, mixed>>
      */
@@ -264,17 +263,15 @@ class Clientes extends Component
     {
         $folha = DB::table('empresas')->where('ativo', true)->whereNotNull('analista_id')
             ->groupBy('analista_id', 'tipo_folha')->get(['analista_id', 'tipo_folha', DB::raw('count(*) as n')]);
-        $rescisao = DB::table('empresas')->where('ativo', true)->whereNotNull('resp_rescisao_id')
-            ->groupBy('resp_rescisao_id')->get(['resp_rescisao_id', DB::raw('count(*) as n')])->pluck('n', 'resp_rescisao_id');
-        $ids = $folha->pluck('analista_id')->merge($rescisao->keys())->unique();
+        $ids = $folha->pluck('analista_id')->unique();
         $usuarios = User::query()->whereIn('id', $ids)->orWhere(fn ($q) => $q->where('ativo', true)->where('analista', true))
             ->orderBy('nome')->get(['id', 'nome', 'ativo']);
 
-        return $usuarios->map(function (User $u) use ($folha, $rescisao) {
+        return $usuarios->map(function (User $u) use ($folha) {
             $porTipo = $folha->where('analista_id', $u->id)->pluck('n', 'tipo_folha')->map(fn ($n) => (int) $n)->all();
 
             return ['id' => $u->id, 'nome' => $u->nome, 'ativo' => $u->ativo, 'por_tipo' => $porTipo,
-                'total' => array_sum($porTipo), 'rescisoes' => (int) ($rescisao[$u->id] ?? 0)];
+                'total' => array_sum($porTipo)];
         })->values()->all();
     }
 
@@ -282,7 +279,8 @@ class Clientes extends Component
     {
         $rotulos = ['codigo' => 'código', 'codigo_dominio' => 'código Domínio', 'razao_social' => 'razão social', 'documento' => 'CNPJ/CPF',
             'grupo' => 'grupo', 'qtd_funcionarios' => 'funcionários', 'tipo_folha' => 'tipo de folha', 'analista_id' => 'analista',
-            'resp_rescisao_id' => 'responsável de rescisões', 'terceirizado' => 'terceirizado', 'canal_recebimento' => 'canal de recebimento',
+            // Campo extinto em 24/11/2026; o rótulo fica para ler o histórico antigo (histórico nunca é apagado).
+            'resp_rescisao_id' => 'resp. rescisões (campo extinto)', 'terceirizado' => 'terceirizado', 'canal_recebimento' => 'canal de recebimento',
             'canal_envio' => 'canal de envio', 'observacao_fixa' => 'observação fixa', 'revisar' => 'revisar',
             'inicio_competencia' => 'início', 'saida_competencia' => 'saída', 'ativo' => 'situação'];
 

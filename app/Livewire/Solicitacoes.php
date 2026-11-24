@@ -358,7 +358,7 @@ class Solicitacoes extends Component
         $gerente = $usuario->isGerente();
         $editores = User::query()->where('ativo', true)->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
             ->orderBy('nome')->get(['id', 'nome']);
-        $empresas = Empresa::query()->where('ativo', true)->orderBy('razao_social')->get(['id', 'codigo', 'razao_social', 'analista_id', 'resp_rescisao_id']);
+        $empresas = Empresa::query()->where('ativo', true)->orderBy('razao_social')->get(['id', 'codigo', 'razao_social', 'analista_id']);
 
         if ($this->modo === 'nova') {
             $f = $this->form;

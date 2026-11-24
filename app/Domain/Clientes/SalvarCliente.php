@@ -21,9 +21,10 @@ use Illuminate\Support\Facades\Gate;
  *
  * Efeitos na carteira (decisão de 24/11/2026, docs/regras-negocio.md §6b):
  * - empresa nova (ou reativada) com competência aberta ganha seus registros na hora (§6);
- * - trocar o analista ou o responsável de rescisões repassa, nas competências ABERTAS, as atividades não
- *   concluídas e as solicitações em aberto que ainda estavam com o responsável anterior (as que a gerência
- *   já tinha passado para outra pessoa ficam como estão). Cada repasse gera histórico;
+ * - trocar o analista repassa, nas competências ABERTAS, as atividades não concluídas e as solicitações em
+ *   aberto de todos os tipos, inclusive rescisões, que ainda estavam com o analista anterior (as que a gerência
+ *   já tinha passado para outra pessoa ficam como estão). Cada repasse gera histórico. Não existe mais
+ *   responsável separado para rescisões (24/11/2026): o analista faz todas as obrigações da empresa;
  * - tipo de folha novo vale a partir da próxima competência (o registro congela o tipo na abertura).
  */
 class SalvarCliente
@@ -36,7 +37,7 @@ class SalvarCliente
     /** Campos gravados, na ordem do formulário. */
     public const CAMPOS = [
         'codigo', 'codigo_dominio', 'razao_social', 'documento', 'grupo', 'qtd_funcionarios', 'tipo_folha',
-        'analista_id', 'resp_rescisao_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
+        'analista_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
         'revisar', 'inicio_competencia', 'saida_competencia', 'ativo',
     ];
 
@@ -116,7 +117,7 @@ class SalvarCliente
             $empresa->refresh();
 
             $mensagens = ['Cadastro atualizado.', ...$this->gerarRegistros($empresa, $autor)];
-            if ($repassar && (array_key_exists('analista_id', $alterados) || array_key_exists('resp_rescisao_id', $alterados))) {
+            if ($repassar && array_key_exists('analista_id', $alterados)) {
                 array_push($mensagens, ...$this->repassar($antes, $empresa, $autor));
             }
 
@@ -181,7 +182,6 @@ class SalvarCliente
         }
 
         $analista = $this->usuario($d['analista_id'] ?? null, $atual?->analista_id, 'Analista');
-        $rescisao = $this->usuario($d['resp_rescisao_id'] ?? null, $atual?->resp_rescisao_id, 'Responsável de rescisões');
 
         return [
             'codigo' => $codigo,
@@ -192,7 +192,6 @@ class SalvarCliente
             'qtd_funcionarios' => $qtd === '' ? null : (int) $qtd,
             'tipo_folha' => $tipo,
             'analista_id' => $analista,
-            'resp_rescisao_id' => $rescisao,
             'terceirizado' => $curtos['terceirizado'],
             'canal_recebimento' => $curtos['canal_recebimento'],
             'canal_envio' => $curtos['canal_envio'],
@@ -226,9 +225,7 @@ class SalvarCliente
         $v['inicio_competencia'] = $e->inicio_competencia?->format('Y-m-d');
         $v['saida_competencia'] = $e->saida_competencia?->format('Y-m-d');
         $v['qtd_funcionarios'] = $e->qtd_funcionarios === null ? null : (int) $e->qtd_funcionarios;
-        foreach (['analista_id', 'resp_rescisao_id'] as $c) {
-            $v[$c] = $e->{$c} === null ? null : (int) $e->{$c};
-        }
+        $v['analista_id'] = $e->analista_id === null ? null : (int) $e->analista_id;
 
         return $v;
     }
@@ -320,18 +317,18 @@ class SalvarCliente
     }
 
     /**
-     * Repassa ao novo analista / responsável de rescisões o que estava com o anterior (competências abertas).
+     * Repassa ao novo analista o que estava com o anterior (competências abertas): atividades e
+     * solicitações em aberto de todos os tipos, inclusive rescisões.
      *
      * @return list<string>
      */
     private function repassar(Empresa $antes, Empresa $depois, User $autor): array
     {
-        $nomes = User::query()->whereIn('id', array_filter([$antes->analista_id, $depois->analista_id,
-            $antes->resp_rescisao_id, $depois->resp_rescisao_id]))->pluck('nome', 'id');
+        $nomes = User::query()->whereIn('id', array_filter([$antes->analista_id, $depois->analista_id]))->pluck('nome', 'id');
         $nome = fn (?int $id) => $id === null ? null : $nomes[$id] ?? null;
         $mensagens = [];
 
-        // Atividades (registros): seguem o analista da folha.
+        // Atividades (registros): seguem o analista.
         if ($antes->analista_id !== $depois->analista_id) {
             $abertas = Competencia::query()->where('status', Competencia::ABERTA)->pluck('id');
             $ids = DB::table('registros')
@@ -358,7 +355,7 @@ class SalvarCliente
             }
         }
 
-        // Solicitações em aberto: seguem o responsável padrão do tipo (rescisão → responsável de rescisões).
+        // Solicitações em aberto: seguem o responsável padrão (o analista, para todos os tipos — §5).
         $solicitacoes = DB::table('solicitacoes')->where('empresa_id', $depois->id)
             ->whereNotIn('status', ['concluida', 'suspensa'])->lockForUpdate()->orderBy('id')->get(['id', 'tipo', 'responsavel_id']);
         $repassadas = 0;

@@ -20,7 +20,7 @@ O n8n **não grava tabelas**: o nó "Interpretar" (código em `integracao/n8n/in
 - **Upsert por `onvio_id`;** `aberta_em` só no evento `cadastrada`, nunca sobrescrito.
 - **Ordem:** evento mais antigo que chega atrasado não muda status nem conferência. Evento novo volta `lida = false`.
 - **Cliente:** casado com `empresas` (ativas) por nome normalizado (`normalizar_nome`: sem acento, maiúsculas, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL); igual, senão prefixo. Um candidato → `cliente_ok`; vários → candidatos em `cod_cliente` separados por `|`. **Cliente já confirmado (pelo casamento ou pelo DP) nunca é sobrescrito.**
-- **Responsável:** analista da empresa; em rescisão, o responsável de rescisões.
+- **Responsável:** analista da empresa, para todos os tipos, inclusive rescisão (decisão do DP em 24/11/2026; migration `2026_11_24_110000`).
 - Recusa `onvio_id` fora do padrão (32 hex), link fora de `https://onvio.com.br/br-portal-do-cliente/service-requesting/`, data inválida ou no futuro (> agora + 1 dia).
 - Evento atrasado (mais antigo que o último) não muda status, conferência, tipo, título, cliente nem link — só preenche o que estiver vazio.
 - Candidatos com mais de 80 caracteres: `cod_cliente` fica vazio (escolha pela carteira inteira).
@@ -50,7 +50,7 @@ O código do nó não foi executado neste ambiente (sem Node.js): validar no n8n
 | `titulo` | Título informado no Onvio |
 | `cliente_onvio` | Nome do cliente como veio no e-mail |
 | `cod_cliente` / `cliente_ok` | Código da empresa se identificada; senão candidatos separados por `|` e `cliente_ok = false` |
-| `responsavel` | Analista (ou responsável de rescisões, para rescisão) |
+| `responsavel` | Analista da empresa (todos os tipos, inclusive rescisão) |
 | `status` | Aguardando escritório · Nova movimentação · Concluída · Verificar |
 | `ultimo_evento` / `ultimo_evento_em` | cadastrada · tramite · concluida · outro |
 | `aberta_em` | Data do evento "cadastrada" (não é sobrescrita) |

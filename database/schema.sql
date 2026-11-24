@@ -39,7 +39,6 @@ CREATE TABLE empresas (
     qtd_funcionarios    integer,
     tipo_folha          tipo_folha NOT NULL,
     analista_id         bigint REFERENCES usuarios(id),
-    resp_rescisao_id    bigint REFERENCES usuarios(id),
     terceirizado        varchar(80),
     canal_recebimento   varchar(60),                   -- Onvio, Digisac, e-mail
     canal_envio         varchar(60),                   -- Onvio/Acessórias, Digisac
@@ -55,7 +54,6 @@ CREATE TABLE empresas (
     CHECK (saida_competencia IS NULL OR saida_competencia >= inicio_competencia)
 );
 CREATE INDEX ON empresas (analista_id);
-CREATE INDEX ON empresas (resp_rescisao_id);
 CREATE INDEX ON empresas (tipo_folha) WHERE ativo;
 
 -- ---------------------------------------------------------------- catálogo de serviços
@@ -307,6 +305,8 @@ CREATE TABLE onvio_eventos (
     assunto        varchar(250),
     message_id     varchar(250) UNIQUE          -- evita duplicar o mesmo e-mail
 );
+CREATE INDEX ON onvio_eventos (onvio_id, recebido_em DESC);
+
 -- ---------------------------------------------------------------- conferência Acessórias
 -- Fotografia SOMENTE LEITURA das entregas do Acessórias (folha, fgts, inss) — regras-negocio.md §6c.
 -- Nunca altera registros/historico. Sem trigger de competência fechada e sem GRANT ao n8n.
@@ -389,8 +389,6 @@ COMMENT ON COLUMN acessorias_entregas.prazo_tecnico IS 'EntDtPrazo (informativo;
 COMMENT ON COLUMN acessorias_entregas.atraso_a_partir IS 'EntDtAtraso (informativo).';
 COMMENT ON COLUMN acessorias_entregas.enviado_em IS 'EntDtEntrega; NULL quando 0000-00-00 (não enviado).';
 COMMENT ON COLUMN acessorias_entregas.guia_lida IS 'EntGuiaLida preenchido (a API não informa a data da leitura).';
-
-CREATE INDEX ON onvio_eventos (onvio_id, recebido_em DESC);
 
 -- ---------------------------------------------------------------- visões
 -- Situação efetiva (inclui "em_atraso" calculado). Status finais nunca ficam em atraso.
@@ -486,7 +484,7 @@ BEGIN
     IF cardinality(v_cods) = 1 THEN
         SELECT u.nome INTO v_resp
         FROM empresas e
-        LEFT JOIN usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
+        LEFT JOIN usuarios u ON u.id = e.analista_id  -- analista faz todas as obrigações, inclusive rescisão (24/11/2026)
         WHERE e.codigo = v_cods[1];
     END IF;
 

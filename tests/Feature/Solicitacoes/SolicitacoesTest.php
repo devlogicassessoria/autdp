@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->gerente = User::factory()->gerente()->create(['nome' => 'Gerente']);
     $this->ana = User::factory()->create(['nome' => 'Ana']);
     $this->rita = User::factory()->create(['nome' => 'Rita']);
-    $this->empresa = Empresa::factory()->create(['analista_id' => $this->ana->id, 'resp_rescisao_id' => $this->rita->id]);
+    $this->empresa = Empresa::factory()->create(['analista_id' => $this->ana->id]);
 });
 
 function criar(User $u, array $dados = []): Solicitacao
@@ -83,13 +83,13 @@ it('copia as etapas do tipo, com a etapa de entrega marcada no modelo', function
     ['outra', 1, 'Enviado ao cliente'],
 ]);
 
-it('responsável padrão: rescisão → responsável de rescisões; demais → analista', function () {
-    expect(criar($this->ana, ['tipo' => 'rescisao'])->responsavel_id)->toBe($this->rita->id)
-        ->and(criar($this->ana, ['tipo' => 'admissao'])->responsavel_id)->toBe($this->ana->id);
+it('responsável padrão: o analista da empresa para todos os tipos, inclusive rescisão', function (string $tipo) {
+    expect(criar($this->ana, ['tipo' => $tipo])->responsavel_id)->toBe($this->ana->id);
 
-    $semResc = Empresa::factory()->create(['analista_id' => $this->ana->id]);
-    expect(criar($this->ana, ['tipo' => 'rescisao', 'empresaId' => $semResc->id])->responsavel_id)->toBe($this->ana->id);
-});
+    // Quem lança não importa: o padrão vem do cadastro.
+    $daRita = Empresa::factory()->create(['analista_id' => $this->rita->id]);
+    expect(criar($this->ana, ['tipo' => $tipo, 'empresaId' => $daRita->id])->responsavel_id)->toBe($this->rita->id);
+})->with(['rescisao', 'admissao', 'ferias']);
 
 it('quem lança escolhe outro responsável na criação; depois só a gerência troca', function () {
     $s = criar($this->ana, ['responsavelId' => $this->rita->id]);

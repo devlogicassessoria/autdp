@@ -10,7 +10,10 @@ use Database\Seeders\ServicosSeeder;
 /*
 | Dados fictícios. CNPJ/CPF de teste com dígito verificador válido (gerados), sem relação com clientes reais.
 */
-const CABECALHO = 'codigo;codigo_dominio;razao_social;documento;grupo;qtd_funcionarios;tipo_folha;analista;resp_rescisao;terceirizado;canal_recebimento;canal_envio;observacao_fixa;inicio_competencia';
+const CABECALHO = 'codigo;codigo_dominio;razao_social;documento;grupo;qtd_funcionarios;tipo_folha;analista;terceirizado;canal_recebimento;canal_envio;observacao_fixa;inicio_competencia';
+
+/** Layout anterior a 24/11/2026, com a coluna do responsável por rescisões (extinta). */
+const CABECALHO_ANTIGO = 'codigo;codigo_dominio;razao_social;documento;grupo;qtd_funcionarios;tipo_folha;analista;resp_rescisao;terceirizado;canal_recebimento;canal_envio;observacao_fixa;inicio_competencia';
 
 function csvCarteira(array $linhas, string $cabecalho = CABECALHO): string
 {
@@ -24,10 +27,19 @@ function linhaBase(array $troca = []): string
 {
     $campos = array_merge([
         'codigo' => '100', 'codigo_dominio' => 'S', 'razao_social' => 'ALFA COMERCIO LTDA', 'documento' => '11222333000181',
-        'grupo' => 'alfa', 'qtd_funcionarios' => '12', 'tipo_folha' => 'variavel', 'analista' => 'kelen', 'resp_rescisao' => 'JOÃO',
+        'grupo' => 'alfa', 'qtd_funcionarios' => '12', 'tipo_folha' => 'variavel', 'analista' => 'kelen',
         'terceirizado' => 'NÃO', 'canal_recebimento' => 'PORTAL DO ONVIO', 'canal_envio' => 'PORTAL DO ONVIO/ACESSSÓRIAS',
         'observacao_fixa' => '', 'inicio_competencia' => '2026-11-01',
     ], $troca);
+
+    return implode(';', $campos);
+}
+
+/** Linha no layout antigo: a coluna resp_rescisao entra logo depois de analista. */
+function linhaAntiga(array $troca = [], string $respRescisao = 'JOÃO'): string
+{
+    $campos = explode(';', linhaBase($troca));
+    array_splice($campos, 8, 0, [$respRescisao]);
 
     return implode(';', $campos);
 }
@@ -36,7 +48,7 @@ it('importa empresas, normaliza campos e cria analistas inativos', function () {
     $arquivo = csvCarteira([
         linhaBase(),
         linhaBase(['codigo' => 'd01', 'codigo_dominio' => 'N', 'razao_social' => 'MARIA EXEMPLO', 'documento' => '529.982.247-25', 'tipo_folha' => 'domestica', 'grupo' => '', 'qtd_funcionarios' => '']),
-        linhaBase(['codigo' => '200', 'razao_social' => 'BETA SERVICOS', 'documento' => '1222333000181', 'tipo_folha' => 'sem_folha', 'analista' => 'NÃO APLICÁVEL', 'resp_rescisao' => '']),
+        linhaBase(['codigo' => '200', 'razao_social' => 'BETA SERVICOS', 'documento' => '1222333000181', 'tipo_folha' => 'sem_folha', 'analista' => 'NÃO APLICÁVEL']),
     ]);
 
     $this->artisan('dp:importar-carteira', ['arquivo' => $arquivo])->assertSuccessful();
@@ -45,7 +57,6 @@ it('importa empresas, normaliza campos e cria analistas inativos', function () {
 
     $alfa = Empresa::where('codigo', '100')->sole();
     expect($alfa->analista->nome)->toBe('KELEN')
-        ->and($alfa->responsavelRescisao->nome)->toBe('JOÃO')
         ->and($alfa->grupo)->toBe('ALFA')
         ->and($alfa->qtd_funcionarios)->toBe(12)
         ->and($alfa->canal_envio)->toBe('PORTAL DO ONVIO/ACESSÓRIAS')
@@ -63,7 +74,7 @@ it('importa empresas, normaliza campos e cria analistas inativos', function () {
         ->and($beta->analista_id)->toBeNull();
 
     $analistas = User::orderBy('nome')->get();
-    expect($analistas->pluck('nome')->all())->toBe(['JOÃO', 'KELEN'])
+    expect($analistas->pluck('nome')->all())->toBe(['KELEN'])
         ->and($analistas->every(fn ($u) => ! $u->ativo && $u->papel === 'colaborador' && $u->analista))->toBeTrue();
 
     expect(Historico::where('entidade', 'empresa')->where('acao', 'importacao')->count())->toBe(3);
@@ -248,13 +259,13 @@ it('campo rejeitado não apaga o valor já cadastrado', function () {
 it('analista com e sem acento é a mesma pessoa', function () {
     $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([
         linhaBase(['analista' => 'JOÃO']),
-        linhaBase(['codigo' => '101', 'analista' => 'joao', 'resp_rescisao' => 'Joao']),
+        linhaBase(['codigo' => '101', 'analista' => 'joao']),
     ])])->assertSuccessful();
 
     expect(User::pluck('nome')->all())->toBe(['JOÃO']);
 
     // Reimportar sem acento não gera alteração.
-    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['analista' => 'JOAO', 'resp_rescisao' => 'JOAO'])])])
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['analista' => 'JOAO'])])])
         ->expectsOutputToContain('Empresas alteradas')
         ->assertSuccessful();
     expect(Historico::where('entidade', 'empresa')->count())->toBe(2);
@@ -318,4 +329,33 @@ it('retira o próprio motivo de revisão quando o arquivo resolve, mantendo o ma
     $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'fixa'])])])->assertSuccessful();
     expect($empresa->fresh()->tipo_folha)->toBe('fixa')
         ->and($empresa->fresh()->revisar)->toBe('Conferir CNPJ');
+});
+
+it('arquivo antigo com a coluna resp_rescisao continua importando e a coluna é ignorada', function () {
+    $antigo = csvCarteira([linhaAntiga(), linhaAntiga(['codigo' => '101', 'razao_social' => 'BETA LTDA'], '')], CABECALHO_ANTIGO);
+
+    $this->artisan('dp:importar-carteira', ['arquivo' => $antigo])
+        ->expectsOutputToContain('Coluna "resp_rescisao" não é mais usada')
+        ->assertSuccessful();
+
+    $alfa = Empresa::where('codigo', '100')->sole();
+    expect(Empresa::count())->toBe(2)
+        ->and($alfa->analista->nome)->toBe('KELEN')
+        ->and($alfa->getAttributes())->not->toHaveKey('resp_rescisao_id')
+        // O nome que estava só na coluna antiga não vira analista.
+        ->and(User::pluck('nome')->all())->toBe(['KELEN']);
+
+    // O mesmo cadastro no layout novo (sem a coluna) não gera alteração.
+    $antes = Historico::count();
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(), linhaBase(['codigo' => '101', 'razao_social' => 'BETA LTDA'])])])
+        ->assertSuccessful();
+    expect(Historico::count())->toBe($antes);
+});
+
+it('arquivo sem a coluna resp_rescisao importa sem aviso sobre ela', function () {
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase()])])
+        ->doesntExpectOutputToContain('resp_rescisao')
+        ->assertSuccessful();
+
+    expect(Empresa::where('codigo', '100')->sole()->analista->nome)->toBe('KELEN');
 });

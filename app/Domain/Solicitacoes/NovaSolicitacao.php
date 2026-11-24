@@ -14,7 +14,7 @@ final readonly class NovaSolicitacao
         public ?string $documentacaoPendente = null,
         public ?string $titulo = null,
         public ?string $observacoes = null,
-        /** null = padrão do cadastro (rescisão → responsável de rescisões; demais → analista da folha). */
+        /** null = padrão do cadastro: o analista da empresa (todos os tipos, inclusive rescisão). */
         public ?int $responsavelId = null,
         /** Aviso do Onvio que originou a solicitação (onvio_solicitacoes). */
         public ?string $onvioId = null,

@@ -118,12 +118,12 @@ class PendenciasOnvio extends Component
         }
     }
 
-    /** Avisos com empresa vinculada e responsável calculado pelo cadastro (rescisão → responsável de rescisões). */
+    /** Avisos com empresa vinculada e responsável calculado pelo cadastro: o analista, para todos os tipos (§5). */
     private function base(): Builder
     {
         return DB::table('onvio_solicitacoes as s')
             ->leftJoin('empresas as e', fn ($j) => $j->on('e.codigo', '=', 's.cod_cliente')->where('s.cliente_ok', true))
-            ->leftJoin('usuarios as u', 'u.id', '=', DB::raw("CASE WHEN s.tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END"))
+            ->leftJoin('usuarios as u', 'u.id', '=', 'e.analista_id')
             ->leftJoin('solicitacoes as ds', 'ds.onvio_id', '=', 's.onvio_id');
     }
 
@@ -195,9 +195,9 @@ class PendenciasOnvio extends Component
             ],
             'podeEditar' => Gate::allows('editar'),
             'empresas' => $this->confirmando ? Empresa::query()->where('ativo', true)->orderBy('razao_social')->get(['id', 'codigo', 'razao_social']) : collect(),
-            // Quem é analista ou responsável de rescisões de alguma empresa (inclui analistas ainda inativos).
+            // Quem é analista de alguma empresa (inclui analistas ainda inativos).
             'responsaveis' => DB::table('usuarios as u')
-                ->whereExists(fn ($q) => $q->from('empresas as e')->where(fn ($q) => $q->whereColumn('e.analista_id', 'u.id')->orWhereColumn('e.resp_rescisao_id', 'u.id')))
+                ->whereExists(fn ($q) => $q->from('empresas as e')->whereColumn('e.analista_id', 'u.id'))
                 ->orderBy('u.nome')->get(['u.id', 'u.nome']),
         ]);
     }

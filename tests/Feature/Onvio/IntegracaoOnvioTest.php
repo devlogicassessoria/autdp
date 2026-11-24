@@ -19,10 +19,10 @@ beforeEach(function () {
     $this->travelTo('2026-11-23 10:00:00');
     $this->gerente = User::factory()->gerente()->create(['nome' => 'Gerente']);
     $this->ana = User::factory()->create(['nome' => 'Ana']);
-    $this->rita = User::factory()->create(['nome' => 'Rita']);
     $this->acme = Empresa::factory()->create(['codigo' => '12', 'razao_social' => 'ACME ASSESSORIA EMPRESARIAL', 'analista_id' => $this->ana->id]);
+    $this->rita = User::factory()->create(['nome' => 'Rita']);
     $this->sigma = Empresa::factory()->create(['codigo' => '888', 'razao_social' => 'SIGMA TELECOMUNICAÇÕES PE LTDA',
-        'analista_id' => $this->ana->id, 'resp_rescisao_id' => $this->rita->id]);
+        'analista_id' => $this->rita->id]);
     foreach (['1086' => 'KAPPA ALFA COMERCIO', '1087' => 'KAPPA ALFA SERVICOS', '1088' => 'KAPPA ALFA INDUSTRIA'] as $cod => $nome) {
         Empresa::factory()->create(['codigo' => (string) $cod, 'razao_social' => $nome]);
     }
@@ -85,10 +85,19 @@ it('evento antigo que chega atrasado não muda status nem conferência', functio
     expect(avisoOnvio(FERIAS))->status->toBe('Nova movimentação')->lida->toBeTrue()->aberta_em->not->toBeNull();
 });
 
-it('rescisão: casa sem acento × com acento e o responsável é o de rescisões', function () {
+it('rescisão: casa sem acento × com acento e o responsável é o analista da empresa', function () {
     registrarOnvio(fixtureOnvio('rescisao-concluida'));
     expect(avisoOnvio(RESCISAO))->cod_cliente->toBe('888')->cliente_ok->toBeTrue()->responsavel->toBe('Rita')->status->toBe('Concluída')
         ->aberta_em->toBeNull();
+});
+
+it('rescisão confirmada à mão: o responsável é o analista da empresa escolhida', function () {
+    registrarOnvio(fixtureOnvio('rescisao-concluida', ['cliente_onvio' => 'KAPPA ALFA']));
+    expect(avisoOnvio(RESCISAO))->cliente_ok->toBeFalse()->responsavel->toBeNull();
+
+    app(Avisos::class)->confirmarCliente(RESCISAO, $this->sigma->id, $this->ana);
+
+    expect(avisoOnvio(RESCISAO))->cod_cliente->toBe('888')->cliente_ok->toBeTrue()->responsavel->toBe('Rita');
 });
 
 it('cliente ambíguo fica a confirmar com os candidatos; confirmado, a função não sobrescreve', function () {

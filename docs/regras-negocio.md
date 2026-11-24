@@ -80,7 +80,7 @@ Indicador "aguardando validação do cliente" = "Enviada para validação" marca
 
 Tipos: admissão, férias, rescisão, 13º avulso, afastamento, lançamento de rubricas.
 **Prazo:** 1º dia útil **após** o recebimento da solicitação; se a documentação estiver incompleta, 1º dia útil após a data em que ficou completa (enquanto incompleta: sem prazo, status `aguardando_documentacao`).
-**Responsável padrão:** rescisão → responsável de rescisões da empresa; demais → analista da folha.
+**Responsável padrão:** o analista da empresa, para todos os tipos (inclusive rescisão). Não existe mais responsável de rescisões separado (decisão do DP em 24/11/2026): o analista faz todas as obrigações da empresa.
 
 Etapas:
 - **Admissão:** Documentos salvos na pasta · Cadastro na Domínio · Relatórios admissionais gerados · Enviado ao cliente.
@@ -114,8 +114,8 @@ Acompanhamento (decisões de 23/11/2026):
 ## 6b. Cadastro de clientes (tela /clientes, 24/11/2026)
 
 - Todos os usuários ativos consultam; **só a gerência cadastra e altera**. CNPJ/CPF não aparece para o visualizador. Cliente nunca é excluído: sai por "inativo" ou pela última competência atendida.
-- O **analista** do cliente define a carteira de cada pessoa: recebe as atividades na abertura da competência e as solicitações (rescisão → responsável de rescisões; vazio → o próprio analista).
-- Trocar analista ou responsável de rescisões **repassa** (opção marcada por padrão) o que está em aberto nas competências abertas: atividades não concluídas e solicitações em aberto que ainda estavam com o responsável anterior. O que a gerência já tinha passado a outra pessoa e o que está concluído ficam como estão. Cada repasse vai para o histórico.
+- O **analista** do cliente define a carteira de cada pessoa: recebe as atividades na abertura da competência e todas as solicitações, inclusive rescisões (24/11/2026: deixou de existir o responsável de rescisões).
+- Trocar o analista **repassa** (opção marcada por padrão) o que está em aberto nas competências abertas: atividades não concluídas e solicitações em aberto que ainda estavam com o responsável anterior. O que a gerência já tinha passado a outra pessoa e o que está concluído ficam como estão. Cada repasse vai para o histórico.
 - Cliente novo ou reativado com competência aberta ganha as atividades na hora (§6). Trocar o tipo de folha vale a partir da próxima competência (o registro congela o tipo na abertura). Se o cliente deixa de ser atendido numa competência já aberta, a tela avisa — as atividades não são apagadas; a gerência marca "não aplicável" em Rotinas.
 - Marcações automáticas de revisão: escolher o tipo de folha resolve "Tipo de folha vazio na importação"; cliente com folha e sem analista fica marcado "Empresa com folha sem analista".
 

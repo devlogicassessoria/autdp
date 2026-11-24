@@ -57,10 +57,14 @@ final class Regras
         return $empresa;
     }
 
-    /** Responsável padrão (§5): rescisão → responsável de rescisões da empresa; demais → analista da folha. */
+    /**
+     * Responsável padrão (§5): o analista da empresa, para todos os tipos, inclusive rescisão
+     * (24/11/2026: deixou de existir o responsável separado para rescisões). O tipo fica na assinatura
+     * para o caso de a regra voltar a variar por tipo.
+     */
     public static function responsavelPadrao(string $tipo, Empresa $empresa): ?int
     {
-        return $tipo === 'rescisao' ? ($empresa->resp_rescisao_id ?? $empresa->analista_id) : $empresa->analista_id;
+        return $empresa->analista_id;
     }
 
     /** Responsável escolhido à mão: usuário ativo que pode editar. */

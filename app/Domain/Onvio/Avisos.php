@@ -86,7 +86,7 @@ class Avisos
                 throw new OnvioException('Este aviso já tem cliente confirmado: só a gerência troca o vínculo.');
             }
 
-            $responsavelId = $aviso->tipo === 'Rescisão' ? ($empresa->resp_rescisao_id ?? $empresa->analista_id) : $empresa->analista_id;
+            $responsavelId = $empresa->analista_id; // analista faz todas as obrigações, inclusive rescisão (§5)
             DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->update([
                 'cod_cliente' => $empresa->codigo,
                 'cliente_ok' => true,

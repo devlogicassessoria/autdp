@@ -34,7 +34,7 @@ function formCliente(Empresa $e, array $mudar = []): array
     return $mudar + [
         'codigo' => $e->codigo, 'codigo_dominio' => $e->codigo_dominio, 'razao_social' => $e->razao_social, 'documento' => $e->documento,
         'grupo' => $e->grupo, 'qtd_funcionarios' => (string) $e->qtd_funcionarios, 'tipo_folha' => $e->tipo_folha,
-        'analista_id' => (string) $e->analista_id, 'resp_rescisao_id' => (string) $e->resp_rescisao_id, 'terceirizado' => $e->terceirizado,
+        'analista_id' => (string) $e->analista_id, 'terceirizado' => $e->terceirizado,
         'canal_recebimento' => $e->canal_recebimento, 'canal_envio' => $e->canal_envio, 'observacao_fixa' => $e->observacao_fixa,
         'revisar' => $e->revisar, 'inicio_competencia' => $e->inicio_competencia->format('Y-m'),
         'saida_competencia' => $e->saida_competencia?->format('Y-m'), 'ativo' => $e->ativo,
@@ -108,16 +108,31 @@ it('sem repassar, só o cadastro muda; competência fechada nunca é tocada', fu
         ->and(Registro::query()->where('competencia_id', $nov->id)->where('responsavel_id', $this->bruno->id)->count())->toBe(0);
 });
 
-it('responsável de rescisões leva as rescisões em aberto; as demais ficam com o analista', function () {
-    $novaSol = fn (string $tipo) => app(CriarSolicitacao::class)->executar(new NovaSolicitacao(tipo: $tipo, empresaId: $this->alfa->id,
-        funcionarioNome: 'Fulano', canal: 'email', recebidaEm: '2026-11-19'), $this->gerente, '2026-11-23');
+it('trocar o analista leva também as rescisões em aberto (não há responsável separado), com histórico', function () {
+    $novaSol = fn (string $tipo, ?int $resp = null) => app(CriarSolicitacao::class)->executar(new NovaSolicitacao(tipo: $tipo,
+        empresaId: $this->alfa->id, funcionarioNome: 'Fulano', canal: 'email', recebidaEm: '2026-11-19', responsavelId: $resp),
+        $this->gerente, '2026-11-23');
     $rescisao = $novaSol('rescisao');
     $admissao = $novaSol('admissao');
+    $daCarla = $novaSol('rescisao', $this->carla->id);   // passada à mão: fica
 
-    alterarCliente($this->alfa, ['resp_rescisao_id' => (string) $this->carla->id]);
+    expect($rescisao->responsavel_id)->toBe($this->ana->id);
 
-    expect($rescisao->fresh()->responsavel_id)->toBe($this->carla->id)
-        ->and($admissao->fresh()->responsavel_id)->toBe($this->ana->id);
+    $msgs = alterarCliente($this->alfa, ['analista_id' => (string) $this->bruno->id]);
+
+    expect($rescisao->fresh()->responsavel_id)->toBe($this->bruno->id)
+        ->and($admissao->fresh()->responsavel_id)->toBe($this->bruno->id)
+        ->and($daCarla->fresh()->responsavel_id)->toBe($this->carla->id)
+        ->and(implode(' ', $msgs))->toContain('2 solicitação(ões) em aberto passada(s)')
+        ->and(Historico::query()->where('entidade', 'solicitacao')->where('entidade_id', $rescisao->id)->where('acao', 'responsavel')->value('valor_novo'))
+        ->toMatchArray(['responsavel_id' => $this->bruno->id, 'nome' => 'Bruno', 'origem' => 'cadastro do cliente']);
+});
+
+it('campo antigo de responsável por rescisões enviado no formulário é ignorado', function () {
+    $msgs = alterarCliente($this->alfa, ['resp_rescisao_id' => (string) $this->carla->id]);
+
+    expect($msgs)->toBe([])
+        ->and(Historico::query()->where('entidade', 'empresa')->where('entidade_id', $this->alfa->id)->count())->toBe(0);
 });
 
 it('trocar o tipo de folha avisa que vale da próxima competência e resolve a marcação de tipo vazio', function () {
@@ -165,14 +180,14 @@ it('visualizador não vê CNPJ/CPF', function () {
 });
 
 it('carteira por analista e filtros da lista', function () {
-    Empresa::factory()->tipo('domestica')->create(['razao_social' => 'MARIA DOMÉSTICA', 'analista_id' => $this->bruno->id, 'resp_rescisao_id' => $this->ana->id]);
+    Empresa::factory()->tipo('domestica')->create(['razao_social' => 'MARIA DOMÉSTICA', 'analista_id' => $this->bruno->id]);
     Empresa::factory()->create(['razao_social' => 'ÓRFÃ LTDA', 'analista_id' => null]);
     Empresa::factory()->create(['razao_social' => 'ANTIGA LTDA', 'ativo' => false, 'analista_id' => $this->ana->id]);
 
     Livewire::actingAs($this->gerente)->test(Clientes::class)
         ->assertViewHas('totais', fn ($t) => $t['ativas'] === 3 && $t['inativas'] === 1 && $t['sem_analista'] === 1)
         ->assertViewHas('carteiras', fn ($c) => collect($c)->firstWhere('nome', 'Ana')['total'] === 1
-            && collect($c)->firstWhere('nome', 'Ana')['rescisoes'] === 1
+            && ! array_key_exists('rescisoes', collect($c)->firstWhere('nome', 'Ana'))
             && collect($c)->firstWhere('nome', 'Bruno')['por_tipo'] === ['domestica' => 1])
         ->call('filtrarAnalista', (string) $this->bruno->id)->assertSee('MARIA DOMÉSTICA')->assertDontSee('ALFA LTDA')
         ->call('filtrarAnalista', 'nenhum')->assertSee('ÓRFÃ LTDA')->assertDontSee('MARIA DOMÉSTICA')

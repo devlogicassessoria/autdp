@@ -11,7 +11,7 @@
         @endif
     </div>
     <p class="descricao">Carteira do DP. O analista de cada cliente define a carteira de cada pessoa: é ele que recebe as atividades
-        nas competências e as solicitações (rescisão vai para o responsável de rescisões). Só a gerência cadastra e altera.</p>
+        nas competências e todas as solicitações, inclusive rescisões. Só a gerência cadastra e altera.</p>
 
     <div class="totais">
         <button type="button" class="total s-abertas {{ $situacao === 'ativas' && $analista === '' ? 'ativo' : '' }}" wire:click="limparFiltros"><b>{{ $totais['ativas'] }}</b>Clientes ativos</button>
@@ -33,7 +33,7 @@
                     <tr>
                         <th>Analista</th><th class="num">Total</th>
                         @foreach ($tipos as $t => $r)@if ($t !== 'sem_folha')<th class="num">{{ $r }}</th>@endif @endforeach
-                        <th class="num">Sem folha</th><th class="num">Rescisões</th>
+                        <th class="num">Sem folha</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -43,10 +43,9 @@
                             <td class="num"><strong>{{ $c['total'] }}</strong></td>
                             @foreach ($tipos as $t => $r)@if ($t !== 'sem_folha')<td class="num">{{ $c['por_tipo'][$t] ?? '·' }}</td>@endif @endforeach
                             <td class="num">{{ $c['por_tipo']['sem_folha'] ?? '·' }}</td>
-                            <td class="num">{{ $c['rescisoes'] ?: '·' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="vazio">Nenhum analista com clientes.</td></tr>
+                        <tr><td colspan="7" class="vazio">Nenhum analista com clientes.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -91,7 +90,7 @@
                     <thead>
                         <tr>
                             <th>Cód.</th><th>Cliente</th>@if ($verDocumento)<th>CNPJ/CPF</th>@endif<th>Tipo de folha</th><th class="num">Func.</th>
-                            <th>Analista</th><th>Rescisões</th><th>Recebe / envia</th><th>Situação</th>
+                            <th>Analista</th><th>Recebe / envia</th><th>Situação</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -111,7 +110,6 @@
                                     @elseif ($e->tipo_folha !== 'sem_folha')<span class="selo s-em_atraso">sem analista</span>
                                     @else<span class="suave">—</span>@endif
                                 </td>
-                                <td>{{ $e->rescisao_nome ?? '—' }}</td>
                                 <td><small>{{ $e->canal_recebimento ?? '—' }}</small><small class="suave">{{ $e->canal_envio ?? '' }}</small></td>
                                 <td>
                                     @if ($e->ativo)
@@ -210,20 +208,12 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="c-resc">Responsável de rescisões</label>
-                                <select id="c-resc" wire:model.live="form.resp_rescisao_id">
-                                    <option value="">O próprio analista</option>
-                                    @foreach ($equipe as $u)
-                                        @if ($u->ativo || (string) $u->id === (string) ($form['resp_rescisao_id'] ?? ''))
-                                            <option value="{{ $u->id }}">{{ $u->nome }}{{ $u->ativo ? '' : ' (inativo)' }}</option>
-                                        @endif
-                                    @endforeach
-                                </select>
+                                <p class="suave" style="margin-top:1.6em"><small>O analista faz todas as obrigações do cliente, inclusive rescisões.</small></p>
                             </div>
                         </div>
                         @if ($modo === 'editar' && $podeEditar)
                             <label class="opcao"><input type="checkbox" wire:model="repassar">
-                                <span>Ao trocar analista ou responsável de rescisões, passar para a nova pessoa as atividades e solicitações
+                                <span>Ao trocar o analista, passar para a nova pessoa as atividades e solicitações (inclusive rescisões)
                                     <strong>em aberto</strong> nas competências abertas (o que a gerência já tinha passado para outra pessoa fica como está).</span></label>
                         @endif
 

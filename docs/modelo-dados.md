@@ -13,7 +13,7 @@ O código **não** qualifica nomes com schema: a conexão usa `search_path = <DB
 ## Visão geral
 
 ```
-usuarios ──< empresas (analista_id, resp_rescisao_id)
+usuarios ──< empresas (analista_id — o analista faz todas as obrigações, inclusive rescisões; desde 24/11/2026 não há responsável separado)
 servicos ──< servico_etapas
 empresas ──< empresa_servico_excecoes >── servicos
 competencias ──< registros >── empresas, servicos

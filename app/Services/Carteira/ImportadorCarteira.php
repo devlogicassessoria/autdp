@@ -21,14 +21,22 @@ class ImportadorCarteira
 {
     public const COLUNAS = [
         'codigo', 'codigo_dominio', 'razao_social', 'documento', 'grupo', 'qtd_funcionarios',
-        'tipo_folha', 'analista', 'resp_rescisao', 'terceirizado', 'canal_recebimento',
+        'tipo_folha', 'analista', 'terceirizado', 'canal_recebimento',
         'canal_envio', 'observacao_fixa', 'inicio_competencia',
+    ];
+
+    /**
+     * Colunas de layouts antigos: aceitas e ignoradas (arquivos antigos continuam importando).
+     * resp_rescisao: deixou de existir um responsável separado para rescisões em 24/11/2026 — o analista faz tudo.
+     */
+    private const COLUNAS_OBSOLETAS = [
+        'resp_rescisao' => 'o analista faz todas as obrigações da empresa, inclusive rescisões',
     ];
 
     /** Campos comparados/atualizados em empresas já existentes. */
     private const CAMPOS_ATUALIZAVEIS = [
         'codigo_dominio', 'razao_social', 'documento', 'grupo', 'qtd_funcionarios', 'tipo_folha',
-        'analista_id', 'resp_rescisao_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
+        'analista_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
     ];
 
     /** Classificações da planilha mensal do DP → tipo_folha. */
@@ -106,16 +114,13 @@ class ImportadorCarteira
             }
             $vistos[$dados['codigo']] = $numero;
 
-            foreach (['analista', 'resp_rescisao'] as $campo) {
-                if ($dados[$campo] === null) {
-                    continue;
-                }
-                $chave = $this->chave($dados[$campo]);
+            if ($dados['analista'] !== null) {
+                $chave = $this->chave($dados['analista']);
                 if (isset($this->analistas[$chave])) {
-                    $dados[$campo] = $this->analistas[$chave]['nome']; // grafia do cadastro
+                    $dados['analista'] = $this->analistas[$chave]['nome']; // grafia do cadastro
                 } else {
-                    $plano->analistasNovos[$chave] ??= $dados[$campo];
-                    $dados[$campo] = $plano->analistasNovos[$chave];
+                    $plano->analistasNovos[$chave] ??= $dados['analista'];
+                    $dados['analista'] = $plano->analistasNovos[$chave];
                 }
             }
 
@@ -216,9 +221,11 @@ class ImportadorCarteira
             throw new RuntimeException('Colunas obrigatórias ausentes: '.implode(', ', $faltando));
         }
         foreach (array_diff($cabecalho, self::COLUNAS) as $extra) {
-            $plano->avisos[] = preg_match(self::PADRAO_CREDENCIAL, $extra)
-                ? "Coluna \"{$extra}\" parece conter credenciais e foi IGNORADA. Remova-a da origem e troque as senhas expostas."
-                : "Coluna \"{$extra}\" não faz parte do layout e foi ignorada.";
+            $plano->avisos[] = match (true) {
+                (bool) preg_match(self::PADRAO_CREDENCIAL, $extra) => "Coluna \"{$extra}\" parece conter credenciais e foi IGNORADA. Remova-a da origem e troque as senhas expostas.",
+                isset(self::COLUNAS_OBSOLETAS[$extra]) => "Coluna \"{$extra}\" não é mais usada (".self::COLUNAS_OBSOLETAS[$extra].') e foi ignorada.',
+                default => "Coluna \"{$extra}\" não faz parte do layout e foi ignorada.",
+            };
         }
 
         $linhas = [];
@@ -341,7 +348,6 @@ class ImportadorCarteira
             'qtd_funcionarios' => ctype_digit($qtd) ? (int) $qtd : null,
             'tipo_folha' => $tipo,
             'analista' => $analista,
-            'resp_rescisao' => $this->normalizarResponsavel($l['resp_rescisao']),
             'terceirizado' => $this->vazioParaNulo($l['terceirizado']),
             'canal_recebimento' => $this->normalizarCanal($l['canal_recebimento']),
             'canal_envio' => $this->normalizarCanal($l['canal_envio']),
@@ -369,10 +375,7 @@ class ImportadorCarteira
             unset($novo[$campo]);
         }
 
-        $atual = [
-            'analista_id' => $this->nomeUsuario($empresa->analista_id),
-            'resp_rescisao_id' => $this->nomeUsuario($empresa->resp_rescisao_id),
-        ] + $empresa->only(self::CAMPOS_ATUALIZAVEIS);
+        $atual = ['analista_id' => $this->nomeUsuario($empresa->analista_id)] + $empresa->only(self::CAMPOS_ATUALIZAVEIS);
 
         $campos = [];
         foreach ($novo as $campo => $valor) {
@@ -424,7 +427,6 @@ class ImportadorCarteira
             'qtd_funcionarios' => $dados['qtd_funcionarios'],
             'tipo_folha' => $dados['tipo_folha'],
             'analista_id' => $dados['analista'],
-            'resp_rescisao_id' => $dados['resp_rescisao'],
             'terceirizado' => $dados['terceirizado'],
             'canal_recebimento' => $dados['canal_recebimento'],
             'canal_envio' => $dados['canal_envio'],
@@ -447,11 +449,9 @@ class ImportadorCarteira
      */
     private function resolverIds(array $atributos): array
     {
-        foreach (['analista_id', 'resp_rescisao_id'] as $campo) {
-            if (array_key_exists($campo, $atributos) && $atributos[$campo] !== null) {
-                $atributos[$campo] = $this->analistas[$this->chave($atributos[$campo])]['id']
-                    ?? throw new RuntimeException("Analista {$atributos[$campo]} não encontrado.");
-            }
+        if (array_key_exists('analista_id', $atributos) && $atributos['analista_id'] !== null) {
+            $atributos['analista_id'] = $this->analistas[$this->chave($atributos['analista_id'])]['id']
+                ?? throw new RuntimeException("Analista {$atributos['analista_id']} não encontrado.");
         }
 
         return $atributos;

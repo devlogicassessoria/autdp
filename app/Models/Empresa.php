@@ -34,10 +34,4 @@ class Empresa extends Model
     {
         return $this->belongsTo(User::class, 'analista_id');
     }
-
-    /** @return BelongsTo<User, $this> */
-    public function responsavelRescisao(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'resp_rescisao_id');
-    }
 }
