@@ -18,17 +18,15 @@ Stack de produção (`docker-compose.prod.yml`), quatro contêineres:
 Na máquina de quem vai validar, só com `docker` (sem o plugin `docker compose`):
 
 ```bash
-cp .env.production.example .env.producao-local     # fora do git
-# Edite: APP_KEY (php artisan key:generate --show), DB_PASSWORD (aleatória),
-#        APP_URL=https://localhost, APP_DOMAIN=localhost  (NUNCA o domínio real aqui: o Caddy tentaria o Let's Encrypt)
-#        HTTP_PORT/HTTPS_PORT: 80/443, ou 8080/8443 se estiverem ocupadas (então APP_URL=https://localhost:8443)
-scripts/validar-local.sh subir                      # build das 3 imagens, sobe tudo, migrations e cargas (serviços, etapas, feriados)
+scripts/validar-local.sh subir                      # prepara o .env local sozinho, build, sobe tudo, migrations e cargas
 scripts/validar-local.sh carteira database/seeds/private/clientes.csv
 scripts/validar-local.sh artisan dp:usuario criar --nome="Seu Nome" --email=voce@logicassessoria.com.br --papel=gerente
 # (o 1º gerente dispensa --por; nas demais ações: --por=<seu e-mail>, que vai como autor no histórico)
 ```
 
-Abra https://localhost:8443 (o navegador avisa do certificado local na 1ª vez), entre com a senha provisória mostrada, troque a senha e percorra o roteiro:
+O `subir` cria e completa o `.env.producao-local` sozinho (APP_KEY e senha do banco gerados, domínio sempre `localhost`); não copie nem edite o `.env.production.example` para a validação local — ele é só para o servidor.
+
+Abra https://localhost (o navegador avisa do certificado local na 1ª vez), entre com a senha provisória mostrada, troque a senha e percorra o roteiro:
 
 1. Competências → abrir 11/2026 (prévia: 175 empresas; 1050 registros).
 2. Rotinas: marcar etapas, mudar status, concluir com e sem a etapa de entrega (gerente × colaborador).
