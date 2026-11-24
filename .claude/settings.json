@@ -26,7 +26,13 @@
       "Read(./.env)",
       "Read(./.env.*.local)",
       "Bash(git push --force:*)",
-      "Bash(rm -rf:*)"
+      "Bash(rm -rf:*)",
+      "mcp__acessorias__cadastrar_companies",
+      "mcp__acessorias__cadastrar_contacts",
+      "mcp__acessorias__cadastrar_tags",
+      "mcp__acessorias__cadastrar_company_groups",
+      "mcp__acessorias__cadastrar_processes",
+      "mcp__acessorias__cadastrar_requests"
     ]
   },
   "hooks": {

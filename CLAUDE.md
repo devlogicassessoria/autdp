@@ -61,6 +61,6 @@ Permissões verificadas no servidor (Policies/Gates), não só escondendo botõe
 ## Agentes e skills deste projeto
 
 Agentes (`.claude/agents/`): `especialista-dp`, `dev-laravel`, `dba-postgres`, `integrador-n8n`, `revisor-qualidade`.
-Skills (`.claude/skills/`): `bootstrap-projeto`, `regras-prazos-dp`, `nova-obrigacao`, `migracao-postgres`, `importar-carteira`, `integracao-onvio`, `abrir-fechar-competencia`.
+Skills (`.claude/skills/`): `bootstrap-projeto`, `regras-prazos-dp`, `nova-obrigacao`, `migracao-postgres`, `importar-carteira`, `integracao-onvio`, `abrir-fechar-competencia`, `controle-entregas-acessorias`.
 
 Fluxo recomendado para qualquer funcionalidade: `especialista-dp` valida a regra → `dev-laravel`/`dba-postgres` implementam com testes → `revisor-qualidade` revisa antes do commit.
