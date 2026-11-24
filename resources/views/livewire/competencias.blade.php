@@ -1,5 +1,14 @@
 <div>
-    <h1>Competências</h1>
+    <div class="cabecalho">
+        <h1>Competências</h1>
+        @if ($podeAbrir && $acao === null && $proxima->lessThanOrEqualTo($limite))
+            <div class="direita">
+                <button type="button" wire:click="prepararAbertura">Abrir competência {{ $proxima->format('m/Y') }}</button>
+            </div>
+        @endif
+    </div>
+    <p class="descricao">Cada competência gera as atividades de todas as empresas ativas. A do mês seguinte pode ser aberta a partir
+        do início da última semana do mês (últimos 7 dias — ex.: a 12 a partir de 24/11); depois de fechada fica somente leitura e só a gerência reabre.</p>
 
     @if ($mensagem)
         <div class="aviso ok" role="status">{{ $mensagem }}</div>
@@ -8,14 +17,8 @@
         <div class="aviso erro" role="alert">{{ $erro }}</div>
     @endif
 
-    @if ($podeAbrir && $acao === null)
-        @if ($proxima->lessThanOrEqualTo($limite))
-            <div class="acoes" style="margin:0 0 16px">
-                <button type="button" wire:click="prepararAbertura">Abrir competência {{ $proxima->format('m/Y') }}</button>
-            </div>
-        @else
-            <p style="color:var(--suave)">A próxima competência ({{ $proxima->format('m/Y') }}) poderá ser aberta a partir de {{ $proxima->format('01/m/Y') }}.</p>
-        @endif
+    @if ($podeAbrir && $acao === null && $proxima->greaterThan($limite))
+        <div class="aviso info">A próxima competência ({{ $proxima->format('m/Y') }}) poderá ser aberta a partir de {{ \App\Domain\Competencias\PreviaAbertura::liberadaEm($proxima)->format('d/m/Y') }}.</div>
     @endif
 
     {{-- Abrir: prévia antes de confirmar --}}
@@ -92,10 +95,11 @@
         </section>
     @endif
 
-    <section class="cartao">
+    <section class="cartao tabela">
         @if ($competencias->isEmpty())
-            <p>Nenhuma competência aberta ainda.</p>
+            <div class="vazio">Nenhuma competência aberta ainda.</div>
         @else
+            <div class="rolagem">
             <table class="competencias">
                 <thead>
                     <tr>
@@ -107,26 +111,28 @@
                     @foreach ($competencias as $c)
                         <tr wire:key="competencia-{{ $c->id }}">
                             <td><strong>{{ $c->rotulo() }}</strong></td>
-                            <td><span class="selo {{ $c->status }}">{{ $c->status }}</span></td>
+                            <td><span class="selo {{ $c->status }}">{{ $c->status === 'aberta' ? 'Aberta' : 'Fechada' }}</span></td>
                             <td class="num">{{ $c->total }}</td>
                             <td class="num">{{ $c->concluidas }}</td>
                             <td class="num {{ $c->em_atraso ? 'atraso' : '' }}">{{ $c->em_atraso }}</td>
-                            <td>{{ $c->aberta_em?->format('d/m/Y') }} {{ $c->abertaPor?->nome }}</td>
-                            <td>{{ $c->fechada_em?->format('d/m/Y') }} {{ $c->fechadaPor?->nome }}</td>
-                            <td>
-                                <a class="botao secundario" href="{{ route('rotinas', $c->id) }}">Rotinas</a>
-                                <form method="POST" action="{{ route('competencias.excel', $c->id) }}" class="inline">@csrf<button type="submit" class="secundario">Excel</button></form>
+                            <td>{{ $c->aberta_em?->format('d/m/Y') }}<small class="suave">{{ $c->abertaPor?->nome }}</small></td>
+                            <td>{{ $c->fechada_em?->format('d/m/Y') }}<small class="suave">{{ $c->fechadaPor?->nome }}</small></td>
+                            <td class="acoes-linha"><div class="grupo">
+                                <a class="botao secundario pequeno-btn" href="{{ route('painel', $c->id) }}">Painel</a>
+                                <a class="botao secundario pequeno-btn" href="{{ route('rotinas', $c->id) }}">Rotinas</a>
+                                <form method="POST" action="{{ route('competencias.excel', $c->id) }}" class="inline">@csrf<button type="submit" class="secundario pequeno-btn">Excel</button></form>
                                 @can('fechar', $c)
-                                    <button type="button" class="secundario" wire:click="prepararFechamento({{ $c->id }})">Fechar</button>
+                                    <button type="button" class="secundario pequeno-btn" wire:click="prepararFechamento({{ $c->id }})">Fechar</button>
                                 @endcan
                                 @can('reabrir', $c)
-                                    <button type="button" class="secundario" wire:click="prepararReabertura({{ $c->id }})">Reabrir</button>
+                                    <button type="button" class="secundario pequeno-btn" wire:click="prepararReabertura({{ $c->id }})">Reabrir</button>
                                 @endcan
-                            </td>
+                            </div></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
+            </div>
         @endif
     </section>
 </div>

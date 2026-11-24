@@ -8,7 +8,7 @@
     <div class="cabecalho">
         <h1>Pendências do Onvio</h1>
     </div>
-    <p class="suave">Avisos lidos pelo n8n na caixa do agente. O aviso de trâmite não diz se foi o cliente ou o analista:
+    <p class="descricao">Avisos lidos pelo n8n na caixa do agente. O aviso de trâmite não diz se foi o cliente ou o analista:
         "Nova movimentação" precisa ser conferida. Em destaque: passou do 1º dia útil após o último evento sem conclusão.</p>
 
     @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
@@ -16,11 +16,11 @@
 
     <div class="totais">
         @foreach (['abertas' => 'Não concluídas no Onvio', 'nao_conferidas' => 'Não conferidas', 'a_confirmar' => 'Cliente a confirmar'] as $s => $rotulo)
-            <button type="button" class="total {{ $situacao === $s ? 'ativo' : '' }}" wire:click="$set('situacao', '{{ $s }}')"><b>{{ $totais[$s] }}</b>{{ $rotulo }}</button>
+            <button type="button" class="total {{ ['abertas' => 's-abertas', 'nao_conferidas' => 's-em_atraso', 'a_confirmar' => 's-aguardando_documentacao'][$s] }} {{ $situacao === $s ? 'ativo' : '' }}" wire:click="$set('situacao', '{{ $s }}')"><b>{{ $totais[$s] }}</b>{{ $rotulo }}</button>
         @endforeach
     </div>
 
-    <section class="cartao filtros">
+    <div class="filtros">
         <input type="search" placeholder="Cliente, título ou ID do Onvio" aria-label="Buscar" wire:model.live.debounce.400ms="busca">
         <select aria-label="Situação" wire:model.live="situacao">
             <option value="abertas">Não concluídas no Onvio</option>
@@ -34,12 +34,12 @@
             <option value="nenhum">Sem responsável / cliente a confirmar</option>
             @foreach ($responsaveis as $u)<option value="{{ $u->id }}">{{ $u->nome }}</option>@endforeach
         </select>
-    </section>
+    </div>
 
-    <section class="cartao">
-        <p class="suave">{{ $total }} aviso(s){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</p>
+    <section class="cartao tabela">
+        <div class="contagem"><span>{{ $total }} aviso(s){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</span></div>
         @if ($avisos->isEmpty())
-            <p>Nenhum aviso com esses filtros.</p>
+            <div class="vazio">Nenhum aviso com esses filtros.</div>
         @else
             <div class="rolagem">
                 <table>
@@ -49,52 +49,52 @@
                             <tr wire:key="aviso-{{ $a->onvio_id }}" class="{{ $a->atrasado ? 'linha-atraso' : '' }}">
                                 <td>
                                     {{ $quando($a->ultimo_evento_em) }}
-                                    <br><small class="{{ $a->atrasado ? 'atraso' : 'suave' }}">parado há {{ $a->parado_dias }} dia(s){{ $a->atrasado ? ' — passou do 1º dia útil' : '' }}</small>
-                                    @if ($a->aberta_em)<br><small class="suave">aberta {{ $quando($a->aberta_em) }}</small>@endif
+                                    <small class="{{ $a->atrasado ? 'atraso' : 'suave' }}">parado há {{ $a->parado_dias }} dia(s){{ $a->atrasado ? ' — passou do 1º dia útil' : '' }}</small>
+                                    @if ($a->aberta_em)<small class="suave">aberta {{ $quando($a->aberta_em) }}</small>@endif
                                 </td>
-                                <td><strong>{{ $a->tipo }}</strong>@if ($a->subtipo)<br><small class="suave">{{ $a->subtipo }}</small>@endif
-                                    @if ($a->titulo)<br><small>{{ \Illuminate\Support\Str::limit($a->titulo, 80) }}</small>@endif</td>
+                                <td><strong>{{ $a->tipo }}</strong>@if ($a->subtipo)<small class="suave">{{ $a->subtipo }}</small>@endif
+                                    @if ($a->titulo)<small>{{ \Illuminate\Support\Str::limit($a->titulo, 80) }}</small>@endif</td>
                                 <td>
                                     @if ($a->cliente_ok && $a->empresa_id)
                                         {{ $a->empresa_codigo }} — {{ $a->razao_social }}
                                     @else
-                                        <span class="selo s-aguardando_documentacao">Cliente a confirmar</span><br>
+                                        <span class="selo s-aguardando_documentacao">Cliente a confirmar</span>
                                         <small>{{ $a->cliente_onvio ?? '—' }}</small>
-                                        @if ($a->candidatos->isNotEmpty())<br><small class="suave">Candidatos: {{ $a->candidatos->pluck('codigo')->implode(', ') }}</small>@endif
+                                        @if ($a->candidatos->isNotEmpty())<small class="suave">Candidatos: {{ $a->candidatos->pluck('codigo')->implode(', ') }}</small>@endif
                                     @endif
                                 </td>
                                 <td>{{ $a->responsavel_nome ?? '—' }}</td>
                                 <td>
                                     <span class="selo {{ $a->status === 'Concluída' ? 's-concluida' : ($a->status === 'Nova movimentação' ? 's-em_atraso' : 's-pendente') }}">{{ $a->status }}</span>
-                                    <br><small class="suave">{{ $a->lida ? 'conferido' : 'não conferido' }}</small>
+                                    <small class="suave">{{ $a->lida ? 'conferido' : 'não conferido' }}</small>
                                 </td>
                                 <td>
                                     @if ($a->solicitacao_id)
                                         <a href="{{ route('solicitacoes', ['solicitacao' => $a->solicitacao_id]) }}">Solicitação #{{ $a->solicitacao_id }}</a>
-                                        <br><small class="suave">{{ Situacao::rotulo($a->solicitacao_status) }}</small>
+                                        <small class="suave">{{ Situacao::rotulo($a->solicitacao_status) }}</small>
                                     @else
                                         <small class="suave">—</small>
                                     @endif
                                 </td>
-                                <td class="acoes-linha">
-                                    <a href="{{ $a->link }}" target="_blank" rel="noopener noreferrer">Abrir no Onvio</a>
+                                <td class="acoes-linha"><div class="grupo">
+                                    <a class="botao secundario pequeno-btn" href="{{ $a->link }}" target="_blank" rel="noopener noreferrer">Abrir no Onvio ↗</a>
                                     @if ($podeEditar)
                                         @unless ($a->lida)
-                                            <button type="button" class="secundario" wire:click="conferir('{{ $a->onvio_id }}')">Conferido</button>
+                                            <button type="button" class="secundario pequeno-btn" wire:click="conferir('{{ $a->onvio_id }}')">Conferido</button>
                                         @endunless
                                         @unless ($a->cliente_ok)
-                                            <button type="button" class="secundario" wire:click="prepararConfirmacao('{{ $a->onvio_id }}')">Confirmar cliente</button>
+                                            <button type="button" class="secundario pequeno-btn" wire:click="prepararConfirmacao('{{ $a->onvio_id }}')">Confirmar cliente</button>
                                         @endunless
                                         @if (! $a->solicitacao_id)
-                                            <a class="botao secundario" href="{{ route('solicitacoes', ['onvio' => $a->onvio_id]) }}">Criar solicitação no DP</a>
+                                            <a class="botao pequeno-btn" href="{{ route('solicitacoes', ['onvio' => $a->onvio_id]) }}">Criar solicitação no DP</a>
                                         @endif
                                     @endif
-                                </td>
+                                </div></td>
                             </tr>
                             @if ($confirmando === $a->onvio_id)
                                 <tr wire:key="confirmar-{{ $a->onvio_id }}">
                                     <td colspan="7">
-                                        <div class="bloco">
+                                        <div class="bloco" style="background:var(--fundo);border-radius:8px;padding:12px">
                                             <label for="empresa-{{ $a->onvio_id }}">Empresa da carteira para "{{ $a->cliente_onvio }}"</label>
                                             <select id="empresa-{{ $a->onvio_id }}" wire:model="empresaEscolhida">
                                                 <option value="">Selecione…</option>
@@ -120,9 +120,12 @@
                 </table>
             </div>
             @if ($paginas > 1)
-                <div class="acoes">
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>Anterior</button>
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima</button>
+                <div class="contagem" style="border-top:1px solid var(--linha);border-bottom:0">
+                    <span>Página {{ $paginaAtual }} de {{ $paginas }}</span>
+                    <span class="direita">
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>‹ Anterior</button>
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima ›</button>
+                    </span>
                 </div>
             @endif
         @endif

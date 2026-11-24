@@ -37,3 +37,4 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - Folha fixa de fevereiro: base 28/02/2027 (domingo) → 01/03/2027 pela regra geral; confirmar.
 - Confirmar se trâmites feitos pela Domínio geram e-mail do Onvio.
 - Remover senhas da planilha antiga de controle e trocar as expostas.
+- ✔ Tela `/clientes` (24/11/2026): cadastro e edição pela gerência, carteira por analista, repasse das atividades e solicitações em aberto ao trocar o analista, histórico do cadastro. Abertura da competência seguinte liberada nos últimos 7 dias do mês.

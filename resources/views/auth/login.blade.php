@@ -2,6 +2,8 @@
 
 @section('conteudo')
     <div class="cartao login">
+        <img class="logo" src="{{ asset('img/logo-logic.png') }}" alt="Logic" width="198" height="44">
+        <p class="sub">Departamento Pessoal</p>
         <h1>Entrar</h1>
         <form method="POST" action="{{ url('/login') }}">
             @csrf

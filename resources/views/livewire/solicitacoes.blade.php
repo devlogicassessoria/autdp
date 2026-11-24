@@ -8,9 +8,10 @@
     <div class="cabecalho">
         <h1>Solicitações por demanda</h1>
         @if ($podeCriar)
-            <button type="button" wire:click="nova">+ Nova solicitação</button>
+            <div class="direita"><button type="button" wire:click="nova">+ Nova solicitação</button></div>
         @endif
     </div>
+    <p class="descricao">Prazo: 1º dia útil após o recebimento ou, se a documentação veio incompleta, após ela ficar completa.</p>
 
     <div class="totais">
         @foreach (['abertas' => 'Em aberto', 'em_atraso' => 'Em atraso', 'aguardando_documentacao' => 'Aguardando documentação', 'sem_prazo' => 'Sem prazo (documentação incompleta)'] as $s => $rotulo)
@@ -20,7 +21,7 @@
         @endforeach
     </div>
 
-    <section class="cartao filtros">
+    <div class="filtros">
         <input type="search" placeholder="Empresa, código, funcionário ou título" aria-label="Buscar" wire:model.live.debounce.400ms="busca">
         <select aria-label="Tipo" wire:model.live="tipo">
             <option value="">Todos os tipos</option>
@@ -39,16 +40,15 @@
             <option value="nenhum">Sem responsável</option>
             @foreach ($responsaveis as $u)<option value="{{ $u->id }}">{{ $u->nome }}</option>@endforeach
         </select>
-        <button type="button" class="secundario" wire:click="limparFiltros">Limpar</button>
-    </section>
+        <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
+    </div>
 
-    <section class="cartao">
-        <p class="suave">{{ $total }} solicitação(ões){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}.
-            Prazo: 1º dia útil após o recebimento ou, se a documentação veio incompleta, após ela ficar completa.</p>
+    <section class="cartao tabela">
+        <div class="contagem"><span>{{ $total }} solicitação(ões){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</span></div>
         @if ($lista->isEmpty())
-            <p>Nenhuma solicitação com esses filtros.</p>
+            <div class="vazio">Nenhuma solicitação com esses filtros.</div>
         @else
-            <div class="rolagem">
+            <div class="rolagem alta">
                 <table>
                     <thead>
                         <tr><th>Tipo</th><th>Empresa</th><th>Funcionário</th><th>Recebida</th><th>Documentação</th><th>Prazo</th><th>Responsável</th><th class="num">Etapas</th><th>Situação</th></tr>
@@ -57,9 +57,9 @@
                         @foreach ($lista as $s)
                             <tr wire:key="sol-{{ $s->id }}" class="clicavel {{ $solicitacaoId === $s->id ? 'selecionada' : '' }}" wire:click="abrir({{ $s->id }})">
                                 <td><strong>{{ Catalogo::tipo($s->tipo) }}</strong></td>
-                                <td>{{ $s->codigo }} — {{ $s->razao_social ?? 'Cliente a confirmar' }}</td>
-                                <td>{{ $s->funcionario_nome }}@if ($s->titulo)<br><small class="suave">{{ \Illuminate\Support\Str::limit($s->titulo, 60) }}</small>@endif</td>
-                                <td>{{ $data($s->recebida_em) }}<br><small class="suave">{{ Catalogo::CANAIS[$s->canal] ?? $s->canal }}</small></td>
+                                <td><span class="nome-empresa" title="{{ $s->razao_social }}">{{ $s->codigo }} — {{ $s->razao_social ?? 'Cliente a confirmar' }}</span></td>
+                                <td>{{ $s->funcionario_nome }}@if ($s->titulo)<small class="suave">{{ \Illuminate\Support\Str::limit($s->titulo, 60) }}</small>@endif</td>
+                                <td>{{ $data($s->recebida_em) }}<small class="suave">{{ Catalogo::CANAIS[$s->canal] ?? $s->canal }}</small></td>
                                 <td>
                                     @if (! $s->documentacao_completa && ! $s->documentacao_completa_em)
                                         <span class="s-aguardando_documentacao selo">Incompleta</span>
@@ -79,25 +79,40 @@
                 </table>
             </div>
             @if ($paginas > 1)
-                <div class="acoes">
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>Anterior</button>
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima</button>
+                <div class="contagem" style="border-top:1px solid var(--linha);border-bottom:0">
+                    <span>Página {{ $paginaAtual }} de {{ $paginas }}</span>
+                    <span class="direita">
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>‹ Anterior</button>
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima ›</button>
+                    </span>
                 </div>
             @endif
         @endif
     </section>
 
     @if ($painel && $modo === 'nova')
+        <div class="sombra" wire:click="fecharPainel"></div>
         <aside class="painel" aria-label="Nova solicitação">
             <div class="painel-topo"><strong>Nova solicitação</strong>
-                <button type="button" class="link" wire:click="fecharPainel" aria-label="Fechar painel">✕</button></div>
+                <button type="button" class="fechar" wire:click="fecharPainel" aria-label="Fechar painel">✕</button></div>
+            <div class="painel-corpo">
             @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
             @if ($onvioOrigem)<div class="aviso ok">A partir do aviso do Onvio — confira empresa, funcionário e data de recebimento.</div>@endif
             <form wire:submit="criar">
-                <label for="n-tipo">Tipo</label>
-                <select id="n-tipo" wire:model.live="form.tipo">
-                    @foreach (Catalogo::TIPOS as $v => $r)<option value="{{ $v }}">{{ $r }}</option>@endforeach
-                </select>
+                <div class="dupla">
+                    <div>
+                        <label for="n-tipo">Tipo</label>
+                        <select id="n-tipo" wire:model.live="form.tipo">
+                            @foreach (Catalogo::TIPOS as $v => $r)<option value="{{ $v }}">{{ $r }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="n-canal">Canal</label>
+                        <select id="n-canal" wire:model="form.canal">
+                            @foreach (Catalogo::CANAIS as $v => $r)<option value="{{ $v }}">{{ $r }}</option>@endforeach
+                        </select>
+                    </div>
+                </div>
                 <label for="n-empresa">Empresa</label>
                 <select id="n-empresa" wire:model.live="form.empresa_id">
                     <option value="">Selecione…</option>
@@ -107,10 +122,6 @@
                 <input id="n-func" type="text" wire:model="form.funcionario_nome" maxlength="150">
                 <label for="n-titulo">Título (opcional)</label>
                 <input id="n-titulo" type="text" wire:model="form.titulo" maxlength="250">
-                <label for="n-canal">Canal</label>
-                <select id="n-canal" wire:model="form.canal">
-                    @foreach (Catalogo::CANAIS as $v => $r)<option value="{{ $v }}">{{ $r }}</option>@endforeach
-                </select>
                 <label for="n-rec">Recebida em</label>
                 <input id="n-rec" type="date" wire:model.live="form.recebida_em" max="{{ now()->toDateString() }}">
                 <label class="opcao"><input type="checkbox" wire:model.live="form.documentacao_completa"> Documentação completa no recebimento</label>
@@ -131,26 +142,30 @@
                 <label for="n-obs">Observações</label>
                 <textarea id="n-obs" rows="2" wire:model="form.observacoes" maxlength="2000"></textarea>
                 <small class="suave">Não registre senhas, logins de portais nem dados de saúde (CID, atestado). Afastamento: só tipo e datas.</small>
-                <div class="acoes">
-                    <button type="submit" wire:loading.attr="disabled">Registrar</button>
+                <div class="rodape">
                     <button type="button" class="secundario" wire:click="fecharPainel">Cancelar</button>
+                    <button type="submit" wire:loading.attr="disabled">Registrar</button>
                 </div>
             </form>
+            </div>
         </aside>
     @endif
 
     @if ($painel && $modo === 'editar')
         @php $s = $painel['solicitacao']; $bloqueado = ! $painel['podeEditar']; @endphp
+        <div class="sombra" wire:click="fecharPainel"></div>
         <aside class="painel" aria-label="Solicitação selecionada">
             <div class="painel-topo">
                 <div><strong>{{ Catalogo::tipo($s->tipo) }} — {{ $s->funcionario_nome }}</strong><br>
                     <span class="suave">{{ $s->empresa?->codigo }} — {{ $s->empresa?->razao_social ?? 'Cliente a confirmar' }}</span></div>
-                <button type="button" class="link" wire:click="fecharPainel" aria-label="Fechar painel">✕</button>
+                <button type="button" class="fechar" wire:click="fecharPainel" aria-label="Fechar painel">✕</button>
             </div>
-            <p>
+            <div class="painel-corpo">
+            <p class="resumo">
                 <span class="selo s-{{ $painel['situacao'] }}">{{ Situacao::rotulo($painel['situacao']) }}</span>
-                Recebida {{ $s->recebida_em->format('d/m/Y') }} · Prazo <strong>{{ $s->prazo?->format('d/m/Y') ?? 'aguardando documentação' }}</strong>
-                @if ($s->concluida_em)<br><span class="suave">Concluída em {{ $s->concluida_em->format('d/m/Y') }}</span>@endif
+                <span>Recebida {{ $s->recebida_em->format('d/m/Y') }}</span>
+                <span>Prazo <strong>{{ $s->prazo?->format('d/m/Y') ?? 'aguardando documentação' }}</strong></span>
+                @if ($s->concluida_em)<span class="suave">Concluída em {{ $s->concluida_em->format('d/m/Y') }}</span>@endif
             </p>
             @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
             @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
@@ -172,7 +187,8 @@
 
             <form wire:submit="salvar">
                 <fieldset @disabled($bloqueado)>
-                    <label for="e-status">Status</label>
+                    <h2>Situação</h2>
+                    <label for="e-status" style="margin-top:0">Status</label>
                     <select id="e-status" wire:model.live="form.status" @disabled($painel['statusTravado'])>
                         @foreach (Catalogo::STATUS as $st)<option value="{{ $st }}">{{ $st === 'suspensa' ? 'Suspensa / cancelada' : Situacao::rotulo($st) }}</option>@endforeach
                     </select>
@@ -237,9 +253,9 @@
                     <small class="suave">Não registre senhas, logins de portais nem dados de saúde.</small>
 
                     @unless ($bloqueado)
-                        <div class="acoes">
-                            <button type="submit" wire:loading.attr="disabled">Salvar</button>
+                        <div class="rodape">
                             <button type="button" class="secundario" wire:click="fecharPainel">Fechar</button>
+                            <button type="submit" wire:loading.attr="disabled">Salvar</button>
                         </div>
                     @endunless
                 </fieldset>
@@ -249,10 +265,11 @@
                 <h2>Histórico</h2>
                 <ul class="historico">
                     @foreach ($painel['historico'] as $h)
-                        <li><small class="suave">{{ $h->quando->timezone(config('app.timezone'))->format('d/m/Y H:i') }} · {{ $h->quem }}</small><br>{{ $h->texto }}</li>
+                        <li><small class="suave">{{ $h->quando->timezone(config('app.timezone'))->format('d/m/Y H:i') }} · {{ $h->quem }}</small>{{ $h->texto }}</li>
                     @endforeach
                 </ul>
             @endif
+            </div>
         </aside>
     @endif
 </div>

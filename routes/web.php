@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\SenhaController;
 use App\Http\Controllers\ExportarCompetenciaController;
 use App\Http\Middleware\ExigirTrocaDeSenha;
 use App\Http\Middleware\UsuarioAtivo;
+use App\Livewire\Clientes;
 use App\Livewire\Competencias;
 use App\Livewire\Cronograma;
 use App\Livewire\Painel;
@@ -27,6 +28,7 @@ Route::middleware(['auth', UsuarioAtivo::class, ExigirTrocaDeSenha::class])->gro
     Route::livewire('/competencias', Competencias::class)->name('competencias');
     Route::livewire('/solicitacoes', Solicitacoes::class)->name('solicitacoes');
     Route::livewire('/onvio', PendenciasOnvio::class)->name('onvio');
+    Route::livewire('/clientes', Clientes::class)->name('clientes');
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
     Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');

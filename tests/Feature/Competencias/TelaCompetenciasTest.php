@@ -36,7 +36,7 @@ it('gerente abre a competência pela tela, vendo a prévia antes', function () {
         ->call('abrir')
         ->assertSee('Competência 11/2026 aberta com 18 registros.')
         ->assertDontSee('Abrir competência 12/2026')
-        ->assertSee('poderá ser aberta a partir de 01/12/2026');
+        ->assertSee('poderá ser aberta a partir de 24/11/2026');
 
     expect(Competencia::sole()->status)->toBe('aberta');
 });

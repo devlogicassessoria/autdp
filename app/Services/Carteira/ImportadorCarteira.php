@@ -7,6 +7,7 @@ use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\User;
+use App\Support\Documento;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -521,41 +522,12 @@ class ImportadorCarteira
 
     private function normalizarDocumento(string $valor): ?string
     {
-        $d = preg_replace('/\D/', '', $valor);
-        if ($d === '') {
-            return null;
-        }
-
-        return str_pad($d, strlen($d) <= 11 ? 11 : 14, '0', STR_PAD_LEFT);
+        return Documento::normalizar($valor);
     }
 
     private function documentoValido(string $doc): bool
     {
-        if (preg_match('/^(\d)\1+$/', $doc)) {
-            return false;
-        }
-
-        $digito = function (string $base, array $pesos): int {
-            $soma = 0;
-            foreach ($pesos as $i => $peso) {
-                $soma += (int) $base[$i] * $peso;
-            }
-            $resto = $soma % 11;
-
-            return $resto < 2 ? 0 : 11 - $resto;
-        };
-
-        if (strlen($doc) === 11) {
-            $d1 = $digito($doc, range(10, 2));
-            $d2 = $digito($doc, range(11, 2));
-
-            return $doc[9] === (string) $d1 && $doc[10] === (string) $d2;
-        }
-
-        $d1 = $digito($doc, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-        $d2 = $digito($doc, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-
-        return $doc[12] === (string) $d1 && $doc[13] === (string) $d2;
+        return Documento::valido($doc);
     }
 
     private function normalizarCompetencia(string $valor): string|false|null

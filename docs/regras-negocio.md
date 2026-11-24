@@ -8,6 +8,7 @@ Histórico de decisões:
 - 23/11/2026 — competência só pode ser aberta **até o mês corrente** (sempre a seguinte à última); abertura **bloqueada** enquanto houver empresa elegível com tipo de folha vazio na importação.
 - 23/11/2026 — solicitações: checklist mínimo de afastamento, rubricas e "outra" (proposta a validar); solicitação **nunca é excluída** (cancelamento = `suspensa` com motivo); concluir sem a etapa de entrega: **só gerente**, como nas rotinas; responsável: quem lança escolhe na criação, **depois só gerente** troca.
 - 23/11/2026 — concluir sem a etapa de entrega marcada: **só gerente**, com segunda confirmação, em todos os serviços; marcar/desfazer `nao_aplicavel` e desfazer atividade concluída: **só gerente, com motivo**; trocar responsável da atividade: **só gerente**.
+- 24/11/2026 — competência pode ser aberta **antes de o mês começar**: a do mês seguinte libera no **início da última semana do mês** (últimos 7 dias: em novembro, a partir de 24/11; em dezembro, a partir de 25/12), sempre a seguinte à última. Substitui o limite "até o mês corrente" de 23/11. A 2ª parcela do 13º (`d13b`, `i13b`, `f13b`) continua na competência 12.
 
 ## 1. Serviços recorrentes (por empresa e competência)
 
@@ -103,12 +104,20 @@ Acompanhamento (decisões de 23/11/2026):
 ## 6. Competência
 
 - Abrir (gerente): cria um registro por empresa ativa × serviço da competência (aplicável → `pendente` com prazo; senão `nao_aplicavel`). Empresas entram se `inicio_competencia <= competência` e (`saida_competencia` nula ou `>=` competência). O registro guarda o tipo de folha da empresa na abertura (prazo e etapas ficam congelados).
-- Sequência: a primeira competência é o mês corrente; depois, sempre a seguinte à última, e **nunca além do mês corrente** (decisão 23/11/2026).
+- Sequência: a primeira competência é o mês corrente; depois, sempre a seguinte à última, até o mês corrente e, **nos últimos 7 dias do mês, também a do mês seguinte** (decisão 24/11/2026; antes era só até o mês corrente).
 - Bloqueio: não abre enquanto houver empresa elegível marcada "Tipo de folha vazio na importação" — sem o tipo, todos os serviços dela virariam `nao_aplicavel` (status final). Decisão 23/11/2026.
 - Fechar: avisa quantas atividades não estão concluídas (tudo que não é `concluida` nem `nao_aplicavel`) e exige confirmação para fechar mesmo assim; salva um Excel da competência como cópia de segurança.
 - Fechar (gerente): congela aplicabilidade e status; vira somente leitura. Reabrir só pela gerência, com registro em histórico.
 - Empresa incluída com competência aberta ganha seus registros na hora.
 - Exportação Excel (implementada em 23/11/2026, **a confirmar pela coordenação**): qualquer usuário ativo, inclusive visualizador, baixa a planilha da competência; cada exportação fica no histórico (quem e quando). Contém código, razão social, tipo de folha, situação, prazos, responsável, datas, etapas, **pendências e observações** (texto livre). Não contém CPF/CNPJ. O mesmo arquivo é a cópia de segurança do fechamento.
+
+## 6b. Cadastro de clientes (tela /clientes, 24/11/2026)
+
+- Todos os usuários ativos consultam; **só a gerência cadastra e altera**. CNPJ/CPF não aparece para o visualizador. Cliente nunca é excluído: sai por "inativo" ou pela última competência atendida.
+- O **analista** do cliente define a carteira de cada pessoa: recebe as atividades na abertura da competência e as solicitações (rescisão → responsável de rescisões; vazio → o próprio analista).
+- Trocar analista ou responsável de rescisões **repassa** (opção marcada por padrão) o que está em aberto nas competências abertas: atividades não concluídas e solicitações em aberto que ainda estavam com o responsável anterior. O que a gerência já tinha passado a outra pessoa e o que está concluído ficam como estão. Cada repasse vai para o histórico.
+- Cliente novo ou reativado com competência aberta ganha as atividades na hora (§6). Trocar o tipo de folha vale a partir da próxima competência (o registro congela o tipo na abertura). Se o cliente deixa de ser atendido numa competência já aberta, a tela avisa — as atividades não são apagadas; a gerência marca "não aplicável" em Rotinas.
+- Marcações automáticas de revisão: escolher o tipo de folha resolve "Tipo de folha vazio na importação"; cliente com folha e sem analista fica marcado "Empresa com folha sem analista".
 
 ## 6a. Avisos do Onvio (fase 4, 23/11/2026)
 

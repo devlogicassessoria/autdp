@@ -10,12 +10,18 @@
         <select aria-label="Competência" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('rotinas', $c->id) }}" @selected($c->id === $competencia->id)>
-                    {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}
+                    Competência {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}
                 </option>
             @endforeach
         </select>
-        <form method="POST" action="{{ route('competencias.excel', $competencia->id) }}" class="inline">@csrf<button type="submit" class="secundario">Exportar Excel</button></form>
+        <div class="direita">
+            <form method="POST" action="{{ route('competencias.excel', $competencia->id) }}" class="inline">@csrf<button type="submit" class="secundario">Exportar Excel</button></form>
+        </div>
     </div>
+
+    @if ((int) $competencia->referencia->format('n') === 11)
+        <div class="aviso info">A 2ª parcela do 13º (e o INSS e o FGTS dela) fica na competência <strong>12/{{ $competencia->referencia->format('Y') }}</strong>, aberta em Competências a partir de 24/11.</div>
+    @endif
 
     @if (! $competencia->isAberta())
         <div class="aviso atencao">Competência {{ $competencia->rotulo() }} fechada: somente leitura. Só a gerência reabre.</div>
@@ -32,7 +38,7 @@
         @endforeach
     </div>
 
-    <section class="cartao filtros">
+    <div class="filtros">
         <input type="search" placeholder="Código ou razão social" aria-label="Buscar empresa" wire:model.live.debounce.400ms="busca">
         <select aria-label="Serviço" wire:model.live="servico">
             <option value="">Todos os serviços</option>
@@ -53,15 +59,24 @@
             <option value="">Todos os tipos</option>
             @foreach (\App\Models\Empresa::TIPOS_FOLHA as $t)<option value="{{ $t }}">{{ $t }}</option>@endforeach
         </select>
-        <button type="button" class="secundario" wire:click="limparFiltros">Limpar</button>
-    </section>
+        <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
+    </div>
 
-    <section class="cartao">
-        <p class="suave">{{ $totalEmpresas }} empresa(s){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</p>
+    <section class="cartao tabela">
+        <div class="contagem">
+            <span>{{ $totalEmpresas }} empresa(s){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</span>
+            <span>Clique na atividade para abrir etapas, status e histórico.</span>
+            @if ($paginas > 1)
+                <span class="direita">
+                    <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>‹ Anterior</button>
+                    <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima ›</button>
+                </span>
+            @endif
+        </div>
         @if ($empresas->isEmpty())
-            <p>Nenhuma empresa com esses filtros.</p>
+            <div class="vazio">Nenhuma empresa com esses filtros.</div>
         @else
-            <div class="rolagem">
+            <div class="rolagem alta">
                 <table class="quadro">
                     <thead>
                         <tr>
@@ -72,8 +87,8 @@
                     <tbody>
                         @foreach ($empresas as $e)
                             <tr wire:key="empresa-{{ $e->id }}">
-                                <td class="empresa">
-                                    <strong>{{ $e->codigo }}</strong> {{ $e->razao_social }}
+                                <td class="empresa" title="{{ $e->razao_social }}">
+                                    <span class="nome-empresa"><span class="cod">{{ $e->codigo }}</span>{{ $e->razao_social }}</span>
                                     <span class="suave">{{ $celulas->first(fn ($c) => $c->empresa_id === $e->id)?->tipo_folha }}</span>
                                 </td>
                                 @foreach ($servicos as $s)
@@ -101,9 +116,12 @@
                 </table>
             </div>
             @if ($paginas > 1)
-                <div class="acoes">
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>Anterior</button>
-                    <button type="button" class="secundario" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima</button>
+                <div class="contagem" style="border-top:1px solid var(--linha);border-bottom:0">
+                    <span>Página {{ $paginaAtual }} de {{ $paginas }}</span>
+                    <span class="direita">
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual - 1 }})" @disabled($paginaAtual <= 1)>‹ Anterior</button>
+                        <button type="button" class="secundario pequeno-btn" wire:click="irParaPagina({{ $paginaAtual + 1 }})" @disabled($paginaAtual >= $paginas)>Próxima ›</button>
+                    </span>
                 </div>
             @endif
         @endif
@@ -112,22 +130,24 @@
     {{-- Painel da atividade --}}
     @if ($painel)
         @php $r = $painel['registro']; $bloqueado = ! $painel['podeEditar']; @endphp
+        <div class="sombra" wire:click="fecharPainel"></div>
         <aside class="painel" aria-label="Atividade selecionada">
             <div class="painel-topo">
                 <div>
                     <strong>{{ $r->servico->nome }}</strong><br>
-                    <span class="suave">{{ $r->empresa->codigo }} — {{ $r->empresa->razao_social }} · {{ $r->tipo_folha }}</span>
+                    <span class="suave">{{ $r->empresa->codigo }} — {{ $r->empresa->razao_social }} · {{ $r->tipo_folha }} · {{ $competencia->rotulo() }}</span>
                 </div>
-                <button type="button" class="link" wire:click="fecharPainel" aria-label="Fechar painel">✕</button>
+                <button type="button" class="fechar" wire:click="fecharPainel" aria-label="Fechar painel">✕</button>
             </div>
+            <div class="painel-corpo">
 
-            <p>
+            <p class="resumo">
                 <span class="selo s-{{ $painel['situacao'] }}">{{ Situacao::rotulo($painel['situacao']) }}</span>
-                @if ($r->prazo) Prazo <strong>{{ $r->prazo->format('d/m/Y') }}</strong>
-                    @if ($r->prazo_base && ! $r->prazo_base->equalTo($r->prazo))<span class="suave">(base {{ $r->prazo_base->format('d/m') }})</span>@endif
+                @if ($r->prazo)<span>Prazo <strong>{{ $r->prazo->format('d/m/Y') }}</strong>
+                    @if ($r->prazo_base && ! $r->prazo_base->equalTo($r->prazo))<span class="suave">(base {{ $r->prazo_base->format('d/m') }})</span>@endif</span>
                 @endif
-                @if ($r->data_inicio)<br><span class="suave">Início {{ $r->data_inicio->format('d/m/Y') }}</span>@endif
-                @if ($r->data_conclusao)<br><span class="suave">Concluída em {{ $r->data_conclusao->format('d/m/Y') }}{{ $r->entrega_confirmada ? ' · entrega confirmada' : '' }}</span>@endif
+                @if ($r->data_inicio)<span class="suave">Início {{ $r->data_inicio->format('d/m/Y') }}</span>@endif
+                @if ($r->data_conclusao)<span class="suave">Concluída em {{ $r->data_conclusao->format('d/m/Y') }}{{ $r->entrega_confirmada ? ' · entrega confirmada' : '' }}</span>@endif
             </p>
 
             @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
@@ -156,7 +176,8 @@
 
             <form wire:submit="salvar">
                 <fieldset @disabled($bloqueado)>
-                    <label for="status">Status</label>
+                    <h2>Situação</h2>
+                    <label for="status" style="margin-top:0">Status</label>
                     <select id="status" wire:model.live="status" @disabled($painel['statusTravado'])>
                         @foreach (Situacao::STATUS as $s)
                             <option value="{{ $s }}" @disabled($s === 'nao_aplicavel' && ! $painel['gerente'] && $statusOriginal !== 'nao_aplicavel')>{{ Situacao::rotulo($s) }}</option>
@@ -187,15 +208,17 @@
                         <input id="motivo" type="text" wire:model="motivo" maxlength="2000">
                     @endif
 
-                    <label for="pendencias">Pendências {{ $status === 'aguardando_documentacao' ? '(obrigatório: o que falta do cliente)' : '' }}</label>
+                    <h2>Anotações</h2>
+                    <label for="pendencias" style="margin-top:0">Pendências {{ $status === 'aguardando_documentacao' ? '(obrigatório: o que falta do cliente)' : '' }}</label>
                     <textarea id="pendencias" rows="2" wire:model="pendencias" maxlength="2000"></textarea>
 
                     <label for="observacoes">Observações</label>
                     <textarea id="observacoes" rows="2" wire:model="observacoes" maxlength="2000"></textarea>
                     <small class="suave">Não registre senhas, logins de portais nem dados de saúde.</small>
 
-                    <label for="responsavelId">Responsável</label>
+                    <h2>Responsável</h2>
                     @if ($painel['gerente'])
+                        <label for="responsavelId" style="margin-top:0">Responsável</label>
                         <select id="responsavelId" wire:model="responsavelId">
                             <option value="">Sem responsável</option>
                             @foreach ($painel['opcoesResponsavel'] as $u)
@@ -207,9 +230,9 @@
                     @endif
 
                     @unless ($bloqueado)
-                        <div class="acoes">
-                            <button type="submit" wire:loading.attr="disabled">Salvar</button>
+                        <div class="rodape">
                             <button type="button" class="secundario" wire:click="fecharPainel">Fechar</button>
+                            <button type="submit" wire:loading.attr="disabled">Salvar</button>
                         </div>
                     @endunless
                 </fieldset>
@@ -219,10 +242,11 @@
                 <h2>Histórico</h2>
                 <ul class="historico">
                     @foreach ($painel['historico'] as $h)
-                        <li><small class="suave">{{ $h->quando->timezone(config('app.timezone'))->format('d/m/Y H:i') }} · {{ $h->quem }}</small><br>{{ $h->texto }}</li>
+                        <li><small class="suave">{{ $h->quando->timezone(config('app.timezone'))->format('d/m/Y H:i') }} · {{ $h->quem }}</small>{{ $h->texto }}</li>
                     @endforeach
                 </ul>
             @endif
+            </div>
         </aside>
     @endif
 </div>
