@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Ações do DP sobre os avisos do Onvio (integracao.onvio_solicitacoes, gravada pelo n8n via função).
+ * Ações do DP sobre os avisos do Onvio (onvio_solicitacoes, gravada pelo n8n via função).
  * - Conferir: grava lida/lida_por/lida_em (o aviso de trâmite não diz quem respondeu).
  * - Confirmar cliente: grava o vínculo com a empresa; a função do n8n nunca o sobrescreve depois.
  * Gerente e colaborador; visualizador só consulta.
@@ -56,10 +56,10 @@ class Avisos
     {
         Gate::forUser($usuario)->authorize('editar');
 
-        $n = DB::table('integracao.onvio_solicitacoes')
+        $n = DB::table('onvio_solicitacoes')
             ->where('onvio_id', $onvioId)->where('lida', false)
             ->update(['lida' => true, 'lida_por' => $usuario->id, 'lida_em' => now()]);
-        if ($n === 0 && ! DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->exists()) {
+        if ($n === 0 && ! DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->exists()) {
             throw new OnvioException('Aviso do Onvio não encontrado.');
         }
 
@@ -74,7 +74,7 @@ class Avisos
         Gate::forUser($usuario)->authorize('editar');
 
         DB::transaction(function () use ($onvioId, $empresaId, $usuario) {
-            $aviso = DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->lockForUpdate()->first();
+            $aviso = DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->lockForUpdate()->first();
             if ($aviso === null) {
                 throw new OnvioException('Aviso do Onvio não encontrado.');
             }
@@ -87,7 +87,7 @@ class Avisos
             }
 
             $responsavelId = $aviso->tipo === 'Rescisão' ? ($empresa->resp_rescisao_id ?? $empresa->analista_id) : $empresa->analista_id;
-            DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->update([
+            DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->update([
                 'cod_cliente' => $empresa->codigo,
                 'cliente_ok' => true,
                 'responsavel' => $responsavelId ? User::query()->find($responsavelId)?->nome : null,

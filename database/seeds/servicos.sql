@@ -3,7 +3,7 @@
 --              | {"tipo":"data_anual","dia":D,"mes":M,"ano":"competencia|seguinte"} | {"por_tipo_folha":{...}}
 -- Ajuste: data em dia não útil → próximo dia útil (exceto regras "dia_util", já úteis).
 
-INSERT INTO dp.servicos (codigo, nome, nome_curto, mes_competencia, regra_prazo, ordem, tipos_aplicaveis) VALUES
+INSERT INTO servicos (codigo, nome, nome_curto, mes_competencia, regra_prazo, ordem, tipos_aplicaveis) VALUES
 ('folha','Fechamento da folha','Folha',NULL,
  '{"por_tipo_folha":{"domestica":{"tipo":"dia_util","n":2,"mes":"seguinte"},"variavel":{"tipo":"dia_util","n":3,"mes":"seguinte"},"fixa":{"tipo":"dia_fixo","dia":30,"mes":"competencia"},"prolabore":{"tipo":"dia_fixo","dia":30,"mes":"competencia"}}}',
  1,'{variavel,fixa,domestica,prolabore}'),
@@ -16,7 +16,7 @@ INSERT INTO dp.servicos (codigo, nome, nome_curto, mes_competencia, regra_prazo,
 ('i13b','Entrega do INSS do 13º – 2ª parcela','INSS 13º 2ª',12,'{"tipo":"data_anual","dia":14,"mes":1,"ano":"seguinte"}',8,'{variavel,fixa,domestica}'),
 ('f13b','Entrega do FGTS do 13º – 2ª parcela','FGTS 13º 2ª',12,'{"tipo":"data_anual","dia":14,"mes":1,"ano":"seguinte"}',9,'{variavel,fixa,domestica}');
 
-INSERT INTO dp.servico_etapas (servico_codigo, tipo_folha, ordem, descricao, indica_entrega) VALUES
+INSERT INTO servico_etapas (servico_codigo, tipo_folha, ordem, descricao, indica_entrega) VALUES
 -- folha (geral)
 ('folha',NULL,1,'Informações recebidas',false),
 ('folha',NULL,2,'Lançado/importado na Domínio',false),

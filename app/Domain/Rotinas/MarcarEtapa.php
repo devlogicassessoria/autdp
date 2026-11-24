@@ -36,8 +36,8 @@ class MarcarEtapa
                 throw new RotinaException('Atividade concluída: só a gerência altera as etapas.');
             }
 
-            $etapa = DB::table('dp.registro_etapas as re')
-                ->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+            $etapa = DB::table('registro_etapas as re')
+                ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
                 ->where('re.registro_id', $registroId)
                 ->where('re.etapa_id', $etapaId)
                 ->first(['re.concluida', 'se.descricao']);
@@ -48,7 +48,7 @@ class MarcarEtapa
                 return false;
             }
 
-            DB::table('dp.registro_etapas')
+            DB::table('registro_etapas')
                 ->where('registro_id', $registroId)->where('etapa_id', $etapaId)
                 ->update([
                     'concluida' => $concluida,

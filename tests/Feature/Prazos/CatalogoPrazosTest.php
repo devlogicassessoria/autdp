@@ -13,12 +13,12 @@ beforeEach(function () {
 
 it('carrega 9 serviços, 43 etapas e 30 feriados', function () {
     expect(Servico::count())->toBe(9)
-        ->and(DB::table('dp.servico_etapas')->count())->toBe(43)
+        ->and(DB::table('servico_etapas')->count())->toBe(43)
         ->and(Feriado::count())->toBe(30);
 });
 
 it('cada serviço tem exatamente uma etapa de entrega por variação de tipo de folha', function () {
-    $semEntrega = DB::table('dp.servico_etapas')
+    $semEntrega = DB::table('servico_etapas')
         ->selectRaw('servico_codigo, tipo_folha, count(*) filter (where indica_entrega) as entregas')
         ->groupBy('servico_codigo', 'tipo_folha')
         ->havingRaw('count(*) filter (where indica_entrega) <> 1')

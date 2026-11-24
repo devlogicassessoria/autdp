@@ -95,7 +95,9 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'dp,integracao,public',
+            // Um schema só para o sistema inteiro (banco compartilhado projetosdev). Testes: logic_dp_test.
+            // Nunca inclua outros schemas aqui: migrate:fresh/RefreshDatabase apagam tudo o que estiver no search_path.
+            'search_path' => env('DB_SCHEMA', 'logic_dp'),
             'timezone' => 'America/Sao_Paulo',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
@@ -129,7 +131,7 @@ return [
     */
 
     'migrations' => [
-        'table' => 'public.migrations',
+        'table' => 'migrations',
         'update_date_on_publish' => true,
     ],
 

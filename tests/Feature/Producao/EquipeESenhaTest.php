@@ -56,9 +56,9 @@ it('dp:usuario ativa analista importado com e-mail real; desativar encerra as se
         ->assertSuccessful();
     expect($analista->fresh())->email->toBe('joana@exemplo.test')->ativo->toBeTrue();
 
-    DB::table('public.sessions')->insert(['id' => 'sessao-x', 'user_id' => $analista->id, 'payload' => '', 'last_activity' => time()]);
+    DB::table('sessions')->insert(['id' => 'sessao-x', 'user_id' => $analista->id, 'payload' => '', 'last_activity' => time()]);
     $this->artisan('dp:usuario', ['acao' => 'alterar', 'usuario' => 'joana@exemplo.test', '--desativar' => true, '--por' => 'chefe@exemplo.test'])->assertSuccessful();
-    expect($analista->fresh()->ativo)->toBeFalse()->and(DB::table('public.sessions')->where('user_id', $analista->id)->count())->toBe(0);
+    expect($analista->fresh()->ativo)->toBeFalse()->and(DB::table('sessions')->where('user_id', $analista->id)->count())->toBe(0);
 });
 
 it('não deixa o sistema sem gerente ativo', function () {
@@ -82,7 +82,7 @@ it('senha provisória: só acessa a troca de senha (telas, Livewire e Excel bloq
 
 it('troca de senha: confere a atual, aplica a política, libera o acesso e encerra outras sessões', function () {
     $u = User::factory()->create(['password' => 'Provisoria123456', 'deve_trocar_senha' => true]);
-    DB::table('public.sessions')->insert(['id' => 'outra-sessao', 'user_id' => $u->id, 'payload' => '', 'last_activity' => time()]);
+    DB::table('sessions')->insert(['id' => 'outra-sessao', 'user_id' => $u->id, 'payload' => '', 'last_activity' => time()]);
 
     $this->actingAs($u)->put(route('senha.salvar'), ['senha_atual' => 'errada', 'senha' => 'NovaSenha2026x', 'senha_confirmation' => 'NovaSenha2026x'])
         ->assertSessionHasErrors('senha_atual');
@@ -100,19 +100,19 @@ it('troca de senha: confere a atual, aplica a política, libera o acesso e encer
 
     $u->refresh();
     expect($u->deve_trocar_senha)->toBeFalse()->and(Hash::check('NovaSenha2026x', $u->password))->toBeTrue();
-    expect(DB::table('public.sessions')->where('id', 'outra-sessao')->exists())->toBeFalse();
+    expect(DB::table('sessions')->where('id', 'outra-sessao')->exists())->toBeFalse();
     $this->actingAs($u)->get('/competencias')->assertOk();
 });
 
 it('dp:usuario senha gera provisória e encerra as sessões', function () {
     $u = User::factory()->create(['email' => 'ana@exemplo.test']);
     User::factory()->gerente()->create(['email' => 'chefe@exemplo.test']);
-    DB::table('public.sessions')->insert(['id' => 's1', 'user_id' => $u->id, 'payload' => '', 'last_activity' => time()]);
+    DB::table('sessions')->insert(['id' => 's1', 'user_id' => $u->id, 'payload' => '', 'last_activity' => time()]);
 
     $this->artisan('dp:usuario', ['acao' => 'senha', 'usuario' => 'ana@exemplo.test', '--por' => 'chefe@exemplo.test'])
         ->expectsConfirmation('Gerar senha provisória para '.$u->nome.' <ana@exemplo.test>? As sessões abertas dele serão encerradas.', 'yes')
         ->assertSuccessful();
-    expect($u->fresh()->deve_trocar_senha)->toBeTrue()->and(DB::table('public.sessions')->where('user_id', $u->id)->count())->toBe(0);
+    expect($u->fresh()->deve_trocar_senha)->toBeTrue()->and(DB::table('sessions')->where('user_id', $u->id)->count())->toBe(0);
 });
 
 it('login com senha provisória cai na troca de senha', function () {

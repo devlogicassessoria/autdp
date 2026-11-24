@@ -18,13 +18,13 @@ Organização do código:
 - `app/Models/` — Eloquent com `protected $table = 'dp.nome'`.
 - `app/Livewire/` — telas: Painel, RotinasCompetencia, Solicitacoes, Cronograma, Empresas, Notificacoes, Configuracoes.
 - `app/Policies/` — permissões por papel (gerente, colaborador, visualizador), verificadas no servidor.
-- Toda alteração de status/responsável/etapa grava em `dp.historico` (use um único serviço `RegistrarHistorico`).
+- Toda alteração de status/responsável/etapa grava em `historico` (use um único serviço `RegistrarHistorico`).
 
 Padrões:
 - Validação com Form Requests ou regras Livewire; mensagens em português.
 - Datas com Carbon em `America/Sao_Paulo`; prazos como `date`.
 - Nada de lógica de prazo em Blade ou JavaScript: o front só exibe o que o backend calcula.
-- Queries das telas sempre filtradas por competência; use as views `dp.v_registros_situacao` e `dp.v_pendencias_onvio`.
+- Queries das telas sempre filtradas por competência; use as views `v_registros_situacao` e `v_pendencias_onvio`.
 
 Ao terminar:
 1. `./vendor/bin/pest` — todos os testes passando (inclua testes novos para o que mudou).

@@ -35,7 +35,7 @@ beforeEach(function () {
     $this->prolabore = Empresa::factory()->tipo('prolabore')->create();
     $this->semFolha = Empresa::factory()->tipo('sem_folha')->create();
     $this->comExcecao = Empresa::factory()->create();
-    DB::table('dp.empresa_servico_excecoes')->insert(['empresa_id' => $this->comExcecao->id, 'servico_codigo' => 'dctf', 'motivo' => 'DCTFWeb pela contabilidade']);
+    DB::table('empresa_servico_excecoes')->insert(['empresa_id' => $this->comExcecao->id, 'servico_codigo' => 'dctf', 'motivo' => 'DCTFWeb pela contabilidade']);
 
     Empresa::factory()->create(['ativo' => false]);
     $this->entraEmDezembro = Empresa::factory()->create(['inicio_competencia' => '2026-12-01']);
@@ -84,13 +84,13 @@ it('empresa com exceção de DCTFWeb fica não aplicável, sem prazo e sem etapa
     $r = registro($c, $this->comExcecao, 'dctf');
     expect($r->status)->toBe('nao_aplicavel')
         ->and($r->prazo)->toBeNull()
-        ->and(DB::table('dp.registro_etapas')->where('registro_id', $r->id)->count())->toBe(0);
+        ->and(DB::table('registro_etapas')->where('registro_id', $r->id)->count())->toBe(0);
 });
 
 it('cria as etapas do tipo de folha (específicas da doméstica substituem as gerais)', function () {
     $c = abrir('2026-11');
-    $etapas = fn (Empresa $e, string $s) => DB::table('dp.registro_etapas as re')
-        ->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+    $etapas = fn (Empresa $e, string $s) => DB::table('registro_etapas as re')
+        ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
         ->where('re.registro_id', registro($c, $e, $s)->id)->orderBy('se.ordem')->pluck('se.descricao')->all();
 
     expect($etapas($this->variavel, 'folha'))->toHaveCount(8)->toContain('Lançado/importado na Domínio')
@@ -99,7 +99,7 @@ it('cria as etapas do tipo de folha (específicas da doméstica substituem as ge
         ->and($etapas($this->variavel, 'dctf'))->toBe(['Valores conferidos', 'Transmitida']);
 
     // variável 21 + fixa 21 + exceção 19 + doméstica 19 + pró-labore 13 + sem folha 0
-    expect(DB::table('dp.registro_etapas')->count())->toBe(93);
+    expect(DB::table('registro_etapas')->count())->toBe(93);
 });
 
 it('13º só nas competências 11 e 12', function () {
@@ -171,13 +171,13 @@ it('competência fechada: Policy nega e o banco recusa escrita', function () {
     expect(Gate::forUser($this->gerente)->allows('update', $r->fresh()))->toBeFalse()
         ->and(Gate::forUser($this->analista)->allows('update', $r->fresh()))->toBeFalse();
 
-    expect(fn () => DB::transaction(fn () => DB::table('dp.registros')->where('id', $r->id)->update(['status' => 'em_andamento'])))
+    expect(fn () => DB::transaction(fn () => DB::table('registros')->where('id', $r->id)->update(['status' => 'em_andamento'])))
         ->toThrow(QueryException::class, 'Competência fechada');
-    expect(fn () => DB::transaction(fn () => DB::table('dp.registro_etapas')->where('registro_id', $r->id)->update(['concluida' => true])))
+    expect(fn () => DB::transaction(fn () => DB::table('registro_etapas')->where('registro_id', $r->id)->update(['concluida' => true])))
         ->toThrow(QueryException::class, 'Competência fechada');
-    expect(fn () => DB::transaction(fn () => DB::table('dp.registros')->where('id', $r->id)->delete()))
+    expect(fn () => DB::transaction(fn () => DB::table('registros')->where('id', $r->id)->delete()))
         ->toThrow(QueryException::class, 'Competência fechada');
-    expect(fn () => DB::transaction(fn () => DB::table('dp.registros')->insert(['competencia_id' => $c->id, 'empresa_id' => $this->entraEmDezembro->id, 'servico_codigo' => 'folha', 'tipo_folha' => 'variavel'])))
+    expect(fn () => DB::transaction(fn () => DB::table('registros')->insert(['competencia_id' => $c->id, 'empresa_id' => $this->entraEmDezembro->id, 'servico_codigo' => 'folha', 'tipo_folha' => 'variavel'])))
         ->toThrow(QueryException::class, 'Competência fechada');
 });
 
@@ -206,7 +206,7 @@ it('reabrir exige justificativa, registra no histórico e libera a escrita', fun
     expect($h->valor_novo['justificativa'])->toBe('Cliente reenviou o FGTS com valor corrigido')
         ->and($h->valor_anterior['fechada_por'])->toBe($this->gerente->id);
 
-    DB::table('dp.registros')->where('id', registro($c, $this->variavel, 'folha')->id)->update(['status' => 'em_andamento']);
+    DB::table('registros')->where('id', registro($c, $this->variavel, 'folha')->id)->update(['status' => 'em_andamento']);
     expect(registro($c, $this->variavel, 'folha')->status)->toBe('em_andamento');
 });
 
@@ -227,10 +227,10 @@ it('recalcula prazos só das competências abertas e de registros não finalizad
     app(FecharCompetencia::class)->executar($nov, $this->gerente, true);
 
     // d13b de 12/2026 vence em 14/12; uma empresa já concluiu.
-    DB::table('dp.registros')->where('id', registro($dez, $this->fixa, 'd13b')->id)
+    DB::table('registros')->where('id', registro($dez, $this->fixa, 'd13b')->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-12-10']);
 
-    DB::table('dp.feriados')->insert(['data' => '2026-12-14', 'descricao' => 'Feriado de teste', 'abrangencia' => 'municipal']);
+    DB::table('feriados')->insert(['data' => '2026-12-14', 'descricao' => 'Feriado de teste', 'abrangencia' => 'municipal']);
     $resultado = app(RecalcularPrazos::class)->executar($this->gerente->id);
 
     expect(registro($dez, $this->variavel, 'd13b')->prazo->format('Y-m-d'))->toBe('2026-12-15')
@@ -275,7 +275,7 @@ it('recálculo usa o tipo de folha congelado na abertura', function () {
 
     // Cadastro muda com a competência aberta; feriado novo em 01/12.
     $this->variavel->update(['tipo_folha' => 'domestica']);
-    DB::table('dp.feriados')->insert(['data' => '2026-12-01', 'descricao' => 'Feriado de teste', 'abrangencia' => 'municipal']);
+    DB::table('feriados')->insert(['data' => '2026-12-01', 'descricao' => 'Feriado de teste', 'abrangencia' => 'municipal']);
     app(RecalcularPrazos::class)->executar();
 
     // Variável: 3º dia útil com 01/12 feriado = 04/12 (doméstica daria 03/12).
@@ -285,7 +285,7 @@ it('recálculo usa o tipo de folha congelado na abertura', function () {
 it('competência fechada sempre tem quem e quando fechou', function () {
     $c = abrir('2026-11');
 
-    DB::table('dp.competencias')->where('id', $c->id)->update(['status' => 'fechada']);
+    DB::table('competencias')->where('id', $c->id)->update(['status' => 'fechada']);
 })->throws(QueryException::class, 'competencias_fechamento_check');
 
 it('domínio recusa usuário que não é gerente, mesmo fora da tela', function () {

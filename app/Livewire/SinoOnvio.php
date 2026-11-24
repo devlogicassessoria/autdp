@@ -19,7 +19,7 @@ class SinoOnvio extends Component
     public function render()
     {
         Gate::authorize('visualizar');
-        $naoConferidos = DB::table('integracao.onvio_solicitacoes')->where('lida', false);
+        $naoConferidos = DB::table('onvio_solicitacoes')->where('lida', false);
 
         return view('livewire.sino-onvio', [
             'total' => (clone $naoConferidos)->count(),

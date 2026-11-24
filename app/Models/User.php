@@ -9,7 +9,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Usuário do sistema (dp.usuarios). Papel: gerente, colaborador ou visualizador.
+ * Usuário do sistema (usuarios). Papel: gerente, colaborador ou visualizador.
  *
  * @property int $id
  * @property string $nome
@@ -29,9 +29,9 @@ class User extends Authenticatable
 
     public const PAPEL_VISUALIZADOR = 'visualizador';
 
-    protected $table = 'dp.usuarios';
+    protected $table = 'usuarios';
 
-    /** Mesmos defaults de dp.usuarios: sem isso, um usuário recém-criado fica com ativo = null em memória. */
+    /** Mesmos defaults de usuarios: sem isso, um usuário recém-criado fica com ativo = null em memória. */
     protected $attributes = [
         'papel' => self::PAPEL_COLABORADOR,
         'analista' => true,

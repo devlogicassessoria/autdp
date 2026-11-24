@@ -34,8 +34,8 @@ class CronogramaCompetencia
     {
         $finais = Situacao::STATUS_FINAIS;
 
-        $linhas = Indicadores::filtrarResponsavel(DB::table('dp.registros as r'), $this->responsavel)
-            ->join('dp.servicos as s', 's.codigo', '=', 'r.servico_codigo')
+        $linhas = Indicadores::filtrarResponsavel(DB::table('registros as r'), $this->responsavel)
+            ->join('servicos as s', 's.codigo', '=', 'r.servico_codigo')
             ->where('r.competencia_id', $competencia->id)
             ->whereIn('r.status', array_values(array_diff(Situacao::STATUS, ['nao_aplicavel'])))
             ->whereNotNull('r.prazo')

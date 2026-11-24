@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 /**
- * Grava status, anotações e responsável de uma atividade (dp.registros), com histórico.
+ * Grava status, anotações e responsável de uma atividade (registros), com histórico.
  *
  * Regras (docs/regras-negocio.md §3 e decisões de 23/11/2026):
  * - em andamento grava a data de início; aguardando documentação exige pendências; suspensa exige motivo;
@@ -34,7 +34,7 @@ class AtualizarRegistro
     /** Versão do registro para a trava otimista (updated_at com microssegundos). */
     public static function versao(int $registroId): ?string
     {
-        return DB::table('dp.registros')->where('id', $registroId)->value(DB::raw('updated_at::text'));
+        return DB::table('registros')->where('id', $registroId)->value(DB::raw('updated_at::text'));
     }
 
     /**
@@ -67,7 +67,7 @@ class AtualizarRegistro
                 return false;
             }
 
-            DB::table('dp.registros')->where('id', $registro->id)->update($campos + [
+            DB::table('registros')->where('id', $registro->id)->update($campos + [
                 'atualizado_por' => $usuario->id,
                 'updated_at' => DB::raw('clock_timestamp()'),
             ]);
@@ -189,8 +189,8 @@ class AtualizarRegistro
 
         $dados = ['data_conclusao' => $data->format('Y-m-d'), 'entrega_confirmada' => true];
 
-        $entregaPendente = DB::table('dp.registro_etapas as re')
-            ->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+        $entregaPendente = DB::table('registro_etapas as re')
+            ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
             ->where('re.registro_id', $registro->id)
             ->where('se.indica_entrega', true)
             ->where('re.concluida', false)

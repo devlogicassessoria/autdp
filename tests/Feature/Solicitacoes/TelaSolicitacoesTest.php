@@ -59,7 +59,7 @@ it('lista em aberto por prazo, com filtros de situação, tipo, busca e respons�
     solicitar($this->beta, ['funcionarioNome' => 'Pedro']);
     solicitar($this->beta, ['funcionarioNome' => 'Sem Docs', 'documentacaoCompleta' => false, 'documentacaoPendente' => 'Ficha de registro']);
     $concluida = solicitar($this->beta, ['funcionarioNome' => 'Fechado']);
-    DB::table('dp.solicitacoes')->where('id', $concluida->id)
+    DB::table('solicitacoes')->where('id', $concluida->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'concluida_em' => '2026-11-20']);
 
     Livewire::actingAs($this->ana)->test(Solicitacoes::class)

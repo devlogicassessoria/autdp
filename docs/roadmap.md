@@ -22,7 +22,7 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - Pendente: aba de solicitações no Excel; validar com a coordenação os checklists de afastamento e rubricas.
 
 ## Fase 4 — Integração Onvio
-- ✔ Função `integracao.registrar_evento_onvio(jsonb)` (idempotência, ordem dos eventos, casamento de cliente que não sobrescreve confirmação) e papel `n8n_writer` só com EXECUTE.
+- ✔ Função `logic_dp.registrar_evento_onvio(jsonb)` (idempotência, ordem dos eventos, casamento de cliente que não sobrescreve confirmação) e papel `n8n_writer` só com EXECUTE.
 - ✔ Sino de notificações, tela `/onvio` (pendências, conferido, cliente a confirmar), "criar solicitação a partir do aviso", `dp:importar-onvio` para as Data tables.
 - Na fase 5 (deploy): trocar no fluxo n8n os nós de Data table pela função (passo a passo em `docs/integracao-onvio-n8n.md`) e importar o que já foi capturado.
 - Mapear afastamento e rubricas quando chegarem os primeiros e-mails reais.

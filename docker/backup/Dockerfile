@@ -1,5 +1,6 @@
 # Logic DP — backup diário do Postgres (criptografado) + cópia externa opcional (rclone).
-FROM postgres:16-alpine
+# Cliente 18: o pg_dump copia servidores da mesma versão ou anteriores (servidor 16 do compose, 18 do projetosdev).
+FROM postgres:18-alpine
 RUN apk add --no-cache openssl rclone tzdata
 ENV TZ=America/Sao_Paulo
 COPY docker/backup/backup.sh /usr/local/bin/dp-backup

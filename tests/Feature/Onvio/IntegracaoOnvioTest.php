@@ -35,12 +35,12 @@ function fixtureOnvio(string $nome, array $troca = []): array
 
 function registrarOnvio(array $payload): string
 {
-    return DB::selectOne('SELECT integracao.registrar_evento_onvio(?::jsonb) AS r', [json_encode($payload)])->r;
+    return DB::selectOne('SELECT registrar_evento_onvio(?::jsonb) AS r', [json_encode($payload)])->r;
 }
 
 function avisoOnvio(string $id): object
 {
-    return DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $id)->first();
+    return DB::table('onvio_solicitacoes')->where('onvio_id', $id)->first();
 }
 
 const FERIAS = '7B4B073A38514C699F4DFDC30D13848C';
@@ -56,7 +56,7 @@ it('nova solicitação: status, abertura e cliente casado pelo nome (sem LTDA)',
         ->status->toBe('Aguardando escritório')->ultimo_evento->toBe('cadastrada')
         ->cod_cliente->toBe('12')->cliente_ok->toBeTrue()->responsavel->toBe('Ana')->lida->toBeFalse();
     expect(avisoOnvio(FERIAS)->aberta_em)->not->toBeNull();
-    expect(DB::table('integracao.onvio_eventos')->count())->toBe(1);
+    expect(DB::table('onvio_eventos')->count())->toBe(1);
 });
 
 it('o mesmo e-mail não gera dois eventos (message_id), nem sem message_id', function () {
@@ -65,7 +65,7 @@ it('o mesmo e-mail não gera dois eventos (message_id), nem sem message_id', fun
 
     $sem = fixtureOnvio('ferias-tramite', ['message_id' => '']);
     expect(registrarOnvio($sem))->toBe('registrado')->and(registrarOnvio($sem))->toBe('duplicado');
-    expect(DB::table('integracao.onvio_eventos')->count())->toBe(2);
+    expect(DB::table('onvio_eventos')->count())->toBe(2);
 });
 
 it('trâmite: "Nova movimentação", volta a não conferido e preserva a abertura', function () {
@@ -99,12 +99,12 @@ it('cliente ambíguo fica a confirmar com os candidatos; confirmado, a função 
     registrarOnvio(fixtureOnvio('cadastro-ambiguo', ['message_id' => '<msg-9@exemplo.invalid>', 'recebido_em' => '2026-11-22T12:00:00Z']));
 
     expect(avisoOnvio(CADASTRO))->cod_cliente->toBe('12')->cliente_ok->toBeTrue()->responsavel->toBe('Ana');
-    expect(DB::table('dp.historico')->where(['entidade' => 'empresa', 'entidade_id' => $this->acme->id, 'acao' => 'vinculo_onvio'])->count())->toBe(1);
+    expect(DB::table('historico')->where(['entidade' => 'empresa', 'entidade_id' => $this->acme->id, 'acao' => 'vinculo_onvio'])->count())->toBe(1);
 });
 
 it('recusa aviso com ID, link ou data inválidos', function (array $troca) {
     expect(fn () => DB::transaction(fn () => registrarOnvio(fixtureOnvio('ferias-cadastrada', $troca))))->toThrow(QueryException::class);
-    expect(DB::table('integracao.onvio_eventos')->count())->toBe(0);
+    expect(DB::table('onvio_eventos')->count())->toBe(0);
 })->with([
     'id' => [['onvio_id' => "1' OR 1=1"]],
     'link de fora' => [['link' => 'https://exemplo.invalid/service-requesting/x?id=1']],
@@ -118,8 +118,8 @@ it('n8n_writer só executa a função: não lê nem grava tabelas', function () 
     try {
         DB::statement('SET ROLE n8n_writer');
         expect(registrarOnvio(fixtureOnvio('ferias-cadastrada')))->toBe('registrado');
-        foreach (['SELECT * FROM dp.empresas', 'SELECT * FROM integracao.onvio_solicitacoes', 'SELECT * FROM dp.solicitacoes',
-            'UPDATE integracao.onvio_solicitacoes SET lida = true'] as $sql) {
+        foreach (['SELECT * FROM empresas', 'SELECT * FROM onvio_solicitacoes', 'SELECT * FROM solicitacoes',
+            'UPDATE onvio_solicitacoes SET lida = true'] as $sql) {
             expect(fn () => DB::transaction(fn () => DB::statement($sql)))->toThrow(QueryException::class, 'permission denied');
         }
     } finally {
@@ -214,12 +214,12 @@ it('importa as Data tables do n8n reprocessando os eventos; mantém a conferênc
 
         $this->artisan('dp:importar-onvio', $args)->expectsOutputToContain('1 evento(s) sem a solicitação correspondente')
             ->expectsOutputToContain('apague-os')->assertSuccessful();
-        expect(DB::table('integracao.onvio_eventos')->count())->toBe(3);
+        expect(DB::table('onvio_eventos')->count())->toBe(3);
         expect(avisoOnvio(FERIAS))->status->toBe('Nova movimentação')->lida->toBeTrue();   // ordem por data; conferência do export
         expect(avisoOnvio(CADASTRO))->aberta_em->not->toBeNull()->lida->toBeFalse();
 
         $this->artisan('dp:importar-onvio', $args)->assertSuccessful();
-        expect(DB::table('integracao.onvio_eventos')->count())->toBe(3);
+        expect(DB::table('onvio_eventos')->count())->toBe(3);
     } finally {
         array_map('unlink', glob("{$dir}/*"));
         rmdir($dir);

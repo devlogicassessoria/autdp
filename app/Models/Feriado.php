@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Feriado extends Model
 {
-    protected $table = 'dp.feriados';
+    protected $table = 'feriados';
 
     protected $primaryKey = 'data';
 

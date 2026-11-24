@@ -1,7 +1,7 @@
 // Nó Code "Interpretar e-mail do Onvio" do fluxo n8n "DP - Notificações do Onvio" (QqI1ukYVbsE3Um0S).
 // Versão para o Postgres do Logic DP (docs/integracao-onvio-n8n.md, "Troca para o Postgres").
 // Só interpreta o e-mail; o casamento com a carteira, a idempotência e o upsert ficam na função
-// integracao.registrar_evento_onvio(jsonb), chamada pelo nó seguinte com {{ JSON.stringify($json) }}.
+// registrar_evento_onvio(jsonb), chamada pelo nó seguinte com {{ JSON.stringify($json) }}.
 // Não envia corpo do e-mail nem anexos (podem ter dados pessoais de empregados).
 
 const stripHtml = h => String(h || '')

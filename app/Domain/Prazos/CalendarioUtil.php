@@ -7,7 +7,7 @@ use DateTimeInterface;
 use InvalidArgumentException;
 
 /**
- * Dias úteis: segunda a sexta, exceto as datas de dp.feriados (injetadas).
+ * Dias úteis: segunda a sexta, exceto as datas de feriados (injetadas).
  * Classe pura — sem Eloquent, facades ou "hoje".
  */
 final class CalendarioUtil

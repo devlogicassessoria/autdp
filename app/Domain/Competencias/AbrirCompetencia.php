@@ -25,7 +25,7 @@ class AbrirCompetencia
 
         return DB::transaction(function () use ($ref, $gerente, $hoje) {
             // Uma abertura por vez (evita duas competências/sequência quebrada em cliques simultâneos).
-            DB::statement('LOCK TABLE dp.competencias IN SHARE ROW EXCLUSIVE MODE');
+            DB::statement('LOCK TABLE competencias IN SHARE ROW EXCLUSIVE MODE');
 
             if (Competencia::query()->where('referencia', $ref->format('Y-m-d'))->exists()) {
                 throw new CompetenciaException("A competência {$ref->format('m/Y')} já existe.");

@@ -1,6 +1,6 @@
 ---
 name: integracao-onvio
-description: Como os avisos do Onvio (e-mails da Thomson Reuters) viram pendências no Logic DP — leitura do e-mail, mapeamento de tipos, eventos, cliente, idempotência e tela de notificações. Use ao mexer no fluxo n8n, no schema integracao ou na aba de notificações.
+description: Como os avisos do Onvio (e-mails da Thomson Reuters) viram pendências no Logic DP — leitura do e-mail, mapeamento de tipos, eventos, cliente, idempotência e tela de notificações. Use ao mexer no fluxo n8n, nas tabelas da integração (onvio_*) ou na aba de notificações.
 ---
 
 # Integração Onvio → n8n → Logic DP
@@ -29,15 +29,15 @@ Contrato completo: `docs/integracao-onvio-n8n.md`. Exemplos reais (anonimizar an
 O aviso de trâmite não diz se foi o cliente ou o analista: "Nova movimentação" exige conferência humana (botão "Conferido" grava `lida`, `lida_por`, `lida_em`).
 
 ## Cliente
-Normalizar (sem acento, maiúsculas, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL) e comparar com `dp.empresas.razao_social` normalizada: igual → ok; senão prefixo em qualquer direção. Um candidato → `cliente_ok = true`; vários → `cod_cliente` com candidatos separados por `|` e `cliente_ok = false` ("cliente a confirmar" na tela, a pessoa escolhe e o sistema grava o vínculo).
+Normalizar (sem acento, maiúsculas, sem LTDA/ME/EPP/EIRELI/S.A/MATRIZ/FILIAL) e comparar com `empresas.razao_social` normalizada: igual → ok; senão prefixo em qualquer direção. Um candidato → `cliente_ok = true`; vários → `cod_cliente` com candidatos separados por `|` e `cliente_ok = false` ("cliente a confirmar" na tela, a pessoa escolhe e o sistema grava o vínculo).
 
 ## Idempotência
-- `integracao.onvio_eventos.message_id` único.
-- `integracao.onvio_solicitacoes` upsert por `onvio_id`; `aberta_em` só no evento `cadastrada`.
+- `onvio_eventos.message_id` único.
+- `onvio_solicitacoes` upsert por `onvio_id`; `aberta_em` só no evento `cadastrada`.
 
 ## Ligação com as solicitações do DP
 Ao conferir uma pendência de férias, rescisão ou admissão, o sistema oferece "Criar solicitação" com tipo, empresa, `recebida_em = aberta_em` (ou data do evento) e `onvio_id` preenchidos — o prazo é calculado pela skill `regras-prazos-dp`.
 
 ## Estado atual (23/11/2026)
-- No Logic DP: função `integracao.registrar_evento_onvio(jsonb)` (idempotência, casamento de cliente e upsert), papel `n8n_writer` só com EXECUTE, telas `/onvio`, sino e "Criar solicitação no DP", comando `dp:importar-onvio` para as Data tables. Testes em `tests/Feature/Onvio` com `tests/Fixtures/onvio/`.
+- No Logic DP: função `logic_dp.registrar_evento_onvio(jsonb)` (idempotência, casamento de cliente e upsert), papel `n8n_writer` só com EXECUTE, telas `/onvio`, sino e "Criar solicitação no DP", comando `dp:importar-onvio` para as Data tables. Testes em `tests/Feature/Onvio` com `tests/Fixtures/onvio/`.
 - No n8n: o fluxo `QqI1ukYVbsE3Um0S` **continua gravando nas Data tables** até o deploy (o Postgres ainda não é acessível). Passo a passo da troca em `docs/integracao-onvio-n8n.md` ("Troca para o Postgres"); código novo do nó em `integracao/n8n/interpretar-email-onvio.js`.

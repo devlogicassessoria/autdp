@@ -44,26 +44,26 @@ class VerificarInstalacao extends Command
 
         $this->checar('Migrations aplicadas', function () {
             $arquivos = collect(glob(database_path('migrations/*.php')))->map(fn ($f) => basename($f, '.php'));
-            $faltam = $arquivos->diff(DB::table('public.migrations')->pluck('migration'));
+            $faltam = $arquivos->diff(DB::table('migrations')->pluck('migration'));
 
             return $faltam->isEmpty() ? ['OK', $arquivos->count().' migrations'] : ['ERRO', 'pendentes: '.$faltam->implode(', ')];
         });
         $this->checar('Catálogo de serviços e etapas', fn () => [
-            DB::table('dp.servicos')->count() >= 9 && DB::table('dp.servico_etapas')->count() >= 43 ? 'OK' : 'ERRO',
-            DB::table('dp.servicos')->count().' serviços, '.DB::table('dp.servico_etapas')->count().' etapas (db:seed)',
+            DB::table('servicos')->count() >= 9 && DB::table('servico_etapas')->count() >= 43 ? 'OK' : 'ERRO',
+            DB::table('servicos')->count().' serviços, '.DB::table('servico_etapas')->count().' etapas (db:seed)',
         ]);
         $this->checar('Checklists das solicitações', fn () => [
-            DB::table('dp.solicitacao_modelo_etapas')->distinct()->count('tipo') >= 7 ? 'OK' : 'ERRO',
-            DB::table('dp.solicitacao_modelo_etapas')->count().' etapas (SolicitacaoEtapasSeeder)',
+            DB::table('solicitacao_modelo_etapas')->distinct()->count('tipo') >= 7 ? 'OK' : 'ERRO',
+            DB::table('solicitacao_modelo_etapas')->count().' etapas (SolicitacaoEtapasSeeder)',
         ]);
         $this->checar('Feriados dos próximos 12 meses', function () {
-            $ate = DB::table('dp.feriados')->max('data');
+            $ate = DB::table('feriados')->max('data');
             $limite = now()->addYear()->toDateString();
 
             return [$ate && $ate >= $limite ? 'OK' : 'ATENÇÃO', $ate ? "cadastrados até {$ate}" : 'nenhum feriado'
                 .($ate && $ate < $limite ? ' — cadastre os do ano seguinte e rode dp:recalcular-prazos' : '')];
         });
-        $this->checar('Carteira de empresas', fn () => ($n = DB::table('dp.empresas')->where('ativo', true)->count()) > 0
+        $this->checar('Carteira de empresas', fn () => ($n = DB::table('empresas')->where('ativo', true)->count()) > 0
             ? ['OK', "{$n} ativas"] : ['ATENÇÃO', 'vazia — rode dp:importar-carteira']);
         $this->checar('Gerente ativo', fn () => User::query()->where('papel', User::PAPEL_GERENTE)->where('ativo', true)->exists()
             ? ['OK', ''] : ['ERRO', 'crie com dp:usuario criar --papel=gerente']);
@@ -77,8 +77,8 @@ class VerificarInstalacao extends Command
             if ($papel === null) {
                 return ['ATENÇÃO', 'não existe — o DBA cria (docs/integracao-onvio-n8n.md)'];
             }
-            $pode = DB::selectOne("SELECT has_function_privilege('n8n_writer', 'integracao.registrar_evento_onvio(jsonb)', 'EXECUTE') AS ok")->ok;
-            $tabela = DB::selectOne("SELECT has_table_privilege('n8n_writer', 'dp.empresas', 'SELECT') AS ok")->ok;
+            $pode = DB::selectOne("SELECT has_function_privilege('n8n_writer', 'registrar_evento_onvio(jsonb)', 'EXECUTE') AS ok")->ok;
+            $tabela = DB::selectOne("SELECT has_table_privilege('n8n_writer', 'empresas', 'SELECT') AS ok")->ok;
             if (! $pode || $tabela) {
                 return ['ERRO', 'permissões fora do contrato (só EXECUTE na função)'];
             }
@@ -87,7 +87,7 @@ class VerificarInstalacao extends Command
         });
         $this->checar('Pasta storage gravável', fn () => is_writable(storage_path('app/private')) && is_writable(storage_path('logs'))
             ? ['OK', ''] : ['ERRO', 'storage/app/private ou storage/logs sem permissão de escrita']);
-        $this->checar('Tabela de sessões', fn () => Schema::hasTable('public.sessions') ? ['OK', ''] : ['ERRO', 'rode as migrations']);
+        $this->checar('Tabela de sessões', fn () => Schema::hasTable('sessions') ? ['OK', ''] : ['ERRO', 'rode as migrations']);
 
         if ($producao) {
             $this->checar('APP_DEBUG desligado', fn () => config('app.debug') ? ['ERRO', 'APP_DEBUG=true expõe dados em erros'] : ['OK', '']);

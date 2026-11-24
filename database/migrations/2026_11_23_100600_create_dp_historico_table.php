@@ -9,21 +9,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('dp.historico', function (Blueprint $t) {
+        Schema::create('historico', function (Blueprint $t) {
             $t->id();
             $t->string('entidade', 40);   // registro, solicitacao, empresa, competencia, feriado
             $t->bigInteger('entidade_id');
             $t->string('acao', 40);       // status, responsavel, etapa, cadastro, abertura, fechamento...
             $t->jsonb('valor_anterior')->nullable();
             $t->jsonb('valor_novo')->nullable();
-            $t->foreignId('usuario_id')->nullable()->index()->constrained('dp.usuarios');
+            $t->foreignId('usuario_id')->nullable()->index()->constrained('usuarios');
             $t->timestampTz('ocorrido_em')->useCurrent();
         });
-        DB::statement('CREATE INDEX historico_entidade_idx ON dp.historico (entidade, entidade_id, ocorrido_em DESC)');
+        DB::statement('CREATE INDEX historico_entidade_idx ON historico (entidade, entidade_id, ocorrido_em DESC)');
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('dp.historico');
+        Schema::dropIfExists('historico');
     }
 };

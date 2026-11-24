@@ -11,11 +11,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('ALTER TABLE dp.usuarios ADD COLUMN deve_trocar_senha boolean NOT NULL DEFAULT false');
+        DB::statement('ALTER TABLE usuarios ADD COLUMN deve_trocar_senha boolean NOT NULL DEFAULT false');
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE dp.usuarios DROP COLUMN IF EXISTS deve_trocar_senha');
+        DB::statement('ALTER TABLE usuarios DROP COLUMN IF EXISTS deve_trocar_senha');
     }
 };

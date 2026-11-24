@@ -36,9 +36,9 @@ beforeEach(function () {
     $this->novembro = app(AbrirCompetencia::class)->executar('2026-11', $this->gerente, '2026-11-23');
 
     $reg = fn (Empresa $e, string $s) => Registro::query()->where('empresa_id', $e->id)->where('servico_codigo', $s)->sole();
-    DB::table('dp.registros')->where('id', $reg($this->alfa, 'folha')->id)
+    DB::table('registros')->where('id', $reg($this->alfa, 'folha')->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-20']);
-    DB::table('dp.registros')->where('id', $reg($this->alfa, 'fgts')->id)
+    DB::table('registros')->where('id', $reg($this->alfa, 'fgts')->id)
         ->update(['status' => 'aguardando_documentacao', 'pendencias' => 'Falta a relação de demitidos']);
 
     $this->travelTo('2026-11-26 09:00:00');
@@ -81,7 +81,7 @@ it('agrupa as atividades aplicáveis por data de prazo e obrigação', function 
 });
 
 it('prazo sem nada em aberto fica "ok"; suspensa fica à parte, fora das previstas', function () {
-    DB::table('dp.registros')->where('servico_codigo', 'folha')->where('empresa_id', $this->beta->id)
+    DB::table('registros')->where('servico_codigo', 'folha')->where('empresa_id', $this->beta->id)
         ->update(['status' => 'suspensa']);
 
     expect(prazosPorChave(cronograma()->prazos($this->novembro))['2026-12-03 folha'])
@@ -169,14 +169,14 @@ it('visualizador exporta; usuário inativo e visitante não', function () {
 });
 
 it('nome curto de serviço novo repetido ou inválido não trava o fechamento', function () {
-    DB::table('dp.servicos')->insert([
+    DB::table('servicos')->insert([
         ['codigo' => 'x1', 'nome' => 'Teste 1', 'nome_curto' => 'FOLHA', 'regra_prazo' => '{"tipo":"dia_fixo","dia":14,"mes":"seguinte"}', 'ordem' => 20, 'tipos_aplicaveis' => '{variavel}'],
         ['codigo' => 'x2', 'nome' => 'Teste 2', 'nome_curto' => '???', 'regra_prazo' => '{"tipo":"dia_fixo","dia":14,"mes":"seguinte"}', 'ordem' => 21, 'tipos_aplicaveis' => '{variavel}'],
         ['codigo' => 'x3', 'nome' => 'Teste 3', 'nome_curto' => "'Resumo'", 'regra_prazo' => '{"tipo":"dia_fixo","dia":14,"mes":"seguinte"}', 'ordem' => 22, 'tipos_aplicaveis' => '{variavel}'],
     ]);
     $base = Registro::query()->where('empresa_id', $this->beta->id)->where('servico_codigo', 'fgts')->sole();
     foreach (['x1', 'x2', 'x3'] as $codigo) {
-        DB::table('dp.registros')->insert(['competencia_id' => $this->novembro->id, 'empresa_id' => $this->beta->id, 'servico_codigo' => $codigo,
+        DB::table('registros')->insert(['competencia_id' => $this->novembro->id, 'empresa_id' => $this->beta->id, 'servico_codigo' => $codigo,
             'tipo_folha' => 'variavel', 'prazo' => $base->prazo, 'prazo_base' => $base->prazo_base, 'status' => 'pendente']);
     }
 
@@ -188,7 +188,7 @@ it('nome curto de serviço novo repetido ou inválido não trava o fechamento', 
 });
 
 it('texto que começa com "=" sai como texto, nunca como fórmula', function () {
-    DB::table('dp.registros')->where('empresa_id', $this->beta->id)->where('servico_codigo', 'folha')
+    DB::table('registros')->where('empresa_id', $this->beta->id)->where('servico_codigo', 'folha')
         ->update(['observacoes' => '=HYPERLINK("http://exemplo.invalid","clique")']);
 
     $resposta = $this->actingAs($this->ana)->post(route('competencias.excel', $this->novembro->id));
@@ -235,7 +235,7 @@ it('responsável forjado no Cronograma é ignorado', function () {
 it('mês que começa no sábado completa a primeira e a última semana', function () {
     // 01/05/2027 é sábado.
     $this->travelTo('2027-05-03 09:00:00');
-    DB::table('dp.competencias')->insert(['referencia' => '2027-05-01', 'status' => 'aberta']);
+    DB::table('competencias')->insert(['referencia' => '2027-05-01', 'status' => 'aberta']);
     $maio = Competencia::query()->where('referencia', '2027-05-01')->sole();
     $meses = cronograma()->meses($maio, []);
 

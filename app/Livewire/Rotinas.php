@@ -241,13 +241,13 @@ class Rotinas extends Component
         $hoje = $this->hoje();
         $this->sanearFiltros();
 
-        $servicos = DB::table('dp.servicos as s')
-            ->whereExists(fn (Builder $q) => $q->from('dp.registros as r')
+        $servicos = DB::table('servicos as s')
+            ->whereExists(fn (Builder $q) => $q->from('registros as r')
                 ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
             ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
 
-        $empresas = DB::table('dp.empresas as e')
-            ->whereExists(fn (Builder $q) => $this->filtrarCelulas($q->from('dp.registros as r')
+        $empresas = DB::table('empresas as e')
+            ->whereExists(fn (Builder $q) => $this->filtrarCelulas($q->from('registros as r')
                 ->whereColumn('r.empresa_id', 'e.id')->where('r.competencia_id', $competencia->id)))
             ->when(trim($this->busca) !== '', function (Builder $q) {
                 $termo = '%'.addcslashes(trim($this->busca), '\\%_').'%';
@@ -288,7 +288,7 @@ class Rotinas extends Component
             return collect();
         }
 
-        $base = fn () => DB::table('dp.registros as r')
+        $base = fn () => DB::table('registros as r')
             ->where('r.competencia_id', $competencia->id)
             ->whereIn('r.empresa_id', $empresaIds);
 
@@ -297,10 +297,10 @@ class Rotinas extends Component
             : null;
 
         return $base()
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 'r.responsavel_id')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->select('r.id', 'r.empresa_id', 'r.servico_codigo', 'r.status', 'r.prazo', 'r.tipo_folha', 'u.nome as responsavel')
-            ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM dp.registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
-            ->selectRaw('(SELECT count(*) FROM dp.registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
+            ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
+            ->selectRaw('(SELECT count(*) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
             ->selectRaw(Indicadores::aguardandoValidacaoSql().' AS aguardando_validacao', Indicadores::aguardandoValidacaoBindings())
             ->get()
             ->map(function ($c) use ($hoje, $destacados) {
@@ -315,7 +315,7 @@ class Rotinas extends Component
     /** @return array<string, int> situação → quantidade (competência inteira, sem filtros) */
     private function totais(Competencia $competencia, string $hoje): array
     {
-        $totais = DB::table('dp.registros as r')
+        $totais = DB::table('registros as r')
             ->where('r.competencia_id', $competencia->id)
             ->selectRaw(Indicadores::situacaoSql().' AS situacao, count(*) AS n', [$hoje])
             ->groupByRaw('1')
@@ -323,7 +323,7 @@ class Rotinas extends Component
             ->map(fn ($n) => (int) $n)
             ->all();
 
-        $totais[Indicadores::AGUARDANDO_VALIDACAO] = DB::table('dp.registros as r')
+        $totais[Indicadores::AGUARDANDO_VALIDACAO] = DB::table('registros as r')
             ->where('r.competencia_id', $competencia->id)
             ->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings())
             ->count();
@@ -334,8 +334,8 @@ class Rotinas extends Component
     /** @return Collection<int, object> responsáveis presentes na competência (inclui analistas ainda inativos) */
     private function responsaveis(Competencia $competencia): Collection
     {
-        return DB::table('dp.usuarios as u')
-            ->whereExists(fn (Builder $q) => $q->from('dp.registros as r')
+        return DB::table('usuarios as u')
+            ->whereExists(fn (Builder $q) => $q->from('registros as r')
                 ->whereColumn('r.responsavel_id', 'u.id')->where('r.competencia_id', $competencia->id))
             ->orderBy('u.nome')->get(['u.id', 'u.nome']);
     }
@@ -346,16 +346,16 @@ class Rotinas extends Component
         $registro = $this->registro($this->registroId);
         $usuario = auth()->user();
 
-        $etapas = DB::table('dp.registro_etapas as re')
-            ->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 're.concluida_por')
+        $etapas = DB::table('registro_etapas as re')
+            ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
+            ->leftJoin('usuarios as u', 'u.id', '=', 're.concluida_por')
             ->where('re.registro_id', $registro->id)
             ->orderBy('se.ordem')
             ->get(['re.etapa_id', 're.concluida', 're.concluida_em', 'se.descricao', 'se.indica_entrega', 'u.nome as concluida_por']);
 
         $historico = Historico::query()
-            ->from('dp.historico as h')
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 'h.usuario_id')
+            ->from('historico as h')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'h.usuario_id')
             ->where('h.entidade', 'registro')->where('h.entidade_id', $registro->id)
             ->orderByDesc('h.ocorrido_em')->orderByDesc('h.id')->limit(20)
             ->get(['h.*', 'u.nome as usuario_nome'])

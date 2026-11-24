@@ -32,7 +32,7 @@ class RecalcularPrazos
             foreach ($abertas as $competencia) {
                 $ref = $competencia->referencia->format('Y-m-d');
                 // Usa o tipo de folha congelado na abertura, não o cadastro atual.
-                $registros = DB::table('dp.registros as r')
+                $registros = DB::table('registros as r')
                     ->where('r.competencia_id', $competencia->id)
                     ->whereNotIn('r.status', Situacao::STATUS_FINAIS)
                     ->get(['r.id', 'r.servico_codigo', 'r.prazo_base', 'r.prazo', 'r.tipo_folha']);
@@ -46,7 +46,7 @@ class RecalcularPrazos
                     $base = $prazo->base->format('Y-m-d');
                     $efetivo = $prazo->efetivo->format('Y-m-d');
                     if ($base !== $r->prazo_base || $efetivo !== $r->prazo) {
-                        DB::table('dp.registros')->where('id', $r->id)
+                        DB::table('registros')->where('id', $r->id)
                             ->update(['prazo_base' => $base, 'prazo' => $efetivo, 'updated_at' => now()]);
                         $alterados++;
                     }

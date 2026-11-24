@@ -7,7 +7,7 @@ use App\Models\User;
 
 /**
  * Escrita em registro: gerente ou colaborador ativo, e só em competência aberta
- * (o banco também recusa, via trigger dp.bloquear_competencia_fechada).
+ * (o banco também recusa, via trigger bloquear_competencia_fechada).
  */
 class RegistroPolicy
 {

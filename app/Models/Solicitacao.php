@@ -6,12 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Solicitação por demanda (dp.solicitacoes): admissão, férias, rescisão, 13º avulso, afastamento, rubricas, outra.
+ * Solicitação por demanda (solicitacoes): admissão, férias, rescisão, 13º avulso, afastamento, rubricas, outra.
  * Não pertence a competência. Gravada só pelas classes de App\Domain\Solicitacoes.
  */
 class Solicitacao extends Model
 {
-    protected $table = 'dp.solicitacoes';
+    protected $table = 'solicitacoes';
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 

@@ -4,12 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Fase 4 — integração Onvio. O n8n só interpreta o e-mail e chama integracao.registrar_evento_onvio(jsonb);
+ * Fase 4 — integração Onvio. O n8n só interpreta o e-mail e chama registrar_evento_onvio(jsonb);
  * a regra fica aqui, testável (docs/integracao-onvio-n8n.md):
  * - idempotência: o mesmo e-mail (message_id) não gera dois eventos;
  * - upsert por onvio_id; aberta_em só no evento "cadastrada" e nunca sobrescrito;
  * - evento mais antigo que chega atrasado não muda o status nem a conferência;
- * - cliente casado com dp.empresas por nome normalizado; cliente já confirmado pelo DP nunca é sobrescrito;
+ * - cliente casado com empresas por nome normalizado; cliente já confirmado pelo DP nunca é sobrescrito;
  * - n8n_writer só executa a função (SECURITY DEFINER), sem ler nem gravar tabelas diretamente.
  */
 return new class extends Migration
@@ -17,7 +17,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
-            CREATE OR REPLACE FUNCTION integracao.normalizar_nome(p text) RETURNS text
+            CREATE OR REPLACE FUNCTION normalizar_nome(p text) RETURNS text
             LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
                 SELECT btrim(regexp_replace(regexp_replace(regexp_replace(
                     upper(translate(coalesce(p, ''),
@@ -28,8 +28,8 @@ return new class extends Migration
                     '\s+', ' ', 'g'))
             $$;
 
-            CREATE OR REPLACE FUNCTION integracao.registrar_evento_onvio(p jsonb) RETURNS text
-            LANGUAGE plpgsql SECURITY DEFINER SET search_path = integracao, dp, pg_temp AS $$
+            CREATE OR REPLACE FUNCTION registrar_evento_onvio(p jsonb) RETURNS text
+            LANGUAGE plpgsql SECURITY DEFINER AS $$
             DECLARE
                 v_onvio   text := upper(btrim(coalesce(p->>'onvio_id', '')));
                 v_evento  text := coalesce(nullif(btrim(p->>'evento'), ''), 'outro');
@@ -70,24 +70,24 @@ return new class extends Migration
                 v_msg := coalesce(v_msg, 'sem-id:' || md5(v_onvio || '|' || v_evento || '|' || v_em::text));
 
                 -- Cliente: nome normalizado igual; senão prefixo em qualquer direção (skill integracao-onvio).
-                v_alvo := integracao.normalizar_nome(v_cliente);
+                v_alvo := normalizar_nome(v_cliente);
                 IF v_alvo <> '' THEN
                     SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
-                    FROM dp.empresas e WHERE e.ativo AND integracao.normalizar_nome(e.razao_social) = v_alvo;
+                    FROM empresas e WHERE e.ativo AND normalizar_nome(e.razao_social) = v_alvo;
                     IF v_cods IS NULL THEN
                         SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
-                        FROM dp.empresas e, LATERAL (SELECT integracao.normalizar_nome(e.razao_social) AS n) x
+                        FROM empresas e, LATERAL (SELECT normalizar_nome(e.razao_social) AS n) x
                         WHERE e.ativo AND x.n <> '' AND (x.n LIKE v_alvo || ' %' OR v_alvo LIKE x.n || ' %');
                     END IF;
                 END IF;
                 IF cardinality(v_cods) = 1 THEN
                     SELECT u.nome INTO v_resp
-                    FROM dp.empresas e
-                    LEFT JOIN dp.usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
+                    FROM empresas e
+                    LEFT JOIN usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
                     WHERE e.codigo = v_cods[1];
                 END IF;
 
-                INSERT INTO integracao.onvio_eventos (onvio_id, evento, tipo, subtipo, titulo, cliente_onvio, cod_cliente, recebido_em, assunto, message_id)
+                INSERT INTO onvio_eventos (onvio_id, evento, tipo, subtipo, titulo, cliente_onvio, cod_cliente, recebido_em, assunto, message_id)
                 VALUES (v_onvio, v_evento, v_tipo, v_subtipo, v_titulo, v_cliente, left(array_to_string(v_cods, '|'), 80), v_em, v_assunto, v_msg)
                 ON CONFLICT (message_id) DO NOTHING
                 RETURNING id INTO v_id;
@@ -95,7 +95,7 @@ return new class extends Migration
                     RETURN 'duplicado';
                 END IF;
 
-                INSERT INTO integracao.onvio_solicitacoes AS s
+                INSERT INTO onvio_solicitacoes AS s
                     (onvio_id, tipo, subtipo, titulo, cliente_onvio, cod_cliente, cliente_ok, responsavel, status,
                      ultimo_evento, ultimo_evento_em, aberta_em, link, lida, updated_at)
                 VALUES (v_onvio, v_tipo, v_subtipo, v_titulo, v_cliente, left(array_to_string(v_cods, '|'), 80),
@@ -124,7 +124,12 @@ return new class extends Migration
                 RETURN 'registrado';
             END $$;
 
-            REVOKE ALL ON FUNCTION integracao.registrar_evento_onvio(jsonb) FROM PUBLIC;
+            -- Função com privilégios do dono: search_path fixo no schema do sistema e pg_temp por último.
+            DO $$ BEGIN
+                EXECUTE format('ALTER FUNCTION registrar_evento_onvio(jsonb) SET search_path = %I, pg_temp', current_schema());
+            END $$;
+
+            REVOKE ALL ON FUNCTION registrar_evento_onvio(jsonb) FROM PUBLIC;
 
             -- Usuário do n8n: só executa a função. LOGIN e senha são definidos no servidor (docs/integracao-onvio-n8n.md).
             -- Sem permissão para criar papéis (ex. Postgres gerenciado), só avisa: o DBA cria o papel e repete os GRANTs.
@@ -138,8 +143,8 @@ return new class extends Migration
                     END;
                 END IF;
                 IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'n8n_writer') THEN
-                    GRANT USAGE ON SCHEMA integracao TO n8n_writer;
-                    GRANT EXECUTE ON FUNCTION integracao.registrar_evento_onvio(jsonb) TO n8n_writer;
+                    EXECUTE format('GRANT USAGE ON SCHEMA %I TO n8n_writer', current_schema());
+                    GRANT EXECUTE ON FUNCTION registrar_evento_onvio(jsonb) TO n8n_writer;
                 END IF;
             END $$;
             SQL);
@@ -151,11 +156,11 @@ return new class extends Migration
             DO $$
             BEGIN
                 IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'n8n_writer') THEN
-                    REVOKE ALL ON SCHEMA integracao FROM n8n_writer;
+                    EXECUTE format('REVOKE ALL ON SCHEMA %I FROM n8n_writer', current_schema());
                 END IF;
             END $$;
-            DROP FUNCTION IF EXISTS integracao.registrar_evento_onvio(jsonb);
-            DROP FUNCTION IF EXISTS integracao.normalizar_nome(text);
+            DROP FUNCTION IF EXISTS registrar_evento_onvio(jsonb);
+            DROP FUNCTION IF EXISTS normalizar_nome(text);
             SQL);
     }
 };

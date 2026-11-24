@@ -271,7 +271,7 @@ it('não usa gerente ou visualizador como analista', function () {
 
 it('avisa que alteração de cadastro não muda registros da competência aberta', function () {
     $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase()])])->assertSuccessful();
-    DB::table('dp.competencias')->insert(['referencia' => '2026-11-01']);
+    DB::table('competencias')->insert(['referencia' => '2026-11-01']);
 
     $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'fixa'])]), '--simular' => true])
         ->expectsOutputToContain('ATENÇÃO: competência aberta (11/2026)')
@@ -295,7 +295,7 @@ it('empresa nova com competência aberta ganha seus registros na hora (§6)', fu
     $empresa = Empresa::where('codigo', '100')->sole();
     expect($competencia->registros()->count())->toBe(6)
         ->and($competencia->registros()->where('empresa_id', $empresa->id)->where('servico_codigo', 'folha')->value('responsavel_id'))->toBe($empresa->analista_id)
-        ->and(DB::table('dp.registro_etapas')->count())->toBe(21)
+        ->and(DB::table('registro_etapas')->count())->toBe(21)
         ->and(Historico::where(['entidade' => 'competencia', 'acao' => 'inclusao_empresas'])->sole()->valor_novo['empresas'])->toBe(1);
 });
 

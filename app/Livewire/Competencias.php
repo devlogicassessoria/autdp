@@ -153,7 +153,7 @@ class Competencias extends Component
             'previa' => $this->acao === 'abrir' && $this->referenciaPrevia ? PreviaAbertura::para(CarbonImmutable::parse($this->referenciaPrevia)) : null,
             'selecionada' => $selecionada,
             'naoConcluidas' => $this->acao === 'fechar' && $selecionada ? FecharCompetencia::naoConcluidas($selecionada) : 0,
-            'historico' => $selecionada ? DB::table('dp.historico')->where('entidade', 'competencia')->where('entidade_id', $selecionada->id)
+            'historico' => $selecionada ? DB::table('historico')->where('entidade', 'competencia')->where('entidade_id', $selecionada->id)
                 ->orderByDesc('ocorrido_em')->limit(5)->get() : collect(),
         ]);
     }

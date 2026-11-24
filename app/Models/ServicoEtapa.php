@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ServicoEtapa extends Model
 {
-    protected $table = 'dp.servico_etapas';
+    protected $table = 'servico_etapas';
 
     public $timestamps = false;
 

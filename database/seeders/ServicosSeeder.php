@@ -12,8 +12,8 @@ class ServicosSeeder extends Seeder
 {
     public function run(): void
     {
-        if (DB::table('dp.servicos')->exists()) {
-            $this->command?->warn('dp.servicos já tem dados — ServicosSeeder ignorado.');
+        if (DB::table('servicos')->exists()) {
+            $this->command?->warn('servicos já tem dados — ServicosSeeder ignorado.');
 
             return;
         }

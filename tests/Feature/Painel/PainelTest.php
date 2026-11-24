@@ -34,11 +34,11 @@ beforeEach(function () {
 
     $reg = fn (Empresa $e, string $s) => Registro::query()->where('empresa_id', $e->id)->where('servico_codigo', $s)->sole();
     $this->reg = $reg;
-    DB::table('dp.registros')->where('id', $reg($this->alfa, 'folha')->id)
+    DB::table('registros')->where('id', $reg($this->alfa, 'folha')->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-20']);
-    DB::table('dp.registros')->where('id', $reg($this->alfa, 'fgts')->id)
+    DB::table('registros')->where('id', $reg($this->alfa, 'fgts')->id)
         ->update(['status' => 'aguardando_documentacao', 'pendencias' => 'Falta a relação de demitidos']);
-    DB::table('dp.registros')->where('id', $reg($this->beta, 'inss')->id)->update(['status' => 'em_andamento']);
+    DB::table('registros')->where('id', $reg($this->beta, 'inss')->id)->update(['status' => 'em_andamento']);
 
     $this->travelTo('2026-11-26 09:00:00');
 });
@@ -186,7 +186,7 @@ it('competência fechada com pendências: cards de vencendo e atraso usam o mesm
 
 it('analistas em ordem alfabética do português', function () {
     $alvaro = User::factory()->create(['nome' => 'Álvaro']);
-    DB::table('dp.registros')->where('id', ($this->reg)($this->gama, 'folha')->id)->update(['responsavel_id' => $alvaro->id]);
+    DB::table('registros')->where('id', ($this->reg)($this->gama, 'folha')->id)->update(['responsavel_id' => $alvaro->id]);
 
     expect(array_column(resumo()->analistaPorServico($this->novembro), 'nome'))->toBe(['Álvaro', 'Ana', 'Bruno', 'Sem responsável']);
 });

@@ -67,8 +67,8 @@ final readonly class PreviaAbertura
             ->get(['id', 'codigo', 'razao_social', 'revisar']);
 
         $anterior = Competencia::query()->where('referencia', '<', $ref)->orderByDesc('referencia')->first();
-        $naAnterior = $anterior === null ? collect() : DB::table('dp.empresas')
-            ->whereIn('id', DB::table('dp.registros')->select('empresa_id')->where('competencia_id', $anterior->id))
+        $naAnterior = $anterior === null ? collect() : DB::table('empresas')
+            ->whereIn('id', DB::table('registros')->select('empresa_id')->where('competencia_id', $anterior->id))
             ->orderBy('codigo')
             ->get(['id', 'codigo', 'razao_social']);
 

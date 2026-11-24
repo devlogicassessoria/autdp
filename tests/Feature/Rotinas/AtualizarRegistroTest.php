@@ -26,7 +26,7 @@ beforeEach(function () {
     $this->analista = User::factory()->create(['nome' => 'Ana']);
     $this->outro = User::factory()->create(['nome' => 'Bruno']);
     $this->empresa = Empresa::factory()->create(['analista_id' => $this->analista->id]);
-    DB::table('dp.empresa_servico_excecoes')->insert(['empresa_id' => $this->empresa->id, 'servico_codigo' => 'dctf', 'motivo' => 'teste']);
+    DB::table('empresa_servico_excecoes')->insert(['empresa_id' => $this->empresa->id, 'servico_codigo' => 'dctf', 'motivo' => 'teste']);
     $this->competencia = app(AbrirCompetencia::class)->executar('2026-11', $this->gerente, '2026-11-23');
 });
 
@@ -55,7 +55,7 @@ function salvarRegistro(Registro $r, User $u, array $dados = []): bool
 
 function marcarEntrega(Registro $r, User $u): void
 {
-    $etapa = DB::table('dp.registro_etapas as re')->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+    $etapa = DB::table('registro_etapas as re')->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
         ->where('re.registro_id', $r->id)->where('se.indica_entrega', true)->value('re.etapa_id');
     app(MarcarEtapa::class)->executar($r->id, $etapa, true, $u);
 }
@@ -171,7 +171,7 @@ it('colaborador não mexe nas etapas de atividade concluída; gerente mexe', fun
     $r = registroDe('fgts');
     marcarEntrega($r, $this->analista);
     salvarRegistro($r, $this->analista, ['status' => 'concluida', 'entregaConfirmada' => true, 'dataConclusao' => '2026-11-23']);
-    $etapa = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->where('concluida', false)->value('etapa_id');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->where('concluida', false)->value('etapa_id');
 
     expect(fn () => app(MarcarEtapa::class)->executar($r->id, $etapa, true, $this->analista))
         ->toThrow(RotinaException::class, 'só a gerência altera as etapas');
@@ -201,7 +201,7 @@ it('gerente torna aplicável um serviço com exceção: calcula prazo e cria eta
     expect($r->status)->toBe('pendente')
         ->and($r->prazo_base->format('Y-m-d'))->toBe('2026-12-20')
         ->and($r->prazo->format('Y-m-d'))->toBe('2026-12-21');
-    expect(DB::table('dp.registro_etapas')->where('registro_id', $r->id)->count())->toBe(2);
+    expect(DB::table('registro_etapas')->where('registro_id', $r->id)->count())->toBe(2);
 });
 
 it('não torna aplicável o que o tipo de folha não prevê', function () {
@@ -292,7 +292,7 @@ it('visualizador não grava nada', function () {
 it('competência fechada: ninguém edita atividade nem etapa', function () {
     $r = registroDe('folha');
     app(FecharCompetencia::class)->executar(Competencia::sole(), $this->gerente, true);
-    $etapa = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
 
     expect(fn () => salvarRegistro($r, $this->gerente, ['status' => 'em_andamento']))->toThrow(AuthorizationException::class);
     expect(fn () => app(MarcarEtapa::class)->executar($r->id, $etapa, true, $this->gerente))->toThrow(AuthorizationException::class);
@@ -300,25 +300,25 @@ it('competência fechada: ninguém edita atividade nem etapa', function () {
 
 it('marcar etapa grava quem e quando, e o histórico; repetir não duplica', function () {
     $r = registroDe('folha');
-    $etapa = DB::table('dp.registro_etapas as re')->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+    $etapa = DB::table('registro_etapas as re')->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
         ->where('re.registro_id', $r->id)->where('se.ordem', 1)->value('re.etapa_id');
 
     expect(app(MarcarEtapa::class)->executar($r->id, $etapa, true, $this->analista))->toBeTrue();
     expect(app(MarcarEtapa::class)->executar($r->id, $etapa, true, $this->analista))->toBeFalse();
 
-    $linha = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->where('etapa_id', $etapa)->first();
+    $linha = DB::table('registro_etapas')->where('registro_id', $r->id)->where('etapa_id', $etapa)->first();
     expect($linha->concluida)->toBeTrue()->and($linha->concluida_por)->toBe($this->analista->id)->and($linha->concluida_em)->not->toBeNull();
     expect(historicoDe($r, 'etapa')->valor_novo)->toEqual(['etapa_id' => $etapa, 'descricao' => 'Informações recebidas', 'concluida' => true]);
 
     app(MarcarEtapa::class)->executar($r->id, $etapa, false, $this->analista);
-    $linha = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->where('etapa_id', $etapa)->first();
+    $linha = DB::table('registro_etapas')->where('registro_id', $r->id)->where('etapa_id', $etapa)->first();
     expect($linha->concluida)->toBeFalse()->and($linha->concluida_por)->toBeNull()->and($linha->concluida_em)->toBeNull();
     expect(Historico::query()->where('entidade_id', $r->id)->where('acao', 'etapa')->count())->toBe(2);
 });
 
 it('não marca etapa de outro serviço', function () {
     $folha = registroDe('folha');
-    $etapaFgts = DB::table('dp.registro_etapas')->where('registro_id', registroDe('fgts')->id)->value('etapa_id');
+    $etapaFgts = DB::table('registro_etapas')->where('registro_id', registroDe('fgts')->id)->value('etapa_id');
 
     app(MarcarEtapa::class)->executar($folha->id, $etapaFgts, true, $this->analista);
 })->throws(RotinaException::class, 'Etapa não encontrada');
@@ -329,16 +329,16 @@ it('de "não aplicável" direto para concluída também exige a etapa de entrega
 
     expect(fn () => salvarRegistro($r, $this->gerente, $dados))->toThrow(RotinaException::class, 'Confirme para concluir mesmo assim');
     expect($r->fresh()->status)->toBe('nao_aplicavel');
-    expect(DB::table('dp.registro_etapas')->where('registro_id', $r->id)->count())->toBe(0); // rollback desfaz as etapas
+    expect(DB::table('registro_etapas')->where('registro_id', $r->id)->count())->toBe(0); // rollback desfaz as etapas
 });
 
 it('apagar texto sensível antigo não o copia para o histórico', function () {
     $r = registroDe('folha');
-    DB::table('dp.registros')->where('id', $r->id)->update(['observacoes' => 'pw eCAC 1234', 'pendencias' => 'Senha do portal: x']);
+    DB::table('registros')->where('id', $r->id)->update(['observacoes' => 'pw eCAC 1234', 'pendencias' => 'Senha do portal: x']);
 
     salvarRegistro($r, $this->analista, ['observacoes' => '', 'pendencias' => '']);
     expect($r->fresh())->observacoes->toBeNull()->pendencias->toBeNull();
-    expect(DB::table('dp.historico')->where('entidade_id', $r->id)->get()->map(fn ($h) => $h->valor_anterior.$h->valor_novo)->implode(' '))
+    expect(DB::table('historico')->where('entidade_id', $r->id)->get()->map(fn ($h) => $h->valor_anterior.$h->valor_novo)->implode(' '))
         ->not->toContain('1234')->not->toContain('Senha');
 });
 
@@ -353,7 +353,7 @@ it('recusa credencial e CID também em pendências e motivo', function () {
 it('ninguém marca etapa de atividade não aplicável', function (string $quem) {
     $r = registroDe('folha');
     salvarRegistro($r, $this->gerente, ['status' => 'nao_aplicavel', 'motivo' => 'Sem folha no mês']);
-    $etapa = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
 
     expect(fn () => app(MarcarEtapa::class)->executar($r->id, $etapa, true, $this->{$quem}))
         ->toThrow(RotinaException::class, 'Atividade não aplicável');

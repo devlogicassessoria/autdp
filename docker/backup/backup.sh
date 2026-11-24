@@ -2,7 +2,8 @@
 # Backup do Logic DP: banco (pg_dump -Fc) + storage/app/private (Excel de fechamento), criptografados com
 # AES-256 (openssl, PBKDF2). O dump é VALIDADO (decifra + pg_restore --list) antes de valer como OK;
 # só então a retenção apaga os antigos. Qualquer falha grava ERRO em ultimo-status (lido por dp:verificar-instalacao).
-# Variáveis: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE, BACKUP_SENHA_ARQUIVO, RETENCAO_DIAS (30),
+# Só o schema do sistema (PGSCHEMA, padrão logic_dp): o banco pode ser compartilhado com outros projetos.
+# Variáveis: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSCHEMA, BACKUP_SENHA_ARQUIVO, RETENCAO_DIAS (30),
 #            RCLONE_DESTINO (ex. "drive:LogicDP/backups"), rclone.conf em /config/rclone/rclone.conf
 set -euo pipefail
 
@@ -33,7 +34,7 @@ cifrar() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$SENH
 decifrar() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$SENHA" -in "$1"; }
 
 ETAPA="pg_dump"
-(umask 077; pg_dump --format=custom --no-owner --no-privileges | cifrar "$BANCO.tmp")
+(umask 077; pg_dump --format=custom --no-owner --no-privileges --schema="${PGSCHEMA:-logic_dp}" | cifrar "$BANCO.tmp")
 
 ETAPA="validacao"
 TABELAS=$(decifrar "$BANCO.tmp" | pg_restore --list | grep -c 'TABLE DATA' || true)

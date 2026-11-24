@@ -12,8 +12,8 @@ class SolicitacaoEtapasSeeder extends Seeder
 {
     public function run(): void
     {
-        if (DB::table('dp.solicitacao_modelo_etapas')->exists()) {
-            $this->command?->warn('dp.solicitacao_modelo_etapas já tem dados — SolicitacaoEtapasSeeder ignorado.');
+        if (DB::table('solicitacao_modelo_etapas')->exists()) {
+            $this->command?->warn('solicitacao_modelo_etapas já tem dados — SolicitacaoEtapasSeeder ignorado.');
 
             return;
         }

@@ -7,20 +7,20 @@ Este projeto é **independente do painel fiscal**. Não compartilha banco, códi
 ## Stack
 
 - PHP 8.4+ + Laravel (versão estável atual) — Blade + Livewire para as telas, Alpine.js para interações pequenas
-- PostgreSQL 16 (schemas `dp` e `integracao`)
+- PostgreSQL 16+ — banco compartilhado `projetosdev`, **schema próprio `logic_dp`** (tudo do sistema fica nele; testes no schema `logic_dp_test`). Nunca tocar nos schemas de outros projetos
 - Testes: Pest. Estilo: Laravel Pint (PSR-12)
-- Ambiente local: `docker compose` (Postgres) + `php artisan serve`
-- Integração: n8n self-hosted em `n8n.logicassessoria.online` grava no schema `integracao`
+- Ambiente local: Postgres da máquina (banco `projetosdev`) + `php artisan serve`; validação da produção com `scripts/validar-local.sh`
+- Integração: n8n self-hosted em `n8n.logicassessoria.online` grava pela função `logic_dp.registrar_evento_onvio`
 
 ## Comandos
 
 ```bash
-docker compose up -d db          # sobe o Postgres local
 composer install
+php artisan dp:criar-schema      # cria o schema logic_dp no projetosdev (uma vez)
 php artisan migrate --seed       # cria tabelas e carrega serviços, etapas e feriados
 php artisan dp:importar-carteira database/seeds/private/clientes.csv
 php artisan serve
-./vendor/bin/pest                # testes
+./vendor/bin/pest                # testes (só no schema logic_dp_test; trava em tests/TestCase.php)
 ./vendor/bin/pint                # formatação
 ```
 
@@ -34,13 +34,13 @@ php artisan serve
 
 ## Regras que nunca podem ser quebradas
 
-1. Controle é **individual por empresa × serviço × competência** (tabela `dp.registros`). Concluir uma empresa nunca altera outra.
+1. Controle é **individual por empresa × serviço × competência** (tabela `registros`). Concluir uma empresa nunca altera outra.
 2. Nunca marcar `concluida` sem confirmação explícita de entrega/transmissão e data de conclusão.
 3. "Em atraso" **não é gravado**: é calculado (prazo < hoje e status não final). Status finais: `concluida`, `nao_aplicavel`, `suspensa`.
-4. Prazo em fim de semana/feriado **passa para o próximo dia útil** (decisão do DP em 19/11/2026). Feriados vêm da tabela `dp.feriados`, nunca fixos no código.
+4. Prazo em fim de semana/feriado **passa para o próximo dia útil** (decisão do DP em 19/11/2026). Feriados vêm da tabela `feriados`, nunca fixos no código.
 5. Não alterar prazos legais/operacionais sem registro em `docs/regras-negocio.md` e aprovação da coordenação.
 6. Nunca apagar histórico de competências; competência fechada é somente leitura (só gerente reabre).
-7. Toda alteração de status, responsável ou etapa gera linha em `dp.historico`.
+7. Toda alteração de status, responsável ou etapa gera linha em `historico`.
 8. LGPD: nada de senhas, logins de portais ou dados de saúde (atestados) no banco ou no repositório. Afastamentos guardam só tipo e datas.
 
 ## Papéis

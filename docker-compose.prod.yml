@@ -62,6 +62,7 @@ services:
       PGDATABASE: ${DB_DATABASE}
       RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-30}
       RCLONE_DESTINO: ${BACKUP_RCLONE_DESTINO:-}
+      PGSCHEMA: ${DB_SCHEMA:-logic_dp}
       BACKUP_SENHA_ARQUIVO: /run/secrets/backup_senha
     secrets: [backup_senha]
     volumes:

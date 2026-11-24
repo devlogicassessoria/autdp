@@ -16,7 +16,8 @@
 
 	# A imagem web só contém public/ (o resto do código fica no contêiner app).
 
-	php_fastcgi app:9000
+	# Servidor: app:9000 (rede do compose). Validação local: 127.0.0.1:9000 (rede do host).
+	php_fastcgi {$PHP_FASTCGI:app:9000}
 	file_server
 
 	log {

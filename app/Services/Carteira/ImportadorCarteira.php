@@ -57,7 +57,7 @@ class ImportadorCarteira
 
     public const MOTIVO_SEM_ANALISTA = 'Empresa com folha sem analista';
 
-    /** Tamanho máximo das colunas de texto em dp.empresas. */
+    /** Tamanho máximo das colunas de texto em empresas. */
     private const TAMANHOS = [
         'codigo' => 20, 'razao_social' => 200, 'grupo' => 80, 'terceirizado' => 80,
         'canal_recebimento' => 60, 'canal_envio' => 60,

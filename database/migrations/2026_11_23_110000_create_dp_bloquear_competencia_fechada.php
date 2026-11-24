@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Competência fechada é somente leitura (CLAUDE.md regra 6): qualquer escrita em
- * dp.registros ou dp.registro_etapas de competência fechada é recusada pelo banco,
+ * registros ou registro_etapas de competência fechada é recusada pelo banco,
  * além da Policy na aplicação.
  */
 return new class extends Migration
@@ -14,7 +14,7 @@ return new class extends Migration
     {
         DB::unprepared(<<<'SQL'
             -- OR REPLACE: migrate:fresh remove tabelas/triggers, mas não funções.
-            CREATE OR REPLACE FUNCTION dp.bloquear_competencia_fechada() RETURNS trigger
+            CREATE OR REPLACE FUNCTION bloquear_competencia_fechada() RETURNS trigger
             LANGUAGE plpgsql AS $$
             DECLARE
                 v_competencias bigint[];
@@ -30,7 +30,7 @@ return new class extends Migration
                     END IF;
                 ELSE
                     SELECT array_agg(r.competencia_id) INTO v_competencias
-                    FROM dp.registros r
+                    FROM registros r
                     WHERE r.id IN (
                         CASE WHEN TG_OP = 'DELETE' THEN OLD.registro_id ELSE NEW.registro_id END,
                         CASE WHEN TG_OP = 'UPDATE' THEN OLD.registro_id ELSE NULL END
@@ -41,11 +41,11 @@ return new class extends Migration
                 -- um fechamento em andamento (FOR UPDATE) e, depois dele, lê o status já confirmado.
                 -- Filtrar por status antes de travar avaliaria a versão antiga ('aberta') e não esperaria.
                 SELECT coalesce(bool_or(t.status = 'fechada'), false) INTO v_fechada
-                FROM (SELECT c.status FROM dp.competencias c WHERE c.id = ANY (v_competencias) FOR SHARE) t;
+                FROM (SELECT c.status FROM competencias c WHERE c.id = ANY (v_competencias) FOR SHARE) t;
 
                 IF v_fechada THEN
                     RAISE EXCEPTION 'Competência fechada: somente leitura. Só a gerência pode reabrir.'
-                        USING ERRCODE = 'check_violation', HINT = 'dp.bloquear_competencia_fechada';
+                        USING ERRCODE = 'check_violation', HINT = 'bloquear_competencia_fechada';
                 END IF;
 
                 IF TG_OP = 'DELETE' THEN
@@ -54,22 +54,27 @@ return new class extends Migration
                 RETURN NEW;
             END $$;
 
+            -- Resolve as tabelas no schema do sistema mesmo se quem dispara tiver outro search_path.
+            DO $$ BEGIN
+                EXECUTE format('ALTER FUNCTION bloquear_competencia_fechada() SET search_path = %I, pg_temp', current_schema());
+            END $$;
+
             CREATE TRIGGER registros_bloquear_competencia_fechada
-                BEFORE INSERT OR UPDATE OR DELETE ON dp.registros
-                FOR EACH ROW EXECUTE FUNCTION dp.bloquear_competencia_fechada();
+                BEFORE INSERT OR UPDATE OR DELETE ON registros
+                FOR EACH ROW EXECUTE FUNCTION bloquear_competencia_fechada();
 
             CREATE TRIGGER registro_etapas_bloquear_competencia_fechada
-                BEFORE INSERT OR UPDATE OR DELETE ON dp.registro_etapas
-                FOR EACH ROW EXECUTE FUNCTION dp.bloquear_competencia_fechada();
+                BEFORE INSERT OR UPDATE OR DELETE ON registro_etapas
+                FOR EACH ROW EXECUTE FUNCTION bloquear_competencia_fechada();
             SQL);
     }
 
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
-            DROP TRIGGER IF EXISTS registro_etapas_bloquear_competencia_fechada ON dp.registro_etapas;
-            DROP TRIGGER IF EXISTS registros_bloquear_competencia_fechada ON dp.registros;
-            DROP FUNCTION IF EXISTS dp.bloquear_competencia_fechada();
+            DROP TRIGGER IF EXISTS registro_etapas_bloquear_competencia_fechada ON registro_etapas;
+            DROP TRIGGER IF EXISTS registros_bloquear_competencia_fechada ON registros;
+            DROP FUNCTION IF EXISTS bloquear_competencia_fechada();
             SQL);
     }
 };

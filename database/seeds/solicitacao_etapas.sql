@@ -2,7 +2,7 @@
 -- indica_entrega = etapa de entrega ao cliente (concluir sem ela: só gerente, com segunda confirmação).
 -- Afastamento, rubricas e outra: checklist mínimo aprovado em 23/11/2026 como proposta a validar pela coordenação.
 
-INSERT INTO dp.solicitacao_modelo_etapas (tipo, ordem, descricao, indica_entrega) VALUES
+INSERT INTO solicitacao_modelo_etapas (tipo, ordem, descricao, indica_entrega) VALUES
 ('admissao',1,'Documentos salvos na pasta',false),
 ('admissao',2,'Cadastro na Domínio',false),
 ('admissao',3,'Relatórios admissionais gerados',false),

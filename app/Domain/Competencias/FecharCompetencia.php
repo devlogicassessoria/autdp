@@ -20,7 +20,7 @@ class FecharCompetencia
     /** Atividades não concluídas (tudo que não é concluída nem não aplicável). */
     public static function naoConcluidas(Competencia $competencia): int
     {
-        return DB::table('dp.registros')
+        return DB::table('registros')
             ->where('competencia_id', $competencia->id)
             ->whereNotIn('status', ['concluida', 'nao_aplicavel'])
             ->count();

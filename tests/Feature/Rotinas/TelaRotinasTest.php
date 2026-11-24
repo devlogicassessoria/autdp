@@ -46,10 +46,10 @@ it('/rotinas leva à competência aberta mais recente', function () {
 
 it('sem competência, /rotinas vai para competências; visitante vai para o login', function () {
     $this->get('/rotinas')->assertRedirect('/login');
-    DB::table('dp.historico')->delete();
-    DB::table('dp.registro_etapas')->delete();
-    DB::table('dp.registros')->delete();
-    DB::table('dp.competencias')->delete();
+    DB::table('historico')->delete();
+    DB::table('registro_etapas')->delete();
+    DB::table('registros')->delete();
+    DB::table('competencias')->delete();
     $this->actingAs($this->ana)->get('/rotinas')->assertRedirect(route('competencias'));
 });
 
@@ -67,7 +67,7 @@ it('filtra por busca, responsável e situação "em atraso"', function () {
 
     // 13º 1ª parcela vence 25/11; em 26/11 está em atraso, exceto se concluída.
     $this->travelTo('2026-11-26 09:00:00');
-    DB::table('dp.registros')->where('id', atividade($this->beta, 'd13a')->id)
+    DB::table('registros')->where('id', atividade($this->beta, 'd13a')->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-25']);
 
     tela($this->ana, ['situacao' => 'em_atraso'])
@@ -77,7 +77,7 @@ it('filtra por busca, responsável e situação "em atraso"', function () {
 
 it('filtra "aguardando validação do cliente"', function () {
     $r = atividade($this->alfa, 'folha');
-    $etapa = fn (string $d) => DB::table('dp.registro_etapas as re')->join('dp.servico_etapas as se', 'se.id', '=', 're.etapa_id')
+    $etapa = fn (string $d) => DB::table('registro_etapas as re')->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
         ->where('re.registro_id', $r->id)->where('se.descricao', $d)->value('re.etapa_id');
     app(MarcarEtapa::class)->executar($r->id, $etapa('Enviada para validação'), true, $this->ana);
 
@@ -91,7 +91,7 @@ it('filtra "aguardando validação do cliente"', function () {
 
 it('analista abre a atividade, marca etapa e salva o status', function () {
     $r = atividade($this->alfa, 'folha');
-    $etapa = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->orderBy('etapa_id')->value('etapa_id');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->orderBy('etapa_id')->value('etapa_id');
 
     tela($this->ana)
         ->call('abrir', $r->id)
@@ -145,7 +145,7 @@ it('gerente conclui sem a etapa de entrega pela tela com a segunda confirmação
 
 it('analista vê atividade concluída travada', function () {
     $r = atividade($this->alfa, 'dctf');
-    DB::table('dp.registros')->where('id', $r->id)->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-20']);
+    DB::table('registros')->where('id', $r->id)->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-20']);
 
     tela($this->ana)->call('abrir', $r->id)
         ->assertSee('Só a gerência altera atividade concluída')
@@ -155,14 +155,14 @@ it('analista vê atividade concluída travada', function () {
 it('visualizador vê, mas não salva nem marca etapa', function () {
     $v = User::factory()->visualizador()->create();
     $r = atividade($this->alfa, 'folha');
-    $etapa = DB::table('dp.registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->value('etapa_id');
 
     tela($v)->call('abrir', $r->id)->assertSee('Somente leitura')->assertDontSee('Salvar</button>', false);
     tela($v)->call('abrir', $r->id)->set('status', 'em_andamento')->call('salvar')->assertForbidden();
     tela($v)->call('abrir', $r->id)->call('marcarEtapa', $etapa, true)->assertForbidden();
 
     expect($r->fresh()->status)->toBe('pendente');
-    expect(DB::table('dp.registro_etapas')->where('registro_id', $r->id)->where('concluida', true)->count())->toBe(0);
+    expect(DB::table('registro_etapas')->where('registro_id', $r->id)->where('concluida', true)->count())->toBe(0);
 });
 
 it('competência fechada fica somente leitura na tela', function () {

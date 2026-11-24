@@ -1,6 +1,6 @@
 ---
 name: integrador-n8n
-description: Responsável pela integração com o n8n e com os avisos do Onvio (e-mails da Thomson Reuters lidos pelo n8n). Use para mudar o contrato das tabelas do schema integracao, ajustar a leitura dos e-mails, mapear novos tipos de solicitação do Onvio ou ligar pendências do Onvio às solicitações do DP.
+description: Responsável pela integração com o n8n e com os avisos do Onvio (e-mails da Thomson Reuters lidos pelo n8n). Use para mudar o contrato das tabelas da integração (onvio_*) e da função registrar_evento_onvio, ajustar a leitura dos e-mails, mapear novos tipos de solicitação do Onvio ou ligar pendências do Onvio às solicitações do DP.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: inherit
 ---

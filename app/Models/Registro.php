@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Um registro por empresa × serviço × competência (dp.registros).
+ * Um registro por empresa × serviço × competência (registros).
  */
 class Registro extends Model
 {
-    protected $table = 'dp.registros';
+    protected $table = 'registros';
 
     protected $guarded = ['id', 'competencia_id', 'empresa_id', 'servico_codigo', 'created_at', 'updated_at'];
 

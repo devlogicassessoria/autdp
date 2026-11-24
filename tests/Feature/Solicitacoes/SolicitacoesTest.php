@@ -56,7 +56,7 @@ function editar(Solicitacao $s, User $u, array $dados = [], string $hoje = '2026
 
 function marcarEntregaSolicitacao(Solicitacao $s, User $u): void
 {
-    $ordem = DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $s->id)->where('indica_entrega', true)->value('ordem');
+    $ordem = DB::table('solicitacao_etapas')->where('solicitacao_id', $s->id)->where('indica_entrega', true)->value('ordem');
     app(MarcarEtapaSolicitacao::class)->executar($s->id, $ordem, true, $u);
 }
 
@@ -69,7 +69,7 @@ it('cria com prazo no 1º dia útil após o recebimento (casos da §8)', functio
 
 it('copia as etapas do tipo, com a etapa de entrega marcada no modelo', function (string $tipo, int $total, string $entrega) {
     $s = criar($this->ana, ['tipo' => $tipo]);
-    $etapas = DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $s->id)->orderBy('ordem')->get();
+    $etapas = DB::table('solicitacao_etapas')->where('solicitacao_id', $s->id)->orderBy('ordem')->get();
 
     expect($etapas)->toHaveCount($total)
         ->and($etapas->where('indica_entrega', true)->pluck('descricao')->all())->toBe([$entrega]);
@@ -188,7 +188,7 @@ it('histórico não guarda nome do funcionário nem textos livres', function () 
     $s = criar($this->ana, ['funcionarioNome' => 'Maria Sigilosa', 'observacoes' => 'Obs reservada']);
     editar($s, $this->ana, ['funcionarioNome' => 'Maria Sigilosa Silva', 'observacoes' => 'Outra obs reservada']);
 
-    $tudo = DB::table('dp.historico')->where('entidade', 'solicitacao')->get()->map(fn ($h) => $h->valor_anterior.$h->valor_novo)->implode(' ');
+    $tudo = DB::table('historico')->where('entidade', 'solicitacao')->get()->map(fn ($h) => $h->valor_anterior.$h->valor_novo)->implode(' ');
     expect($tudo)->not->toContain('Sigilosa')->not->toContain('reservada')->toContain('funcionario_nome');
 });
 
@@ -225,7 +225,7 @@ it('etapas: grava quem e quando, histórico, e recusa ordem inexistente', functi
     $s = criar($this->ana);
     expect(app(MarcarEtapaSolicitacao::class)->executar($s->id, 1, true, $this->ana))->toBeTrue()
         ->and(app(MarcarEtapaSolicitacao::class)->executar($s->id, 1, true, $this->ana))->toBeFalse();
-    $e = DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $s->id)->where('ordem', 1)->first();
+    $e = DB::table('solicitacao_etapas')->where('solicitacao_id', $s->id)->where('ordem', 1)->first();
     expect($e->concluida_por)->toBe($this->ana->id)->and($e->concluida_em)->not->toBeNull();
 
     expect(fn () => app(MarcarEtapaSolicitacao::class)->executar($s->id, 99, true, $this->ana))->toThrow(SolicitacaoException::class, 'Etapa não encontrada');
@@ -267,14 +267,14 @@ it('recebimento depois da conclusão é recusado com mensagem (sem erro de banco
 });
 
 it('sem checklist cadastrado, não cria (a regra da etapa de entrega ficaria furada)', function () {
-    DB::table('dp.solicitacao_modelo_etapas')->where('tipo', 'ferias')->delete();
+    DB::table('solicitacao_modelo_etapas')->where('tipo', 'ferias')->delete();
     expect(fn () => criar($this->ana, ['tipo' => 'ferias']))->toThrow(SolicitacaoException::class, 'Checklist deste tipo não está cadastrado');
     expect(Solicitacao::count())->toBe(0);
 });
 
 it('banco recusa estados inválidos mesmo fora da aplicação', function (array $valores) {
     $s = criar($this->ana);
-    expect(fn () => DB::transaction(fn () => DB::table('dp.solicitacoes')->where('id', $s->id)->update($valores)))
+    expect(fn () => DB::transaction(fn () => DB::table('solicitacoes')->where('id', $s->id)->update($valores)))
         ->toThrow(QueryException::class);
 })->with([
     'não aplicável' => [['status' => 'nao_aplicavel']],

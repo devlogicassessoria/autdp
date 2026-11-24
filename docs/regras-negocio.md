@@ -39,7 +39,7 @@ Os prazos acima são **internos de entrega ao cliente** informados pelo DP. Praz
 | `prolabore` | ✔ | — | ✔ | ✔ | — |
 | `sem_folha` | — | — | — | — | — |
 
-A gerência pode excluir um serviço de uma empresa específica (`dp.empresa_servico_excecoes`). Serviço não aplicável aparece como `nao_aplicavel` e fica fora das contagens.
+A gerência pode excluir um serviço de uma empresa específica (`empresa_servico_excecoes`). Serviço não aplicável aparece como `nao_aplicavel` e fica fora das contagens.
 
 ## 3. Status
 
@@ -90,7 +90,7 @@ Etapas:
 - **Lançamento de rubricas** (proposta 23/11/2026, a validar): Lançadas na Domínio · Conferidas · Enviado ao cliente.
 - **Outra:** Enviado ao cliente.
 
-A etapa de entrega de cada tipo é a que tem "enviado(s) ao cliente" (`indica_entrega` em `dp.solicitacao_modelo_etapas`).
+A etapa de entrega de cada tipo é a que tem "enviado(s) ao cliente" (`indica_entrega` em `solicitacao_modelo_etapas`).
 
 Acompanhamento (decisões de 23/11/2026):
 - Status como §3, sem `nao_aplicavel`. Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
@@ -118,7 +118,7 @@ Acompanhamento (decisões de 23/11/2026):
 
 ## 7. Feriados
 
-Tabela `dp.feriados` (nacionais, Carnaval segunda e terça, Sexta-feira Santa, Corpus Christi, Consciência Negra 20/11 e os municipais de Goiânia 24/05 e 24/10). Gerência mantém pela tela. Carga inicial 2026–2027 em `database/seeds/feriados.sql`.
+Tabela `feriados` (nacionais, Carnaval segunda e terça, Sexta-feira Santa, Corpus Christi, Consciência Negra 20/11 e os municipais de Goiânia 24/05 e 24/10). Gerência mantém pela tela. Carga inicial 2026–2027 em `database/seeds/feriados.sql`.
 
 ## 8. Casos de teste de referência (feriados 2026–2027 carregados)
 

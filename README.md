@@ -6,7 +6,7 @@ Sistema de gestão das rotinas do Departamento Pessoal da Logic Assessoria Empre
 
 ## Começando com o Claude Code
 
-1. Instale PHP 8.4+ (com `pdo_pgsql`, `intl` e `zip`), Composer, Docker e o Claude Code.
+1. Instale PHP 8.4+ (com `pdo_pgsql`, `intl` e `zip`), Composer, Docker (só para validar a produção) e o Claude Code; o banco é o Postgres da máquina (`projetosdev`).
 2. Copie a carteira real para `database/seeds/private/clientes.csv` (já vem no pacote; fica fora do git).
 3. Abra o Claude Code na pasta do projeto e rode `/bootstrap-projeto`.
 4. Depois siga as fases de `docs/roadmap.md`, pedindo uma de cada vez. Exemplo: *"Implemente a fase 2: abrir e fechar competência"*.
@@ -18,7 +18,7 @@ O Claude Code lê `CLAUDE.md` automaticamente. Agentes em `.claude/agents/` e sk
 | `especialista-dp` | Validar regra de negócio antes de implementar |
 | `dev-laravel` | Implementar telas, serviços e testes |
 | `dba-postgres` | Tabelas, migrations, views, desempenho |
-| `integrador-n8n` | Fluxo do Onvio e schema `integracao` |
+| `integrador-n8n` | Fluxo do Onvio e tabelas da integração |
 | `revisor-qualidade` | Revisão antes do commit |
 
 | Skill | Para quê |
@@ -44,5 +44,5 @@ Guia completo em `docs/implantacao.md`: validação local com `scripts/validar-l
 ## Observações
 - O hook de formatação em `.claude/settings.json` usa `sh` e `jq`. No Windows, rode o Claude Code pelo WSL ou Git Bash, ou remova o bloco `hooks`.
 - Nunca versionar `.env` nem `database/seeds/private/`.
-- Se a porta 5432 já estiver ocupada por outro Postgres na máquina, defina `DB_PORT=5433` (ou outra) no `.env`; o `docker-compose.yml` usa a mesma variável.
-- Os testes usam o banco `logic_dp_test` no mesmo Postgres (crie uma vez: `CREATE DATABASE logic_dp_test`).
+- Banco: o Postgres da máquina, banco compartilhado `projetosdev`, schema `logic_dp` (`DB_SCHEMA`); crie com `php artisan dp:criar-schema` antes do `migrate`. Os outros schemas do `projetosdev` são de outros projetos: o Logic DP nunca os toca.
+- Testes: schema `logic_dp_test` no mesmo banco (criado sozinho; `tests/TestCase.php` aborta se a conexão não estiver presa nele).

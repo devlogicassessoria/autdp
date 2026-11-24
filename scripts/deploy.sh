@@ -23,6 +23,7 @@ else
 fi
 
 "${COMPOSE[@]}" up -d db
+"${COMPOSE[@]}" run --rm --no-deps -T app php artisan dp:criar-schema
 "${COMPOSE[@]}" run --rm --no-deps -T app php artisan migrate --force
 "${COMPOSE[@]}" up -d
 "${COMPOSE[@]}" exec -T app php artisan optimize

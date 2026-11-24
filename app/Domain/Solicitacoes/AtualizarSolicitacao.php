@@ -19,7 +19,7 @@ class AtualizarSolicitacao
 {
     public static function versao(int $id): ?string
     {
-        return DB::table('dp.solicitacoes')->where('id', $id)->value(DB::raw('updated_at::text'));
+        return DB::table('solicitacoes')->where('id', $id)->value(DB::raw('updated_at::text'));
     }
 
     public function executar(int $id, User $usuario, AlteracaoSolicitacao $a, ?string $hoje = null): bool
@@ -148,7 +148,7 @@ class AtualizarSolicitacao
                 return false;
             }
 
-            DB::table('dp.solicitacoes')->where('id', $s->id)->update($campos + ['updated_at' => DB::raw('clock_timestamp()')]);
+            DB::table('solicitacoes')->where('id', $s->id)->update($campos + ['updated_at' => DB::raw('clock_timestamp()')]);
             foreach ($historico as [$acao, $anterior, $novo]) {
                 Historico::registrar('solicitacao', $s->id, $acao, $anterior, $novo, $usuario->id);
             }
@@ -199,7 +199,7 @@ class AtualizarSolicitacao
             }
             // Não antes do recebimento nem da documentação completa ($inicio).
             $data = Regras::data($a->dataConclusao, 'a data de conclusão', $hoje, $inicio, 'ao recebimento/documentação completa');
-            $entregaPendente = DB::table('dp.solicitacao_etapas')
+            $entregaPendente = DB::table('solicitacao_etapas')
                 ->where('solicitacao_id', $s->id)->where('indica_entrega', true)->where('concluida', false)
                 ->value('descricao');
             if ($entregaPendente !== null) {

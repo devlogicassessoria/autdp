@@ -6,18 +6,17 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     private const ENUMS = [
-        'dp.tipo_folha' => ['variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha'],
-        'dp.papel_usuario' => ['gerente', 'colaborador', 'visualizador'],
-        'dp.status_atividade' => ['pendente', 'aguardando_documentacao', 'em_andamento', 'concluida', 'suspensa', 'nao_aplicavel'],
-        'dp.status_competencia' => ['aberta', 'fechada'],
-        'dp.tipo_solicitacao' => ['admissao', 'ferias', 'rescisao', 'decimo_terceiro', 'afastamento', 'rubricas', 'outra'],
+        'tipo_folha' => ['variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha'],
+        'papel_usuario' => ['gerente', 'colaborador', 'visualizador'],
+        'status_atividade' => ['pendente', 'aguardando_documentacao', 'em_andamento', 'concluida', 'suspensa', 'nao_aplicavel'],
+        'status_competencia' => ['aberta', 'fechada'],
+        'tipo_solicitacao' => ['admissao', 'ferias', 'rescisao', 'decimo_terceiro', 'afastamento', 'rubricas', 'outra'],
     ];
 
     public function up(): void
     {
-        DB::statement('CREATE SCHEMA IF NOT EXISTS dp');
-        DB::statement('CREATE SCHEMA IF NOT EXISTS integracao');
-
+        // Os objetos vão para o schema da conexão (DB_SCHEMA: logic_dp; testes: logic_dp_test),
+        // criado antes das migrations por php artisan dp:criar-schema.
         // Idempotente: migrate:fresh (e RefreshDatabase) remove tabelas mas não os tipos.
         foreach (self::ENUMS as $nome => $valores) {
             $lista = implode(', ', array_map(fn ($v) => "'{$v}'", $valores));
@@ -27,12 +26,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('DROP TYPE IF EXISTS dp.tipo_solicitacao');
-        DB::statement('DROP TYPE IF EXISTS dp.status_competencia');
-        DB::statement('DROP TYPE IF EXISTS dp.status_atividade');
-        DB::statement('DROP TYPE IF EXISTS dp.papel_usuario');
-        DB::statement('DROP TYPE IF EXISTS dp.tipo_folha');
-        DB::statement('DROP SCHEMA IF EXISTS integracao');
-        DB::statement('DROP SCHEMA IF EXISTS dp');
+        DB::statement('DROP TYPE IF EXISTS tipo_solicitacao');
+        DB::statement('DROP TYPE IF EXISTS status_competencia');
+        DB::statement('DROP TYPE IF EXISTS status_atividade');
+        DB::statement('DROP TYPE IF EXISTS papel_usuario');
+        DB::statement('DROP TYPE IF EXISTS tipo_folha');
     }
 };

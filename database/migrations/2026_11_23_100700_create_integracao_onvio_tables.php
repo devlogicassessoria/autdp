@@ -12,7 +12,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('integracao.onvio_solicitacoes', function (Blueprint $t) {
+        Schema::create('onvio_solicitacoes', function (Blueprint $t) {
             $t->string('onvio_id', 40)->primary();
             $t->string('tipo', 60);                 // Férias, Rescisão, Admissão / Cadastro, Afastamento...
             $t->string('subtipo', 80)->nullable();
@@ -32,7 +32,7 @@ return new class extends Migration
             $t->timestampTz('updated_at')->useCurrent();
         });
 
-        Schema::create('integracao.onvio_eventos', function (Blueprint $t) {
+        Schema::create('onvio_eventos', function (Blueprint $t) {
             $t->id();
             $t->string('onvio_id', 40);
             $t->string('evento', 20);
@@ -45,12 +45,12 @@ return new class extends Migration
             $t->string('assunto', 250)->nullable();
             $t->string('message_id', 250)->nullable()->unique(); // evita duplicar o mesmo e-mail
         });
-        DB::statement('CREATE INDEX onvio_eventos_onvio_id_idx ON integracao.onvio_eventos (onvio_id, recebido_em DESC)');
+        DB::statement('CREATE INDEX onvio_eventos_onvio_id_idx ON onvio_eventos (onvio_id, recebido_em DESC)');
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('integracao.onvio_eventos');
-        Schema::dropIfExists('integracao.onvio_solicitacoes');
+        Schema::dropIfExists('onvio_eventos');
+        Schema::dropIfExists('onvio_solicitacoes');
     }
 };

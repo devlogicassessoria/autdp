@@ -57,8 +57,8 @@ class ExportadorCompetencia
 
     public function escrever(Competencia $competencia, string $arquivo, string $hoje): void
     {
-        $servicos = DB::table('dp.servicos as s')
-            ->whereExists(fn ($q) => $q->from('dp.registros as r')->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
+        $servicos = DB::table('servicos as s')
+            ->whereExists(fn ($q) => $q->from('registros as r')->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
             ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
         $linhas = $this->linhas($competencia, $hoje);
         $abas = self::nomesAbas($servicos->pluck('nome_curto', 'codigo')->all());
@@ -115,18 +115,18 @@ class ExportadorCompetencia
     /** @return Collection<int, object> */
     private function linhas(Competencia $competencia, string $hoje): Collection
     {
-        return DB::table('dp.registros as r')
-            ->join('dp.empresas as e', 'e.id', '=', 'r.empresa_id')
-            ->join('dp.servicos as s', 's.codigo', '=', 'r.servico_codigo')
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 'r.responsavel_id')
+        return DB::table('registros as r')
+            ->join('empresas as e', 'e.id', '=', 'r.empresa_id')
+            ->join('servicos as s', 's.codigo', '=', 'r.servico_codigo')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->where('r.competencia_id', $competencia->id)
             ->select('r.empresa_id', 'r.servico_codigo', 'e.codigo', 'e.razao_social', 'r.tipo_folha', 's.nome_curto', 'r.status',
                 'r.prazo_base', 'r.prazo', 'u.nome as responsavel', 'r.data_inicio', 'r.data_conclusao', 'r.entrega_confirmada',
                 'r.pendencias', 'r.observacoes')
-            ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM dp.registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
-            ->selectRaw('(SELECT count(*) FROM dp.registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
-            ->selectRaw("(SELECT string_agg(se.descricao, ', ' ORDER BY se.ordem) FROM dp.registro_etapas re
-                JOIN dp.servico_etapas se ON se.id = re.etapa_id WHERE re.registro_id = r.id AND re.concluida) AS etapas_nomes")
+            ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
+            ->selectRaw('(SELECT count(*) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
+            ->selectRaw("(SELECT string_agg(se.descricao, ', ' ORDER BY se.ordem) FROM registro_etapas re
+                JOIN servico_etapas se ON se.id = re.etapa_id WHERE re.registro_id = r.id AND re.concluida) AS etapas_nomes")
             ->orderBy('e.razao_social')->orderBy('e.codigo')->orderBy('s.ordem')
             ->get()
             ->map(function ($l) use ($hoje) {

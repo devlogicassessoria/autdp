@@ -84,7 +84,7 @@ class PendenciasOnvio extends Component
     public function prepararConfirmacao(string $onvioId): void
     {
         Gate::authorize('editar');
-        abort_unless(DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->exists(), 404);
+        abort_unless(DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->exists(), 404);
         $this->reset(['mensagem', 'erro', 'empresaEscolhida']);
         $this->confirmando = $onvioId;
     }
@@ -121,10 +121,10 @@ class PendenciasOnvio extends Component
     /** Avisos com empresa vinculada e responsável calculado pelo cadastro (rescisão → responsável de rescisões). */
     private function base(): Builder
     {
-        return DB::table('integracao.onvio_solicitacoes as s')
-            ->leftJoin('dp.empresas as e', fn ($j) => $j->on('e.codigo', '=', 's.cod_cliente')->where('s.cliente_ok', true))
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', DB::raw("CASE WHEN s.tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END"))
-            ->leftJoin('dp.solicitacoes as ds', 'ds.onvio_id', '=', 's.onvio_id');
+        return DB::table('onvio_solicitacoes as s')
+            ->leftJoin('empresas as e', fn ($j) => $j->on('e.codigo', '=', 's.cod_cliente')->where('s.cliente_ok', true))
+            ->leftJoin('usuarios as u', 'u.id', '=', DB::raw("CASE WHEN s.tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END"))
+            ->leftJoin('solicitacoes as ds', 'ds.onvio_id', '=', 's.onvio_id');
     }
 
     private function filtrar(Builder $q): Builder
@@ -196,8 +196,8 @@ class PendenciasOnvio extends Component
             'podeEditar' => Gate::allows('editar'),
             'empresas' => $this->confirmando ? Empresa::query()->where('ativo', true)->orderBy('razao_social')->get(['id', 'codigo', 'razao_social']) : collect(),
             // Quem é analista ou responsável de rescisões de alguma empresa (inclui analistas ainda inativos).
-            'responsaveis' => DB::table('dp.usuarios as u')
-                ->whereExists(fn ($q) => $q->from('dp.empresas as e')->where(fn ($q) => $q->whereColumn('e.analista_id', 'u.id')->orWhereColumn('e.resp_rescisao_id', 'u.id')))
+            'responsaveis' => DB::table('usuarios as u')
+                ->whereExists(fn ($q) => $q->from('empresas as e')->where(fn ($q) => $q->whereColumn('e.analista_id', 'u.id')->orWhereColumn('e.resp_rescisao_id', 'u.id')))
                 ->orderBy('u.nome')->get(['u.id', 'u.nome']),
         ]);
     }

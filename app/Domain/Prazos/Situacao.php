@@ -13,7 +13,7 @@ final class Situacao
 
     public const EM_ATRASO = 'em_atraso';
 
-    /** Status gravados (dp.status_atividade), na ordem de exibição. */
+    /** Status gravados (status_atividade), na ordem de exibição. */
     public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', 'concluida', 'suspensa', 'nao_aplicavel'];
 
     /** Rótulos de tela (regras §3); inclui a situação calculada "em atraso". */
@@ -41,7 +41,7 @@ final class Situacao
         return Data::de($prazo) < Data::de($hoje);
     }
 
-    /** Status efetivo para exibição (igual à view dp.v_registros_situacao). */
+    /** Status efetivo para exibição (igual à view v_registros_situacao). */
     public static function de(DateTimeInterface|string|null $prazo, string $status, DateTimeInterface|string $hoje): string
     {
         return self::emAtraso($prazo, $status, $hoje) ? self::EM_ATRASO : $status;

@@ -5,11 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Auditoria (dp.historico). Somente inclusão.
+ * Auditoria (historico). Somente inclusão.
  */
 class Historico extends Model
 {
-    protected $table = 'dp.historico';
+    protected $table = 'historico';
 
     public $timestamps = false;
 

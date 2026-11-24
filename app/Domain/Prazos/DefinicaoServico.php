@@ -3,12 +3,12 @@
 namespace App\Domain\Prazos;
 
 /**
- * O que a calculadora precisa saber de um serviço (espelho de dp.servicos, sem Eloquent).
+ * O que a calculadora precisa saber de um serviço (espelho de servicos, sem Eloquent).
  */
 final readonly class DefinicaoServico
 {
     /**
-     * @param  array<string, mixed>  $regraPrazo  JSON de dp.servicos.regra_prazo
+     * @param  array<string, mixed>  $regraPrazo  JSON de servicos.regra_prazo
      * @param  list<string>  $tiposAplicaveis
      */
     public function __construct(

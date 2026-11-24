@@ -1,6 +1,6 @@
 -- Feriados 2026–2027 (nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e municipais de Goiânia)
 -- Revisar anualmente pela tela de Configurações (gerente).
-INSERT INTO dp.feriados (data, descricao, abrangencia) VALUES
+INSERT INTO feriados (data, descricao, abrangencia) VALUES
 ('2026-01-01','Confraternização Universal','nacional'),
 ('2026-02-16','Carnaval','ponto_facultativo'),
 ('2026-02-17','Carnaval','ponto_facultativo'),

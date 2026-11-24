@@ -3,7 +3,7 @@
 namespace App\Domain\Solicitacoes;
 
 /**
- * Tipos (enum dp.tipo_solicitacao) e canais de recebimento, com rótulos de tela (regras §5).
+ * Tipos (enum tipo_solicitacao) e canais de recebimento, com rótulos de tela (regras §5).
  */
 final class Catalogo
 {

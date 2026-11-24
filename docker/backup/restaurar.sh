@@ -29,11 +29,13 @@ psql -v ON_ERROR_STOP=1 -d postgres -qc "DROP DATABASE IF EXISTS \"$DESTINO\"" -
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$SENHA" -in "$ARQ" \
     | pg_restore --no-owner --no-privileges --exit-on-error -d "$DESTINO"
 
-psql -d "$DESTINO" -At -c "SELECT 'empresas=' || count(*) FROM dp.empresas
-    UNION ALL SELECT 'competencias=' || count(*) FROM dp.competencias
-    UNION ALL SELECT 'registros=' || count(*) FROM dp.registros
-    UNION ALL SELECT 'solicitacoes=' || count(*) FROM dp.solicitacoes
-    UNION ALL SELECT 'historico=' || count(*) FROM dp.historico
-    UNION ALL SELECT 'avisos_onvio=' || count(*) FROM integracao.onvio_solicitacoes"
+SC="${PGSCHEMA:-logic_dp}"
+psql -d "$DESTINO" -At -c "SET search_path = \"$SC\";
+    SELECT 'empresas=' || count(*) FROM empresas
+    UNION ALL SELECT 'competencias=' || count(*) FROM competencias
+    UNION ALL SELECT 'registros=' || count(*) FROM registros
+    UNION ALL SELECT 'solicitacoes=' || count(*) FROM solicitacoes
+    UNION ALL SELECT 'historico=' || count(*) FROM historico
+    UNION ALL SELECT 'avisos_onvio=' || count(*) FROM onvio_solicitacoes"
 echo "Restaurado em $DESTINO. Se for teste, apague: DROP DATABASE \"$DESTINO\";"
 echo "Banco restaurado sem GRANTs: reaplique o bloco 'acesso do n8n' de database/schema.sql se for usá-lo."

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Importa o que o fluxo n8n já gravou nas Data tables (dp_onvio_eventos e dp_onvio_solicitacoes) para o schema
- * integracao, reprocessando cada evento pela mesma função que o n8n usará (integracao.registrar_evento_onvio).
+ * do sistema, reprocessando cada evento pela mesma função que o n8n usará (registrar_evento_onvio).
  * Idempotente: rodar de novo não duplica (message_id). Use na troca do fluxo (docs/integracao-onvio-n8n.md).
  */
 class ImportarOnvio extends Command
@@ -18,7 +18,7 @@ class ImportarOnvio extends Command
         {--solicitacoes= : JSON exportado da Data table dp_onvio_solicitacoes (dá o link e a data de abertura)}
         {--conferir-concluidas : Marca como conferidos os avisos já concluídos no Onvio (evita lotar o sino na troca)}';
 
-    protected $description = 'Importa os avisos do Onvio já capturados pelo n8n (Data tables) para o schema integracao';
+    protected $description = 'Importa os avisos do Onvio já capturados pelo n8n (Data tables) para as tabelas da integração';
 
     public function handle(): int
     {
@@ -45,7 +45,7 @@ class ImportarOnvio extends Command
                     + ['link' => $link];
                 try {
                     // Savepoint por evento: um inválido não derruba a importação inteira.
-                    $r = DB::transaction(fn () => DB::selectOne('SELECT integracao.registrar_evento_onvio(?::jsonb) AS r', [json_encode($payload)])->r);
+                    $r = DB::transaction(fn () => DB::selectOne('SELECT registrar_evento_onvio(?::jsonb) AS r', [json_encode($payload)])->r);
                     $contagem[$r]++;
                 } catch (QueryException) {
                     $contagem['invalido']++;   // sem detalhes: o payload tem nomes de clientes
@@ -55,22 +55,22 @@ class ImportarOnvio extends Command
             foreach ($porId as $id => $s) {
                 // aberta_em de solicitações cujo evento "cadastrada" não está no export.
                 if (! empty($s['aberta_em'])) {
-                    DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $id)->whereNull('aberta_em')
+                    DB::table('onvio_solicitacoes')->where('onvio_id', $id)->whereNull('aberta_em')
                         ->update(['aberta_em' => $s['aberta_em']]);
                 }
                 // Conferência já feita no fluxo antigo: a função grava lida = false em todo evento.
                 if (filter_var($s['lida'] ?? false, FILTER_VALIDATE_BOOL)) {
-                    DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $id)->update(['lida' => true, 'lida_em' => now()]);
+                    DB::table('onvio_solicitacoes')->where('onvio_id', $id)->update(['lida' => true, 'lida_em' => now()]);
                 }
             }
             if ($this->option('conferir-concluidas')) {
-                DB::table('integracao.onvio_solicitacoes')->where('status', 'Concluída')->where('lida', false)
+                DB::table('onvio_solicitacoes')->where('status', 'Concluída')->where('lida', false)
                     ->update(['lida' => true, 'lida_em' => now()]);
             }
         });
 
         $this->table(['Resultado', 'Eventos'], collect($contagem)->map(fn ($n, $k) => [$k, $n])->values()->all());
-        $this->info('Solicitações no schema integracao: '.DB::table('integracao.onvio_solicitacoes')->count());
+        $this->info('Avisos do Onvio no sistema: '.DB::table('onvio_solicitacoes')->count());
         if ($contagem['sem_link'] > 0) {
             $this->warn("{$contagem['sem_link']} evento(s) sem a solicitação correspondente no export (sem link): não importados. Exporte as duas Data tables no mesmo momento.");
         }

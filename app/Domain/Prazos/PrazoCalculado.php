@@ -7,9 +7,9 @@ use DateTimeImmutable;
 final readonly class PrazoCalculado
 {
     public function __construct(
-        /** Data pela regra, antes do ajuste (dp.registros.prazo_base). */
+        /** Data pela regra, antes do ajuste (registros.prazo_base). */
         public DateTimeImmutable $base,
-        /** Data efetiva, já em dia útil (dp.registros.prazo). */
+        /** Data efetiva, já em dia útil (registros.prazo). */
         public DateTimeImmutable $efetivo,
     ) {}
 }

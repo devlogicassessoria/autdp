@@ -18,7 +18,7 @@ class Competencia extends Model
 
     public const FECHADA = 'fechada';
 
-    protected $table = 'dp.competencias';
+    protected $table = 'competencias';
 
     public $timestamps = false;
 

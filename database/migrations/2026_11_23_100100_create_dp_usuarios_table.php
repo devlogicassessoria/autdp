@@ -8,11 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('dp.usuarios', function (Blueprint $t) {
+        Schema::create('usuarios', function (Blueprint $t) {
             $t->id();
             $t->string('nome', 120);
             $t->string('email', 180)->unique();
-            $t->rawColumn('papel', 'dp.papel_usuario')->default('colaborador');
+            $t->rawColumn('papel', 'papel_usuario')->default('colaborador');
             $t->boolean('analista')->default(true); // aparece nas listas de responsável
             $t->boolean('ativo')->default(true);
             $t->string('password', 255);
@@ -24,6 +24,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('dp.usuarios');
+        Schema::dropIfExists('usuarios');
     }
 };

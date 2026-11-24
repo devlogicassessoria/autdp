@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Correções em integracao.registrar_evento_onvio (revisão de 23/11/2026):
+ * Correções em registrar_evento_onvio (revisão de 23/11/2026):
  * - recusa recebido_em no futuro (congelaria o aviso);
  * - evento atrasado não sobrescreve tipo, título, cliente nem link;
  * - candidatos só com códigos inteiros (sem cortar no meio de um código);
@@ -16,8 +16,8 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
-            CREATE OR REPLACE FUNCTION integracao.registrar_evento_onvio(p jsonb) RETURNS text
-            LANGUAGE plpgsql SECURITY DEFINER SET search_path = integracao, dp, pg_temp AS $$
+            CREATE OR REPLACE FUNCTION registrar_evento_onvio(p jsonb) RETURNS text
+            LANGUAGE plpgsql SECURITY DEFINER AS $$
             DECLARE
                 v_onvio   text := upper(btrim(coalesce(p->>'onvio_id', '')));
                 v_evento  text := coalesce(nullif(btrim(p->>'evento'), ''), 'outro');
@@ -64,13 +64,13 @@ return new class extends Migration
                 v_msg := coalesce(v_msg, 'sem-id:' || md5(v_onvio || '|' || v_evento || '|' || extract(epoch FROM v_em)::text));
 
                 -- Cliente: nome normalizado igual; senão prefixo em qualquer direção (skill integracao-onvio).
-                v_alvo := integracao.normalizar_nome(v_cliente);
+                v_alvo := normalizar_nome(v_cliente);
                 IF v_alvo <> '' THEN
                     SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
-                    FROM dp.empresas e WHERE e.ativo AND integracao.normalizar_nome(e.razao_social) = v_alvo;
+                    FROM empresas e WHERE e.ativo AND normalizar_nome(e.razao_social) = v_alvo;
                     IF v_cods IS NULL THEN
                         SELECT array_agg(DISTINCT e.codigo ORDER BY e.codigo) INTO v_cods
-                        FROM dp.empresas e, LATERAL (SELECT integracao.normalizar_nome(e.razao_social) AS n) x
+                        FROM empresas e, LATERAL (SELECT normalizar_nome(e.razao_social) AS n) x
                         WHERE e.ativo AND x.n <> '' AND (x.n LIKE v_alvo || ' %' OR v_alvo LIKE x.n || ' %');
                     END IF;
                 END IF;
@@ -81,12 +81,12 @@ return new class extends Migration
                 END IF;
                 IF cardinality(v_cods) = 1 THEN
                     SELECT u.nome INTO v_resp
-                    FROM dp.empresas e
-                    LEFT JOIN dp.usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
+                    FROM empresas e
+                    LEFT JOIN usuarios u ON u.id = CASE WHEN v_tipo = 'Rescisão' THEN coalesce(e.resp_rescisao_id, e.analista_id) ELSE e.analista_id END
                     WHERE e.codigo = v_cods[1];
                 END IF;
 
-                INSERT INTO integracao.onvio_eventos (onvio_id, evento, tipo, subtipo, titulo, cliente_onvio, cod_cliente, recebido_em, assunto, message_id)
+                INSERT INTO onvio_eventos (onvio_id, evento, tipo, subtipo, titulo, cliente_onvio, cod_cliente, recebido_em, assunto, message_id)
                 VALUES (v_onvio, v_evento, v_tipo, v_subtipo, v_titulo, v_cliente, v_cand, v_em, v_assunto, v_msg)
                 ON CONFLICT (message_id) DO NOTHING
                 RETURNING id INTO v_id;
@@ -94,7 +94,7 @@ return new class extends Migration
                     RETURN 'duplicado';
                 END IF;
 
-                INSERT INTO integracao.onvio_solicitacoes AS s
+                INSERT INTO onvio_solicitacoes AS s
                     (onvio_id, tipo, subtipo, titulo, cliente_onvio, cod_cliente, cliente_ok, responsavel, status,
                      ultimo_evento, ultimo_evento_em, aberta_em, link, lida, updated_at)
                 VALUES (v_onvio, v_tipo, v_subtipo, v_titulo, v_cliente, v_cand,
@@ -122,6 +122,10 @@ return new class extends Migration
                     updated_at       = now();
 
                 RETURN 'registrado';
+            END $$;
+            -- Função com privilégios do dono: search_path fixo no schema do sistema e pg_temp por último.
+            DO $$ BEGIN
+                EXECUTE format('ALTER FUNCTION registrar_evento_onvio(jsonb) SET search_path = %I, pg_temp', current_schema());
             END $$;
             SQL);
     }

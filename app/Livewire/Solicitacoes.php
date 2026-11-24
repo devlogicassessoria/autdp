@@ -127,7 +127,7 @@ class Solicitacoes extends Component
 
     private function novaDoOnvio(string $onvioId): void
     {
-        $aviso = DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->first();
+        $aviso = DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->first();
         if ($aviso === null) {
             return;
         }
@@ -305,7 +305,7 @@ class Solicitacoes extends Component
     {
         $this->sanearFiltros();
         $hoje = now()->toDateString();
-        $base = fn () => DB::table('dp.solicitacoes as r')->leftJoin('dp.empresas as e', 'e.id', '=', 'r.empresa_id');
+        $base = fn () => DB::table('solicitacoes as r')->leftJoin('empresas as e', 'e.id', '=', 'r.empresa_id');
 
         $consulta = $this->filtrar($base(), $hoje);
         $total = (clone $consulta)->count();
@@ -313,11 +313,11 @@ class Solicitacoes extends Component
         $pagina = min($this->pagina, $paginas);
 
         $lista = $consulta
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 'r.responsavel_id')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->select('r.id', 'r.tipo', 'r.funcionario_nome', 'r.titulo', 'r.canal', 'r.recebida_em', 'r.documentacao_completa',
                 'r.documentacao_completa_em', 'r.prazo', 'r.status', 'e.codigo', 'e.razao_social', 'u.nome as responsavel')
-            ->selectRaw('(SELECT count(*) FILTER (WHERE se.concluida) FROM dp.solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_ok')
-            ->selectRaw('(SELECT count(*) FROM dp.solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_total')
+            ->selectRaw('(SELECT count(*) FILTER (WHERE se.concluida) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_ok')
+            ->selectRaw('(SELECT count(*) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_total')
             ->orderByRaw('r.prazo ASC NULLS LAST')->orderBy('r.recebida_em')->orderBy('r.id')
             ->offset(($pagina - 1) * self::POR_PAGINA)->limit(self::POR_PAGINA)
             ->get()
@@ -343,9 +343,9 @@ class Solicitacoes extends Component
             'paginas' => $paginas,
             'totais' => $totais,
             'podeCriar' => Gate::allows('create', Solicitacao::class),
-            'responsaveis' => DB::table('dp.usuarios as u')
+            'responsaveis' => DB::table('usuarios as u')
                 ->where(fn ($q) => $q->where(fn ($q) => $q->where('u.ativo', true)->where('u.analista', true))
-                    ->orWhereExists(fn ($q) => $q->from('dp.solicitacoes as s')->whereColumn('s.responsavel_id', 'u.id')))
+                    ->orWhereExists(fn ($q) => $q->from('solicitacoes as s')->whereColumn('s.responsavel_id', 'u.id')))
                 ->orderBy('u.nome')->get(['u.id', 'u.nome']),
             'painel' => $this->modo ? $this->painel() : null,
         ]);
@@ -382,7 +382,7 @@ class Solicitacoes extends Component
         }
 
         $s = Solicitacao::query()->with(['empresa', 'responsavel'])->findOrFail($this->solicitacaoId);
-        $etapas = DB::table('dp.solicitacao_etapas as se')->leftJoin('dp.usuarios as u', 'u.id', '=', 'se.concluida_por')
+        $etapas = DB::table('solicitacao_etapas as se')->leftJoin('usuarios as u', 'u.id', '=', 'se.concluida_por')
             ->where('se.solicitacao_id', $s->id)->orderBy('se.ordem')
             ->get(['se.ordem', 'se.descricao', 'se.indica_entrega', 'se.concluida', 'se.concluida_em', 'u.nome as concluida_por']);
         $podeEditar = Gate::allows('update', $s);
@@ -403,7 +403,7 @@ class Solicitacoes extends Component
             'empresas' => $gerente ? $empresas : collect(),
             'editores' => $gerente ? $editores->when($s->responsavel_id && ! $editores->contains('id', $s->responsavel_id),
                 fn ($c) => $c->push($s->responsavel)) : collect(),
-            'historico' => Historico::query()->from('dp.historico as h')->leftJoin('dp.usuarios as u', 'u.id', '=', 'h.usuario_id')
+            'historico' => Historico::query()->from('historico as h')->leftJoin('usuarios as u', 'u.id', '=', 'h.usuario_id')
                 ->where('h.entidade', 'solicitacao')->where('h.entidade_id', $s->id)
                 ->orderByDesc('h.ocorrido_em')->orderByDesc('h.id')->limit(20)->get(['h.*', 'u.nome as usuario_nome'])
                 ->map(fn (Historico $h) => (object) [

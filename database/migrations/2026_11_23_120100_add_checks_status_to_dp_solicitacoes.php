@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Consistência de dp.solicitacoes também para quem grava fora da aplicação (ex. integração):
+ * Consistência de solicitacoes também para quem grava fora da aplicação (ex. integração):
  * sem "não aplicável"; data de conclusão só em concluída; documentação "completa no recebimento"
  * não tem data de completa; concluída nunca com documentação incompleta (regras §5).
  */
@@ -20,14 +20,14 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::CHECKS as $nome => $expressao) {
-            DB::statement("ALTER TABLE dp.solicitacoes ADD CONSTRAINT {$nome} CHECK ({$expressao})");
+            DB::statement("ALTER TABLE solicitacoes ADD CONSTRAINT {$nome} CHECK ({$expressao})");
         }
     }
 
     public function down(): void
     {
         foreach (array_keys(self::CHECKS) as $nome) {
-            DB::statement("ALTER TABLE dp.solicitacoes DROP CONSTRAINT IF EXISTS {$nome}");
+            DB::statement("ALTER TABLE solicitacoes DROP CONSTRAINT IF EXISTS {$nome}");
         }
     }
 };

@@ -11,10 +11,10 @@ Regras oficiais: `docs/regras-negocio.md` §1, §5 e §8. Não altere regra sem 
 
 ```
 app/Domain/Prazos/
-  CalendarioUtil.php        # isDiaUtil, proximoDiaUtil, enesimoDiaUtil — feriados injetados (dp.feriados)
+  CalendarioUtil.php        # isDiaUtil, proximoDiaUtil, enesimoDiaUtil — feriados injetados (feriados)
   CalculadoraPrazo.php      # prazo(servico, competencia, tipoFolha): PrazoCalculado {base, efetivo}
   PrazoSolicitacao.php      # prazo de demanda: 1º dia útil após recebimento/documentação completa
-  RegraPrazo.php            # interpreta o JSON de dp.servicos.regra_prazo
+  RegraPrazo.php            # interpreta o JSON de servicos.regra_prazo
 tests/Unit/Prazos/
   CalculadoraPrazoTest.php  # dataset com a tabela §8
 ```

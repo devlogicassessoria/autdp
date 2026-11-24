@@ -13,8 +13,8 @@ class FeriadosSeeder extends Seeder
 {
     public function run(): void
     {
-        if (DB::table('dp.feriados')->exists()) {
-            $this->command?->warn('dp.feriados já tem dados — FeriadosSeeder ignorado.');
+        if (DB::table('feriados')->exists()) {
+            $this->command?->warn('feriados já tem dados — FeriadosSeeder ignorado.');
 
             return;
         }

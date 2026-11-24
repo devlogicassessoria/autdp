@@ -51,7 +51,7 @@ class ResumoPainel
      */
     private function contagens(Competencia $competencia): Collection
     {
-        return $this->cache[$competencia->id] ??= $this->filtrar(DB::table('dp.registros as r')->where('r.competencia_id', $competencia->id))
+        return $this->cache[$competencia->id] ??= $this->filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id))
             ->selectRaw('r.responsavel_id, r.servico_codigo, '.Indicadores::situacaoSql().' AS situacao, count(*)::int AS n', [$this->hoje])
             ->groupByRaw('1, 2, 3')
             ->get();
@@ -70,26 +70,26 @@ class ResumoPainel
             'percentual' => $aplicaveis > 0 ? (int) floor($concluidas * 100 / $aplicaveis) : 0,
             'em_atraso' => (int) ($porSituacao[Situacao::EM_ATRASO] ?? 0),
             // Pelo status gravado (como a lista): inclui as que já estão em atraso.
-            'aguardando_documentacao' => $this->filtrar(DB::table('dp.registros as r')->where('r.competencia_id', $competencia->id))
+            'aguardando_documentacao' => $this->filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id))
                 ->where('r.status', 'aguardando_documentacao')->count(),
-            Indicadores::AGUARDANDO_VALIDACAO => $this->filtrar(DB::table('dp.registros as r')->where('r.competencia_id', $competencia->id))
+            Indicadores::AGUARDANDO_VALIDACAO => $this->filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id))
                 ->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings())->count(),
             // Só desta competência (aberta ou fechada), mesmo critério de "em atraso".
-            'vencendo' => $this->filtrar(DB::table('dp.registros as r')->where('r.competencia_id', $competencia->id))
+            'vencendo' => $this->filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id))
                 ->whereNotIn('r.status', Situacao::STATUS_FINAIS)
                 ->whereBetween('r.prazo', [$this->hoje, $this->limiteVencimento()])->count(),
         ];
     }
 
     /**
-     * Serviços que existem na competência, na ordem do catálogo (colunas vêm de dp.servicos).
+     * Serviços que existem na competência, na ordem do catálogo (colunas vêm de servicos).
      *
      * @return Collection<int, object{codigo: string, nome: string, nome_curto: string}>
      */
     public function servicos(Competencia $competencia): Collection
     {
-        return DB::table('dp.servicos as s')
-            ->whereExists(fn (Builder $q) => $q->from('dp.registros as r')
+        return DB::table('servicos as s')
+            ->whereExists(fn (Builder $q) => $q->from('registros as r')
                 ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
             ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
     }
@@ -118,7 +118,7 @@ class ResumoPainel
     public function analistaPorServico(Competencia $competencia): array
     {
         $contagens = $this->contagens($competencia)->where('situacao', '<>', 'nao_aplicavel');
-        $nomes = DB::table('dp.usuarios')->whereIn('id', $contagens->pluck('responsavel_id')->filter()->unique())->pluck('nome', 'id');
+        $nomes = DB::table('usuarios')->whereIn('id', $contagens->pluck('responsavel_id')->filter()->unique())->pluck('nome', 'id');
 
         $linhas = [];
         foreach ($contagens->groupBy(fn ($c) => $c->responsavel_id ?? 0) as $id => $grupo) {
@@ -172,8 +172,8 @@ class ResumoPainel
     /** Registros não finais de competências abertas, com dados para listar. */
     private function naoFinais(): Builder
     {
-        return DB::table('dp.registros as r')
-            ->join('dp.competencias as c', 'c.id', '=', 'r.competencia_id')
+        return DB::table('registros as r')
+            ->join('competencias as c', 'c.id', '=', 'r.competencia_id')
             ->where('c.status', Competencia::ABERTA)
             ->whereNotIn('r.status', Situacao::STATUS_FINAIS);
     }
@@ -183,9 +183,9 @@ class ResumoPainel
         $q = $this->filtrar($q);
         $total = (clone $q)->count();
         $itens = $q
-            ->join('dp.empresas as e', 'e.id', '=', 'r.empresa_id')
-            ->join('dp.servicos as s', 's.codigo', '=', 'r.servico_codigo')
-            ->leftJoin('dp.usuarios as u', 'u.id', '=', 'r.responsavel_id')
+            ->join('empresas as e', 'e.id', '=', 'r.empresa_id')
+            ->join('servicos as s', 's.codigo', '=', 'r.servico_codigo')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->orderBy('r.prazo')->orderBy('e.razao_social')->orderBy('s.ordem')
             ->limit(self::LIMITE_LISTA)
             ->get(['r.id', 'r.competencia_id', 'c.referencia', 'r.status', 'r.prazo', 'r.pendencias',
@@ -226,7 +226,7 @@ class ResumoPainel
      */
     public function solicitacoesPorTipo(): array
     {
-        $linhas = $this->filtrar(DB::table('dp.solicitacoes as r'))
+        $linhas = $this->filtrar(DB::table('solicitacoes as r'))
             ->whereNotIn('r.status', Situacao::STATUS_FINAIS)
             ->groupBy('r.tipo')
             ->selectRaw("r.tipo::text AS tipo, count(*)::int AS abertas,

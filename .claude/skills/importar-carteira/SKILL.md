@@ -15,10 +15,10 @@ Colunas: `codigo; codigo_dominio (S/N); razao_social; documento; grupo; qtd_func
 
 Implemente `php artisan dp:importar-carteira {arquivo} {--simular}`:
 1. Ler o CSV e normalizar: trim, nomes de analista em maiúsculas, documento só dígitos com zeros à esquerda (14 para CNPJ, 11 para CPF).
-2. Criar analistas que não existirem em `dp.usuarios` (papel `colaborador`, `ativo = false` até o gerente ativar e definir acesso).
+2. Criar analistas que não existirem em `usuarios` (papel `colaborador`, `ativo = false` até o gerente ativar e definir acesso).
 3. **Upsert por `codigo`**: atualiza cadastro e nunca apaga empresa. Empresa que sumiu do arquivo só aparece no relatório; a gerência decide a saída.
 4. Marcar `revisar` quando faltar analista em empresa com folha ou o tipo de folha estiver vazio.
-5. Gravar em `dp.historico` (entidade `empresa`, ação `importacao`).
+5. Gravar em `historico` (entidade `empresa`, ação `importacao`).
 6. `--simular`: não grava; mostra novas, alteradas (diff de campos), ausentes e com revisão.
 
 Resultado esperado na carga inicial: 175 empresas (91 variáveis, 35 fixas, 20 domésticas, 13 pró-labore, 16 sem folha) e 4 analistas (EDUARDA, GISELE, JOÃO, KELEN).

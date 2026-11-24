@@ -97,7 +97,7 @@ class GerenciarUsuarios
 
     public function encerrarSessoes(User $u, ?string $manterSessao = null): void
     {
-        DB::table('public.sessions')->where('user_id', $u->id)
+        DB::table('sessions')->where('user_id', $u->id)
             ->when($manterSessao, fn ($q) => $q->where('id', '<>', $manterSessao))->delete();
     }
 

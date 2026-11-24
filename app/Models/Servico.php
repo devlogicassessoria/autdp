@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Servico extends Model
 {
-    protected $table = 'dp.servicos';
+    protected $table = 'servicos';
 
     protected $primaryKey = 'codigo';
 

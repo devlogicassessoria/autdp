@@ -10,7 +10,7 @@ Você revisa mudanças no Logic DP. Comece por `git diff` (ou `git diff main...H
 Checklist, nesta ordem:
 1. **Regras do DP** (`docs/regras-negocio.md`): prazos, aplicabilidade, status, "em atraso" calculado, conclusão só com entrega confirmada, competência fechada somente leitura, controle individual por empresa.
 2. **Permissões**: toda ação de escrita protegida por Policy/Gate no servidor; visualizador não escreve; só gerente abre/fecha/reabre competência, edita cadastro e feriados.
-3. **Histórico**: alteração de status, responsável, etapa, cadastro e competência gera linha em `dp.historico`.
+3. **Histórico**: alteração de status, responsável, etapa, cadastro e competência gera linha em `historico`.
 4. **Dados**: migrations novas (não editadas), reversíveis, FKs e CHECKs presentes; `schema.sql` atualizado; nenhuma query sem filtro de competência nas telas de rotina.
 5. **LGPD e segredos**: nada de senha, token, login de portal, dados de saúde, CPF em log; `.env` e `database/seeds/private/` fora do git.
 6. **Testes**: o comportamento novo tem teste Pest; casos de borda de prazo cobertos (tabela §8); `./vendor/bin/pest` passa.

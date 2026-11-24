@@ -11,12 +11,12 @@ beforeEach(function () {
     $this->empresa = Empresa::create([
         'codigo' => '1', 'razao_social' => 'EMPRESA TESTE', 'tipo_folha' => 'variavel', 'inicio_competencia' => '2026-11-01',
     ]);
-    $this->competenciaId = DB::table('dp.competencias')->insertGetId(['referencia' => '2026-11-01']);
+    $this->competenciaId = DB::table('competencias')->insertGetId(['referencia' => '2026-11-01']);
 });
 
 function novoRegistro(array $campos): int
 {
-    return DB::table('dp.registros')->insertGetId($campos + [
+    return DB::table('registros')->insertGetId($campos + [
         'competencia_id' => test()->competenciaId,
         'empresa_id' => test()->empresa->id,
         'servico_codigo' => 'fgts',
@@ -29,7 +29,7 @@ it('view calcula em_atraso e nunca para status final', function () {
     $futuro = novoRegistro(['servico_codigo' => 'fgts', 'prazo' => '2999-01-04']);
     $suspenso = novoRegistro(['servico_codigo' => 'inss', 'prazo' => '2000-01-03', 'status' => 'suspensa']);
 
-    $situacao = DB::table('dp.v_registros_situacao')->pluck('situacao', 'id');
+    $situacao = DB::table('v_registros_situacao')->pluck('situacao', 'id');
 
     expect($situacao[$vencido])->toBe('em_atraso')
         ->and($situacao[$futuro])->toBe('pendente')
@@ -43,7 +43,7 @@ it('não deixa concluir sem entrega confirmada e data de conclusão', function (
 it('aceita concluir com entrega confirmada e data', function () {
     $id = novoRegistro(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-12-10']);
 
-    expect(DB::table('dp.registros')->find($id)->status)->toBe('concluida');
+    expect(DB::table('registros')->find($id)->status)->toBe('concluida');
 });
 
 it('aguardando documentação exige pendência', function () {
@@ -56,7 +56,7 @@ it('um único registro por empresa × serviço × competência', function () {
 })->throws(QueryException::class, 'unique');
 
 it('competência sempre no dia 1', function () {
-    DB::table('dp.competencias')->insert(['referencia' => '2026-12-15']);
+    DB::table('competencias')->insert(['referencia' => '2026-12-15']);
 })->throws(QueryException::class, 'competencias_referencia_dia_1_check');
 
 it('conexão usa o fuso de São Paulo', function () {
@@ -73,12 +73,12 @@ it('empresa: início e saída no dia 1 e saída depois do início', function (ar
 ]);
 
 it('etapa geral (tipo de folha nulo) não pode repetir', function () {
-    DB::table('dp.servico_etapas')->insert(['servico_codigo' => 'folha', 'tipo_folha' => null, 'ordem' => 1, 'descricao' => 'Duplicada']);
+    DB::table('servico_etapas')->insert(['servico_codigo' => 'folha', 'tipo_folha' => null, 'ordem' => 1, 'descricao' => 'Duplicada']);
 })->throws(QueryException::class, 'servico_etapas_unica');
 
 function novaSolicitacao(array $campos): void
 {
-    DB::table('dp.solicitacoes')->insert($campos + ['tipo' => 'ferias', 'canal' => 'email', 'recebida_em' => '2026-11-19']);
+    DB::table('solicitacoes')->insert($campos + ['tipo' => 'ferias', 'canal' => 'email', 'recebida_em' => '2026-11-19']);
 }
 
 it('solicitação aguardando documentação exige o que está pendente', function () {

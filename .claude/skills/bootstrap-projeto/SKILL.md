@@ -16,8 +16,8 @@ Pré-requisitos: PHP 8.4+ com `pdo_pgsql`, `intl` e `zip`, Composer e Docker (pa
    composer require --dev pestphp/pest pestphp/pest-plugin-laravel laravel/pint
    ./vendor/bin/pest --init
    ```
-2. **Banco** — `cp .env.example .env`; `docker compose up -d db`; `php artisan key:generate`. Em `config/database.php`, conexão `pgsql` com `'search_path' => 'dp,integracao,public'`.
-3. **Migrations** — Gerar a partir de `database/schema.sql`, nesta ordem: schemas e enums → usuários → empresas → catálogo (serviços, etapas, exceções, feriados) → competências e registros → solicitações → histórico → integração → views. Seguir a skill `migracao-postgres`. O model `User` usa `dp.usuarios` para autenticação.
+2. **Banco** — `cp .env.example .env` (banco `projetosdev` do Postgres da máquina); `php artisan key:generate`; `php artisan dp:criar-schema`. Em `config/database.php`, conexão `pgsql` com `'search_path' => env('DB_SCHEMA', 'logic_dp')` — um único schema, nomes sem qualificação.
+3. **Migrations** — Gerar a partir de `database/schema.sql`, nesta ordem: enums → usuários → empresas → catálogo (serviços, etapas, exceções, feriados) → competências e registros → solicitações → histórico → integração → views. Seguir a skill `migracao-postgres`. O model `User` usa `usuarios` para autenticação.
 4. **Seeders** — `ServicosSeeder` e `FeriadosSeeder` executando `database/seeds/servicos.sql` e `feriados.sql`; `UsuarioGerenteSeeder` lendo `DP_GERENTE_EMAIL` e `DP_GERENTE_SENHA` do `.env` (nunca senha fixa no código).
 5. **Carteira** — Implementar e rodar a skill `importar-carteira`.
 6. **Prazos** — Implementar a skill `regras-prazos-dp` com o dataset completo antes de qualquer tela.

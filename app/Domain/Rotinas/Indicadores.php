@@ -6,7 +6,7 @@ use App\Domain\Prazos\Situacao;
 use Illuminate\Database\Query\Builder;
 
 /**
- * Expressões SQL das situações calculadas (nunca gravadas), sobre dp.registros com alias "r".
+ * Expressões SQL das situações calculadas (nunca gravadas), sobre registros com alias "r".
  */
 final class Indicadores
 {
@@ -17,7 +17,7 @@ final class Indicadores
 
     public const AGUARDANDO_VALIDACAO = 'aguardando_validacao';
 
-    /** Situação efetiva (igual a dp.v_registros_situacao, mas com "hoje" como parâmetro). Binding: [hoje]. */
+    /** Situação efetiva (igual a v_registros_situacao, mas com "hoje" como parâmetro). Binding: [hoje]. */
     public static function situacaoSql(): string
     {
         $finais = "'".implode("','", Situacao::STATUS_FINAIS)."'";
@@ -31,9 +31,9 @@ final class Indicadores
         $finais = "'".implode("','", Situacao::STATUS_FINAIS)."'";
 
         return "(r.status NOT IN ({$finais})
-            AND EXISTS (SELECT 1 FROM dp.registro_etapas a JOIN dp.servico_etapas sa ON sa.id = a.etapa_id
+            AND EXISTS (SELECT 1 FROM registro_etapas a JOIN servico_etapas sa ON sa.id = a.etapa_id
                         WHERE a.registro_id = r.id AND sa.descricao = ? AND a.concluida)
-            AND EXISTS (SELECT 1 FROM dp.registro_etapas b JOIN dp.servico_etapas sb ON sb.id = b.etapa_id
+            AND EXISTS (SELECT 1 FROM registro_etapas b JOIN servico_etapas sb ON sb.id = b.etapa_id
                         WHERE b.registro_id = r.id AND sb.descricao = ? AND NOT b.concluida))";
     }
 
@@ -44,7 +44,7 @@ final class Indicadores
     }
 
     /**
-     * Filtro de responsável sobre dp.registros "r": '' todos · 'nenhum' · id do usuário. Outros valores: sem filtro.
+     * Filtro de responsável sobre registros "r": '' todos · 'nenhum' · id do usuário. Outros valores: sem filtro.
      */
     public static function filtrarResponsavel(Builder $q, string $filtro): Builder
     {

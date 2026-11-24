@@ -46,14 +46,14 @@ class CriarSolicitacao
             // Vínculo com o aviso do Onvio: existe e ainda não virou solicitação. Criar a partir dele = conferido.
             $onvioId = $n->onvioId === null ? null : strtoupper(trim($n->onvioId));
             if ($onvioId !== null) {
-                $aviso = DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->lockForUpdate()->first();
+                $aviso = DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->lockForUpdate()->first();
                 if ($aviso === null) {
                     throw new SolicitacaoException('Aviso do Onvio não encontrado.');
                 }
                 if (Solicitacao::query()->where('onvio_id', $onvioId)->exists()) {
                     throw new SolicitacaoException('Este aviso do Onvio já virou uma solicitação no DP.');
                 }
-                DB::table('integracao.onvio_solicitacoes')->where('onvio_id', $onvioId)->where('lida', false)
+                DB::table('onvio_solicitacoes')->where('onvio_id', $onvioId)->where('lida', false)
                     ->update(['lida' => true, 'lida_por' => $usuario->id, 'lida_em' => now()]);
             }
 
@@ -75,12 +75,12 @@ class CriarSolicitacao
             ]);
 
             $etapas = DB::affectingStatement(
-                'INSERT INTO dp.solicitacao_etapas (solicitacao_id, ordem, descricao, indica_entrega)
-                 SELECT ?, ordem, descricao, indica_entrega FROM dp.solicitacao_modelo_etapas WHERE tipo = ?::dp.tipo_solicitacao',
+                'INSERT INTO solicitacao_etapas (solicitacao_id, ordem, descricao, indica_entrega)
+                 SELECT ?, ordem, descricao, indica_entrega FROM solicitacao_modelo_etapas WHERE tipo = ?::tipo_solicitacao',
                 [$s->id, $n->tipo],
             );
             // Sem modelo (deploy sem a carga de etapas) a regra da etapa de entrega ficaria furada.
-            $comEntrega = DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $s->id)->where('indica_entrega', true)->exists();
+            $comEntrega = DB::table('solicitacao_etapas')->where('solicitacao_id', $s->id)->where('indica_entrega', true)->exists();
             if ($etapas === 0 || ! $comEntrega) {
                 throw new SolicitacaoException('Checklist deste tipo não está cadastrado (rode o SolicitacaoEtapasSeeder). Avise a gerência.');
             }

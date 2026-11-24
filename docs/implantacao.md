@@ -6,7 +6,7 @@ Stack de produção (`docker-compose.prod.yml`), quatro contêineres:
 
 | Contêiner | O que faz |
 |---|---|
-| `db` | PostgreSQL 16 (volume `pgdata`). **Não publica porta.** |
+| `db` | PostgreSQL 16 (volume `pgdata`), banco `logic_dp` com o schema `logic_dp` (`DB_SCHEMA`). **Não publica porta.** |
 | `app` | PHP 8.4-FPM com a aplicação (imagem `docker/app/Dockerfile`, sem dependências de desenvolvimento, sem testes, sem `database/seeds/private/`). |
 | `web` | Caddy: HTTPS automático (Let's Encrypt), cabeçalhos de segurança, bloqueia `/.env`, `/storage`, `/vendor`. |
 | `backup` | `pg_dump` diário às 02:30, criptografado (AES-256), retenção de 30 dias e cópia externa via rclone. |
@@ -24,7 +24,7 @@ scripts/validar-local.sh artisan dp:usuario criar --nome="Seu Nome" --email=voce
 # (o 1º gerente dispensa --por; nas demais ações: --por=<seu e-mail>, que vai como autor no histórico)
 ```
 
-Há um único `.env` (copiado do `.env.example`). Na sua máquina ele serve ao desenvolvimento (`php artisan serve`) e à validação: o `subir` aplica por cima as configurações de produção (debug desligado, https, sessão segura, banco interno, `localhost`) sem alterar o arquivo. O banco da validação é separado do de desenvolvimento, com a mesma senha do `.env`.
+Há um único `.env` (copiado do `.env.example`) e um único banco: o `projetosdev` do Postgres da máquina, schema `logic_dp` — o mesmo do desenvolvimento (não há Postgres em contêiner na validação). O `subir` cria o schema se faltar, aplica migrations e cargas, e roda a aplicação com as configurações de produção por cima (debug desligado, https, sessão segura, `localhost`), sem alterar o `.env`. Os contêineres usam a rede do host para alcançar o Postgres local; o PHP-FPM escuta só em `127.0.0.1:9000`.
 
 Abra https://localhost (o navegador avisa do certificado local na 1ª vez), entre com a senha provisória mostrada, troque a senha e percorra o roteiro:
 
@@ -33,10 +33,10 @@ Abra https://localhost (o navegador avisa do certificado local na 1ª vez), entr
 3. Painel, Cronograma, Excel (botão "Exportar Excel").
 4. Solicitações: criar férias/rescisão, documentação incompleta → completa, concluir.
 5. Equipe: `scripts/validar-local.sh artisan dp:usuario listar`; ativar os analistas importados com e-mail real (`dp:usuario alterar <id> --email=... --ativar --por=<seu e-mail>`) e gerar senha provisória (`dp:usuario senha <id> --por=<seu e-mail>`).
-6. Backup: `scripts/validar-local.sh backup` e `scripts/validar-local.sh restaurar` (restaura em banco separado e mostra as contagens).
+6. Backup: `scripts/validar-local.sh backup` e `scripts/validar-local.sh restaurar` (restaura num Postgres temporário em contêiner — o usuário do `projetosdev` não cria bancos — mostra as contagens e descarta).
 7. `scripts/validar-local.sh artisan dp:verificar-instalacao --producao` → "Instalação OK".
 
-Parar: `scripts/validar-local.sh descer`. Recomeçar do zero: `scripts/validar-local.sh apagar` (apaga o banco de validação).
+Parar: `scripts/validar-local.sh descer`. `scripts/validar-local.sh apagar` remove contêineres e volumes da stack; **não** toca no banco `projetosdev`.
 
 Os arquivos de `backups-local/` ficam com dono `root` (gerados pelo contêiner): para apagar, `sudo rm -r backups-local`.
 
@@ -50,7 +50,7 @@ Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de us
    - `.env` a partir do `.env.example`, trocando cada valor pelo indicado em "servidor:" (APP_ENV=production, APP_DEBUG=false, APP_KEY nova, DB_PASSWORD longa, `APP_URL`/`APP_DOMAIN` com autdp.logicassessoria.online, sessão segura, `BACKUP_DIR=/srv/logic-dp/backups`).
    - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
    - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; no `.env`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
-4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
+4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → `dp:criar-schema` → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
 5. **Cargas iniciais:** `docker compose -f docker-compose.prod.yml exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
 6. **Equipe:** `exec app php artisan dp:usuario criar ... --papel=gerente` (o 1º dispensa `--por`) e os demais com `--por=<e-mail do gerente>` (autor no histórico). Senhas provisórias são entregues pessoalmente; troca obrigatória no 1º acesso.
 7. **Verificar:** `exec app php artisan dp:verificar-instalacao --producao` → "Instalação OK".
@@ -59,7 +59,7 @@ Atualizações: `scripts/deploy.sh` (faz backup antes das migrations).
 
 ## 3. Acesso do n8n ao Postgres (fase 4)
 
-O banco não publica porta. Para o n8n gravar os avisos do Onvio pela função `integracao.registrar_evento_onvio`:
+O banco não publica porta. Para o n8n gravar os avisos do Onvio pela função `logic_dp.registrar_evento_onvio`:
 
 - **Se o n8n roda no mesmo servidor:** ligar o contêiner do n8n à rede `logic-dp_default` e usar host `db`, porta 5432.
 - **Se o n8n roda em outro servidor:** publicar a porta só para o IP do n8n — em `docker-compose.prod.yml`, no serviço `db`, `ports: ["<IP_PUBLICO_DO_SERVIDOR>:5432:5432"]` **e** regra de firewall aceitando 5432 apenas do IP do n8n; ativar SSL no Postgres e usar `sslmode=require` na credencial. Alternativa mais simples e segura: túnel SSH/WireGuard entre os servidores.
@@ -69,7 +69,7 @@ Depois siga "Troca para o Postgres" em `docs/integracao-onvio-n8n.md`.
 
 ## 4. Backup e restauração
 
-- Diário às 02:30 (horário de Brasília): `logic_dp-AAAAMMDD-HHMMSS.dump.enc` (banco) e `logic_dp-storage-...tar.gz.enc` (Excel de fechamento em `storage/app/private`), com `.sha256`.
+- Diário às 02:30 (horário de Brasília): `logic_dp-AAAAMMDD-HHMMSS.dump.enc` (só o schema do sistema, `PGSCHEMA` — nunca o banco inteiro, que pode ser compartilhado) e `logic_dp-storage-...tar.gz.enc` (Excel de fechamento em `storage/app/private`), com `.sha256`.
 - O dump só vale como OK depois de **validado** (decifrado e listado pelo `pg_restore`); qualquer falha grava `ERRO <data> <etapa>` em `ultimo-status` e **não** apaga backups antigos. A retenção (`BACKUP_RETENCAO_DIAS`, 30) só roda depois de um backup válido.
 - Cópia externa via rclone de tudo que ainda não estiver no destino (sem limite de idade: recupera dias em que o destino ficou fora). `secrets/rclone/` é montado gravável para o rclone renovar o token OAuth.
 - `dp:verificar-instalacao --producao` acusa ERRO se o último backup falhou, se não houver backup nas últimas 36 h ou se o arquivo for suspeito (< 10 KB); ATENÇÃO se não houver cópia externa.

@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cria os dp.registros (empresa × serviço) e as dp.registro_etapas de uma competência.
+ * Cria os registros (empresa × serviço) e as registro_etapas de uma competência.
  * Regras: docs/regras-negocio.md §2, §4 e §6; skill abrir-fechar-competencia.
  */
 class GeradorRegistros
@@ -24,7 +24,7 @@ class GeradorRegistros
      */
     public static function empresasElegiveis(string $referencia): Builder
     {
-        return DB::table('dp.empresas')
+        return DB::table('empresas')
             ->where('ativo', true)
             ->where('inicio_competencia', '<=', $referencia)
             ->where(fn (Builder $q) => $q->whereNull('saida_competencia')->orWhere('saida_competencia', '>=', $referencia));
@@ -58,13 +58,13 @@ class GeradorRegistros
 
         $empresas = self::empresasElegiveis($referencia)
             ->when($empresaIds !== null, fn (Builder $q) => $q->whereIn('id', $empresaIds))
-            ->whereNotExists(fn (Builder $q) => $q->from('dp.registros as r')
-                ->whereColumn('r.empresa_id', 'dp.empresas.id')
+            ->whereNotExists(fn (Builder $q) => $q->from('registros as r')
+                ->whereColumn('r.empresa_id', 'empresas.id')
                 ->where('r.competencia_id', $competencia->id))
             ->orderBy('id')
             ->get(['id', 'tipo_folha', 'analista_id']);
 
-        $excecoes = DB::table('dp.empresa_servico_excecoes')
+        $excecoes = DB::table('empresa_servico_excecoes')
             ->whereIn('empresa_id', $empresas->pluck('id'))
             ->get()
             ->mapWithKeys(fn ($e) => ["{$e->empresa_id}|{$e->servico_codigo}" => true]);
@@ -96,7 +96,7 @@ class GeradorRegistros
         }
 
         foreach (array_chunk($linhas, self::LOTE) as $lote) {
-            DB::table('dp.registros')->insert($lote);
+            DB::table('registros')->insert($lote);
         }
         $totais['registros'] = count($linhas);
 
@@ -111,14 +111,14 @@ class GeradorRegistros
      * Etapas conforme o tipo de folha congelado no registro: as específicas do tipo substituem as gerais.
      */
     private const SQL_ETAPAS = <<<'SQL'
-        INSERT INTO dp.registro_etapas (registro_id, etapa_id)
+        INSERT INTO registro_etapas (registro_id, etapa_id)
         SELECT r.id, se.id
-        FROM dp.registros r
-        JOIN dp.servico_etapas se ON se.servico_codigo = r.servico_codigo
+        FROM registros r
+        JOIN servico_etapas se ON se.servico_codigo = r.servico_codigo
         WHERE (
                 se.tipo_folha = r.tipo_folha
              OR (se.tipo_folha IS NULL AND NOT EXISTS (
-                    SELECT 1 FROM dp.servico_etapas esp
+                    SELECT 1 FROM servico_etapas esp
                     WHERE esp.servico_codigo = r.servico_codigo AND esp.tipo_folha = r.tipo_folha))
           )
         SQL;

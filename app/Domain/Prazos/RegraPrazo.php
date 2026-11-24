@@ -6,7 +6,7 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
- * Interpreta o JSON de dp.servicos.regra_prazo:
+ * Interpreta o JSON de servicos.regra_prazo:
  *   {"tipo":"dia_fixo","dia":N,"mes":"competencia|seguinte"}
  *   {"tipo":"dia_util","n":N,"mes":"seguinte"}
  *   {"tipo":"data_anual","dia":D,"mes":M,"ano":"competencia|seguinte"}

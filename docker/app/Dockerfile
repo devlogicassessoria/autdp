@@ -18,7 +18,8 @@ RUN apk add --no-cache icu-libs libpq libzip tzdata \
  && docker-php-ext-install -j"$(nproc)" pdo_pgsql intl zip opcache \
  && apk del .build \
  && cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
-ENV TZ=America/Sao_Paulo
+ENV TZ=America/Sao_Paulo \
+    PHP_FPM_LISTEN=9000
 COPY docker/app/php.ini /usr/local/etc/php/conf.d/zz-logic-dp.ini
 COPY docker/app/fpm.conf /usr/local/etc/php-fpm.d/zz-logic-dp.conf
 COPY docker/app/entrypoint.sh /usr/local/bin/logic-dp-entrypoint

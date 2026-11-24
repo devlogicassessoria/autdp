@@ -50,8 +50,8 @@ class Cronograma extends Component
             'competencias' => Competencia::query()->orderByDesc('referencia')->get(['id', 'referencia', 'status']),
             'prazos' => $prazos,
             'meses' => $cronograma->meses($competencia, $prazos),
-            'responsaveis' => DB::table('dp.usuarios as u')
-                ->whereExists(fn ($q) => $q->from('dp.registros as r')->whereColumn('r.responsavel_id', 'u.id')
+            'responsaveis' => DB::table('usuarios as u')
+                ->whereExists(fn ($q) => $q->from('registros as r')->whereColumn('r.responsavel_id', 'u.id')
                     ->where('r.competencia_id', $competencia->id))
                 ->orderBy('u.nome')->get(['u.id', 'u.nome']),
             'filtroRotinas' => $this->responsavel === '' ? [] : ['responsavel' => $this->responsavel],

@@ -24,7 +24,7 @@ class MarcarEtapaSolicitacao
                 throw new SolicitacaoException('Solicitação concluída: só a gerência altera as etapas.');
             }
 
-            $etapa = DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $solicitacaoId)->where('ordem', $ordem)->first();
+            $etapa = DB::table('solicitacao_etapas')->where('solicitacao_id', $solicitacaoId)->where('ordem', $ordem)->first();
             if ($etapa === null) {
                 throw new SolicitacaoException('Etapa não encontrada nesta solicitação.');
             }
@@ -32,7 +32,7 @@ class MarcarEtapaSolicitacao
                 return false;
             }
 
-            DB::table('dp.solicitacao_etapas')->where('solicitacao_id', $solicitacaoId)->where('ordem', $ordem)->update([
+            DB::table('solicitacao_etapas')->where('solicitacao_id', $solicitacaoId)->where('ordem', $ordem)->update([
                 'concluida' => $concluida,
                 'concluida_em' => $concluida ? now() : null,
                 'concluida_por' => $concluida ? $usuario->id : null,

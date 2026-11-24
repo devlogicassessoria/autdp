@@ -14,7 +14,7 @@ class Empresa extends Model
 
     public const TIPOS_FOLHA = ['variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha'];
 
-    protected $table = 'dp.empresas';
+    protected $table = 'empresas';
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
