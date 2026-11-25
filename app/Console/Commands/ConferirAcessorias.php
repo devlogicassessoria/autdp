@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\Acessorias\AlertaConferencia;
+use App\Domain\Acessorias\CompetenciaEmEntrega;
 use App\Domain\Acessorias\Conferencia;
 use App\Domain\Acessorias\MontarConferencia;
 use App\Domain\Acessorias\MotivoVerificar;
@@ -22,7 +23,7 @@ use Illuminate\Support\Carbon;
 class ConferirAcessorias extends Command
 {
     protected $signature = 'dp:conferir-acessorias
-        {competencia? : Competência YYYY-MM (sem argumento: todas as competências abertas)}
+        {competencia? : Competência YYYY-MM (sem argumento: a competência em entrega — mês anterior — e as abertas)}
         {--resumo : Só mostra a conferência, sem consultar o Acessórias}
         {--agendado : Execução do agendador: não roda em fim de semana nem feriado}';
 
@@ -78,8 +79,11 @@ class ConferirAcessorias extends Command
             return [trim((string) $arg).'-01'];
         }
 
+        // Sem argumento: a competência em entrega (mês anterior, mesmo fora do sistema) + as abertas (§6c).
         return Competencia::query()->where('status', Competencia::ABERTA)->orderBy('referencia')
-            ->get()->map(fn (Competencia $c) => $c->referencia->format('Y-m-d'))->all();
+            ->get()->map(fn (Competencia $c) => $c->referencia->format('Y-m-d'))
+            ->prepend(CompetenciaEmEntrega::referencia())
+            ->unique()->sort()->values()->all();
     }
 
     private function sincronizar(string $ref, string $rotulo): bool

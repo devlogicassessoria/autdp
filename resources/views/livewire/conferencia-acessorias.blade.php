@@ -35,11 +35,14 @@
     <div class="cabecalho">
         <h1>Conferência com o Acessórias</h1>
         <select aria-label="Competência" wire:model.live="competencia">
+            @if (! $emEntregaNaLista && $competencia !== $emEntrega)
+                <option value="{{ $emEntrega }}">Competência {{ \Illuminate\Support\Carbon::parse($emEntrega.'-01')->format('m/Y') }} (em entrega)</option>
+            @endif
             @unless ($naLista)
-                <option value="{{ $competencia }}">Competência {{ $refAtual->format('m/Y') }} (sem registros no DP)</option>
+                <option value="{{ $competencia }}">Competência {{ $refAtual->format('m/Y') }}{{ $competencia === $emEntrega ? ' (em entrega)' : '' }} (sem registros no DP)</option>
             @endunless
             @foreach ($competencias as $c)
-                <option value="{{ $c->referencia->format('Y-m') }}">Competência {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}</option>
+                <option value="{{ $c->referencia->format('Y-m') }}">Competência {{ $c->referencia->format('m/Y') }}{{ $c->referencia->format('Y-m') === $emEntrega ? ' (em entrega)' : '' }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}</option>
             @endforeach
         </select>
         <input type="month" aria-label="Outra competência" title="Digite outra competência (mês/ano)" value="{{ $competencia }}"

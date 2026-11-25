@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Acessorias\AlertaConferencia;
+use App\Domain\Acessorias\CompetenciaEmEntrega;
 use App\Domain\Acessorias\ConsultaAcessorias;
 use App\Domain\Acessorias\LinhaConferencia;
 use App\Domain\Acessorias\MontarConferencia;
@@ -474,17 +475,35 @@ it('comando --resumo só lê: nenhuma chamada HTTP e nenhuma sincronização', f
         ->and(DB::table('acessorias_sincronizacoes')->count())->toBe(1);
 });
 
-it('comando sem argumento sincroniza as competências abertas (origem agendada) e mostra o resumo', function () {
+it('comando sem argumento sincroniza a competência em entrega (mês anterior) e as abertas (origem agendada)', function () {
     $this->artisan('dp:conferir-acessorias')
+        ->expectsOutputToContain('Competência 10/2026')
         ->expectsOutputToContain('7 empresa(s) consultada(s)')
         ->doesntExpectOutputToContain(SINC_ACS_DOC_B)
         ->assertSuccessful();
 
-    $s = DB::table('acessorias_sincronizacoes')->sole();
-    expect($s->competencia)->toBe('2026-11-01')
-        ->and($s->origem)->toBe('agendada')
-        ->and($s->disparada_por)->toBeNull();
+    $s = DB::table('acessorias_sincronizacoes')->orderBy('competencia')->get();
+    expect($s->pluck('competencia')->all())->toBe(['2026-10-01', '2026-11-01'])
+        ->and($s->pluck('origem')->unique()->all())->toBe(['agendada'])
+        ->and($s->pluck('disparada_por')->filter()->all())->toBe([]);
 });
+
+it('competência em entrega já aberta no sistema não é sincronizada duas vezes', function () {
+    $this->travelTo('2026-12-02 10:00:00'); // em entrega = 11/2026, que já está aberta
+
+    $this->artisan('dp:conferir-acessorias')->assertSuccessful();
+
+    expect(DB::table('acessorias_sincronizacoes')->pluck('competencia')->all())->toBe(['2026-11-01']);
+});
+
+it('competência em entrega é a do mês anterior, inclusive na virada do ano', function (string $hoje, string $esperada) {
+    expect(CompetenciaEmEntrega::referencia($hoje))->toBe($esperada);
+})->with([
+    'novembro → outubro' => ['2026-11-25', '2026-10-01'],
+    'janeiro → dezembro do ano anterior' => ['2027-01-05', '2026-12-01'],
+    'dia 31 de março → fevereiro' => ['2027-03-31', '2027-02-01'],
+    'dia 1º' => ['2026-12-01', '2026-11-01'],
+]);
 
 it('comando sem token mostra mensagem clara e falha', function () {
     config()->set('dp.acessorias.token', '');

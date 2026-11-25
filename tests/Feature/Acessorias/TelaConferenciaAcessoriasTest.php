@@ -196,13 +196,30 @@ it('competência padrão é a aberta mais antiga; URL inválida volta ao padrão
         ->assertSet('competencia', '2026-12')->assertSee('Ainda não consultado no Acessórias');
 });
 
+it('competência padrão é a em entrega (mês anterior) quando já foi consultada no Acessórias', function () {
+    $this->travelTo('2026-11-25 10:00:00');
+    telaAcsSincronizacao('2026-10-01', 'concluida', null, '2026-11-25 07:00:00');
+
+    Livewire::actingAs($this->gerente)->test(ConferenciaAcessorias::class)
+        ->assertSet('competencia', '2026-10')
+        ->assertSee('Competência 10/2026 (em entrega)');
+});
+
+it('sem consulta da competência em entrega, o padrão continua a aberta mais antiga e o seletor oferece a em entrega', function () {
+    $this->travelTo('2026-11-25 10:00:00');
+
+    Livewire::actingAs($this->gerente)->test(ConferenciaAcessorias::class)
+        ->assertSet('competencia', '2026-11')
+        ->assertSeeHtml('<option value="2026-10">Competência 10/2026 (em entrega)</option>');
+});
+
 it('competência sem registros no DP mostra o que houver na fotografia', function () {
     $this->sinc = telaAcsSincronizacao('2026-10-01', 'concluida', null, '2026-11-24 07:00:00');
     telaAcsEntrega($this->b, 'fgts', 'GUIA FGTS', 'Pendente', competencia: '2026-10-01');
 
     Livewire::actingAs($this->gerente)->test(ConferenciaAcessorias::class)
         ->set('competencia', '2026-10')
-        ->assertSee('10/2026 (sem registros no DP)')
+        ->assertSee('10/2026 (em entrega) (sem registros no DP)')
         ->assertSee('ainda não foi aberta no DP')
         ->assertSee('Agendada')
         ->assertSee('EMPRESA BETA')->assertDontSee('EMPRESA ALFA')

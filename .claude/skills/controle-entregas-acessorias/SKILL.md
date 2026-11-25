@@ -15,7 +15,7 @@ description: Sincroniza as entregas de folha, FGTS e INSS do Acessórias com os 
 Regras aprovadas pelo DP em 24/11/2026 — o §6c é a fonte da verdade; esta skill só resume:
 - A conferência **não altera nada** em `registros` (status, etapa, prazo, data de conclusão, aplicabilidade) e **não sugere conclusão**: o envio pode ter sido por outro canal. Quem corrige é a pessoa, na tela de Rotinas.
 - Prazo de referência é o interno; prazo técnico/atraso do Acessórias são **colunas informativas**, sem marcar divergência por linha.
-- Todos os usuários ativos veem; só gerente dispara atualização manual; a automática roda nos dias úteis às 07:00, 12:00 e 17:00 nas competências abertas (`ACESSORIAS_HORARIOS`).
+- Todos os usuários ativos veem; só gerente dispara atualização manual; a automática roda nos dias úteis às 07:00, 12:00 e 17:00 (`ACESSORIAS_HORARIOS`) na competência em entrega (mês anterior, `CompetenciaEmEntrega`) e nas abertas; a tela abre na em entrega quando ela já foi consultada.
 
 ## API REST (para código do sistema)
 - `GET https://api.acessorias.com/deliveries/{cnpj só dígitos}/?DtInitial=YYYY-MM-DD&DtFinal=YYYY-MM-DD&department_id=3&Pagina=N&comments&config` com `Authorization: Bearer <token>` — mesmo conteúdo do MCP (`Entregas[]`). `comments` e `config` vão **sem valor** (verificado em 25/11/2026); o `ClienteAcessorias` sempre os pede. `GET /departments/ListAll` e `/companies/...` também respondem.

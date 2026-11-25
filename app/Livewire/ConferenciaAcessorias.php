@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Domain\Acessorias\AlertaConferencia;
+use App\Domain\Acessorias\CompetenciaEmEntrega;
 use App\Domain\Acessorias\LinhaConferencia;
 use App\Domain\Acessorias\MontarConferencia;
 use App\Domain\Acessorias\SincronizarConferencia;
@@ -174,9 +175,17 @@ class ConferenciaAcessorias extends Component
         return (int) $m[1] >= 2000 && (int) $m[1] <= 2100 && (int) $m[2] >= 1 && (int) $m[2] <= 12;
     }
 
-    /** A competência aberta mais antiga; sem aberta, a mais recente; sem nenhuma, o mês corrente. */
+    /**
+     * A competência em entrega (mês anterior, §6c) se já foi consultada no Acessórias; senão a aberta mais antiga;
+     * sem aberta, a mais recente; sem nenhuma, o mês corrente.
+     */
     public static function competenciaPadrao(): string
     {
+        $emEntrega = CompetenciaEmEntrega::referencia();
+        if (DB::table('acessorias_sincronizacoes')->where('competencia', $emEntrega)->exists()) {
+            return substr($emEntrega, 0, 7);
+        }
+
         $c = Competencia::query()->where('status', Competencia::ABERTA)->orderBy('referencia')->first()
             ?? Competencia::query()->orderByDesc('referencia')->first();
 
@@ -299,7 +308,9 @@ class ConferenciaAcessorias extends Component
             'filaParada' => $filaParada,
             'acompanhar' => $emAndamento || $naFila !== null,
             'competenciaId' => $competenciaDb?->id,
-            'competencias' => Competencia::query()->orderByDesc('referencia')->get(['id', 'referencia', 'status']),
+            'competencias' => $competencias = Competencia::query()->orderByDesc('referencia')->get(['id', 'referencia', 'status']),
+            'emEntrega' => $emEntrega = substr(CompetenciaEmEntrega::referencia(), 0, 7),
+            'emEntregaNaLista' => $competencias->contains(fn ($c) => $c->referencia->format('Y-m') === $emEntrega),
             'servicos' => DB::table('servicos')->whereIn('codigo', SincronizarConferencia::SERVICOS)->orderBy('ordem')->pluck('nome_curto', 'codigo'),
             'analistas' => DB::table('usuarios as u')
                 ->whereExists(fn ($q) => $q->from('empresas as e')->whereColumn('e.analista_id', 'u.id'))
