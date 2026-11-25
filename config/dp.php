@@ -33,8 +33,9 @@ return [
         'max_erros_seguidos' => 5,
         // Guia enviada há mais de N dias corridos e não lida pelo cliente (prazo a confirmar com o DP).
         'dias_guia_nao_lida' => 5,
-        // Horário (HH:MM, America/Sao_Paulo) da atualização automática nos dias úteis — a confirmar pela coordenação.
-        'horario' => env('ACESSORIAS_HORARIO', '07:00'),
+        // Horários (HH:MM separados por vírgula, America/Sao_Paulo) da atualização automática nos dias úteis
+        // (decisão de 25/11/2026). Mais horários = data de "lida" detectada mais precisa (§6c).
+        'horarios' => env('ACESSORIAS_HORARIOS', '07:00,12:00,17:00'),
         // Serviço interno → nomes exatos da obrigação no Acessórias (confirmado pelo DP em 24/11/2026).
         // A GUIA DAE (doméstica) vale para fgts e inss.
         'mapa' => [

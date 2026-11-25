@@ -522,14 +522,14 @@ it('agendado roda em dia útil', function () {
     expect(DB::table('acessorias_sincronizacoes')->value('situacao'))->toBe('concluida');
 });
 
-it('agenda o comando em dias de semana no horário configurado, sem sobreposição', function () {
-    $eventos = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, 'dp:conferir-acessorias --agendado'));
+it('agenda o comando em dias de semana às 07:00, 12:00 e 17:00 (padrão), sem sobreposição', function () {
+    $eventos = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, 'dp:conferir-acessorias --agendado'))->values();
 
-    expect($eventos)->toHaveCount(1);
-    $evento = $eventos->first();
-    expect($evento->expression)->toBe('0 7 * * 1-5')
-        ->and($evento->timezone)->toBe('America/Sao_Paulo')
-        ->and($evento->withoutOverlapping)->toBeTrue();
+    expect($eventos->pluck('expression')->all())->toBe(['0 7 * * 1-5', '0 12 * * 1-5', '0 17 * * 1-5']);
+    foreach ($eventos as $evento) {
+        expect($evento->timezone)->toBe('America/Sao_Paulo')
+            ->and($evento->withoutOverlapping)->toBeTrue();
+    }
 });
 
 // ---------------------------------------------------------------- Gate e job
@@ -684,29 +684,30 @@ it('job que falha não mexe na sincronização agendada em andamento nem nas já
         ->mensagem_erro->toBeNull();
 });
 
-it('horário do agendamento: válido é usado; inválido cai em 07:00 com aviso no log', function (string $horario, string $expressao, bool $avisa) {
+it('horários do agendamento: válidos viram um agendamento cada; inválidos são ignorados com aviso; nenhum válido cai em 07:00', function (string $horarios, array $expressoes, int $avisos) {
     Log::spy();
-    config()->set('dp.acessorias.horario', $horario);
+    config()->set('dp.acessorias.horarios', $horarios);
     $this->app->instance(Schedule::class, $agenda = new Schedule('America/Sao_Paulo'));
     Illuminate\Support\Facades\Schedule::clearResolvedInstance(Schedule::class);
 
     require base_path('routes/console.php');
 
     $eventos = collect($agenda->events())->filter(fn ($e) => str_contains((string) $e->command, 'dp:conferir-acessorias --agendado'));
-    expect($eventos)->toHaveCount(1)
-        ->and($eventos->first()->expression)->toBe($expressao);
+    expect($eventos->pluck('expression')->values()->all())->toBe($expressoes);
 
-    if ($avisa) {
-        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $msg) => str_contains($msg, 'ACESSORIAS_HORARIO inválido'));
+    if ($avisos > 0) {
+        Log::shouldHaveReceived('warning')->times($avisos)->withArgs(fn (string $msg) => str_contains($msg, 'ACESSORIAS_HORARIOS com horário inválido'));
     } else {
         Log::shouldNotHaveReceived('warning');
     }
 })->with([
-    'válido' => ['18:30', '30 18 * * 1-5', false],
-    'meia-noite' => ['00:00', '0 0 * * 1-5', false],
-    'hora 24' => ['24:00', '0 7 * * 1-5', true],
-    'minuto 60' => ['07:60', '0 7 * * 1-5', true],
-    'sem zero' => ['7:00', '0 7 * * 1-5', true],
-    'texto' => ['sete horas', '0 7 * * 1-5', true],
-    'vazio' => ['', '0 7 * * 1-5', true],
+    'padrão 07, 12 e 17' => ['07:00,12:00,17:00', ['0 7 * * 1-5', '0 12 * * 1-5', '0 17 * * 1-5'], 0],
+    'um só' => ['18:30', ['30 18 * * 1-5'], 0],
+    'espaços e repetido' => [' 07:00 , 07:00,12:30 ', ['0 7 * * 1-5', '30 12 * * 1-5'], 0],
+    'meia-noite' => ['00:00', ['0 0 * * 1-5'], 0],
+    'um inválido no meio' => ['07:00,24:00,17:00', ['0 7 * * 1-5', '0 17 * * 1-5'], 1],
+    'minuto 60' => ['07:60', ['0 7 * * 1-5'], 1],
+    'sem zero' => ['7:00', ['0 7 * * 1-5'], 1],
+    'texto' => ['sete horas', ['0 7 * * 1-5'], 1],
+    'vazio' => ['', ['0 7 * * 1-5'], 1],
 ]);

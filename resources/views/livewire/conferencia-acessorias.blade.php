@@ -147,13 +147,13 @@
                     <thead>
                         <tr class="grupos">
                             <th colspan="8" class="grupo-dp">[DP] Logic DP</th>
-                            <th colspan="5" class="grupo-acs">[Acessórias] informativo</th>
+                            <th colspan="6" class="grupo-acs">[Acessórias] informativo</th>
                             <th colspan="2" class="grupo-conf">Conferência</th>
                         </tr>
                         <tr>
                             <th class="grupo-dp">Código</th><th>Empresa</th><th>Analista</th><th>Serviço</th><th>Status</th>
                             <th>Prazo interno</th><th>Em atraso</th><th>Concluída em</th>
-                            <th class="grupo-acs">Status</th><th>Prazo técnico</th><th>Atraso a partir de</th><th>Enviado em</th><th>Guia lida</th>
+                            <th class="grupo-acs">Status</th><th>Prazo técnico</th><th>Atraso a partir de</th><th>Enviado em</th><th>Guia lida</th><th>Visualização</th>
                             <th class="grupo-conf">Situação</th><th></th>
                         </tr>
                     </thead>
@@ -177,13 +177,35 @@
                                 @endif
 
                                 @if ($l->entregas === [])
-                                    <td class="grupo-acs" colspan="5"><small class="suave">{{ $consultaRotulo[$l->consulta] ?? $l->consulta }}</small></td>
+                                    <td class="grupo-acs" colspan="6"><small class="suave">{{ $consultaRotulo[$l->consulta] ?? $l->consulta }}</small></td>
                                 @else
                                     <td class="grupo-acs">@foreach ($l->entregas as $e)<small>{{ $e->statusAcs }}</small>@endforeach</td>
                                     <td>@foreach ($l->entregas as $e)<small>{{ $data($e->prazoTecnico) }}</small>@endforeach</td>
                                     <td>@foreach ($l->entregas as $e)<small>{{ $data($e->atrasoAPartir) }}</small>@endforeach</td>
                                     <td>@foreach ($l->entregas as $e)<small>{{ $data($e->enviadoEm) }}</small>@endforeach</td>
                                     <td>@foreach ($l->entregas as $e)<small>{{ $e->guiaLida ? 'Sim' : 'Não' }}</small>@endforeach</td>
+                                    <td class="visualizacao">
+                                        @foreach ($l->entregas as $i => $e)
+                                            @php $tempo = $e->linhaDoTempo(); @endphp
+                                            <div class="entrega-acs" x-data="{ aberta: false }" wire:key="vis-{{ $l->empresaId }}-{{ $l->servico }}-{{ $i }}">
+                                                <small>{{ $e->visualizacao() }}</small>
+                                                @if ($e->envio())<small class="suave">{{ $e->envio() }}</small>@endif
+                                                @if ($e->entreguePor())<small class="suave">{{ $e->entreguePor() }}</small>@endif
+                                                @if ($tempo !== [])
+                                                    <button type="button" class="secundario pequeno-btn" x-on:click="aberta = ! aberta" x-bind:aria-expanded="aberta">
+                                                        <span x-text="aberta ? 'Ocultar linha do tempo' : 'Linha do tempo ({{ count($tempo) }})'">Linha do tempo ({{ count($tempo) }})</span>
+                                                    </button>
+                                                    <ol class="linha-do-tempo" x-show="aberta" x-cloak>
+                                                        @foreach ($tempo as $ev)
+                                                            <li>
+                                                                <time>{{ $ev['quando'] }}</time> · {{ $ev['tipo'] }}{{ $ev['dePara'] ? ': '.$ev['dePara'] : '' }}{{ $ev['canal'] ? ' · canal: '.$ev['canal'] : '' }}{{ $ev['anexo'] !== null ? ' · anexo: '.$ev['anexo'] : '' }}
+                                                            </li>
+                                                        @endforeach
+                                                    </ol>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </td>
                                 @endif
 
                                 <td class="grupo-conf">

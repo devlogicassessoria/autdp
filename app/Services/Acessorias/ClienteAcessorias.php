@@ -24,6 +24,12 @@ final class ClienteAcessorias
     /** Limite de segurança contra paginação infinita. */
     private const MAX_PAGINAS = 100;
 
+    /**
+     * Parâmetros SEM valor pedidos em toda consulta de entregas (contrato verificado em 25/11/2026):
+     * comments = histórico da entrega (interpretado em memória e descartado — LGPD); config = EntID e responsáveis.
+     */
+    public const PARAMETROS_SEM_VALOR = ['comments', 'config'];
+
     /** Teto da espera entre tentativas (ms). */
     private const ESPERA_MAXIMA_MS = 60_000;
 
@@ -161,7 +167,7 @@ final class ClienteAcessorias
             'DtFinal' => $fim,
             'department_id' => $this->departamentoId,
             'Pagina' => $pagina,
-        ]);
+        ], self::PARAMETROS_SEM_VALOR);
         if (is_string($resposta)) {
             return $resposta;
         }
@@ -191,12 +197,18 @@ final class ClienteAcessorias
      * Repete em 429 (Retry-After ou espera crescente), 5xx e falha de conexão.
      *
      * @param  array<string, scalar>  $query
+     * @param  list<string>  $semValor  parâmetros enviados sem valor (ex.: "&comments&config"), como a API espera
      * @return Response|string resposta final ou mensagem de erro (sem token nem dados de cliente)
      *
      * @throws AcessoriasException em 401/403
      */
-    private function get(string $caminho, array $query): Response|string
+    private function get(string $caminho, array $query, array $semValor = []): Response|string
     {
+        $url = $this->baseUrl.$caminho.'?'.implode('&', array_filter([
+            http_build_query($query, '', '&', PHP_QUERY_RFC3986),
+            ...array_map('rawurlencode', $semValor),
+        ], fn (string $p) => $p !== ''));
+
         $ultimoProblema = '';
         for ($tentativa = 1; $tentativa <= $this->tentativas; $tentativa++) {
             if ($this->jaChamou) {
@@ -208,7 +220,7 @@ final class ClienteAcessorias
                 $resposta = Http::withToken($this->token)
                     ->acceptJson()
                     ->timeout($this->timeout)
-                    ->get($this->baseUrl.$caminho, $query);
+                    ->get($url);
             } catch (ConnectionException) {
                 // A mensagem da exceção traz a URL (com o documento): não repassar.
                 $ultimoProblema = 'falha de conexão';

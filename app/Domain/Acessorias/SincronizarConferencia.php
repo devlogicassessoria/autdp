@@ -21,7 +21,8 @@ use Throwable;
 /**
  * Lê o Acessórias e grava a fotografia da competência (docs/regras-negocio.md §6c).
  *
- * Regra de ouro: só LÊ o Acessórias (ClienteAcessorias só faz GET) e só GRAVA nas tabelas acessorias_*.
+ * Regra de ouro: só LÊ o Acessórias (ClienteAcessorias só faz GET) e só GRAVA nas tabelas acessorias_*
+ * (fotografia, linha do tempo interpretada e acompanhamento persistente da leitura).
  * Nunca toca em registros, registro_etapas, historico, solicitacoes ou empresas.
  * Logs e mensagens sem nome de cliente, CNPJ/CPF ou token.
  */
@@ -232,13 +233,17 @@ class SincronizarConferencia
             }
 
             DB::table('acessorias_entregas')->where('competencia', $ref)->where('empresa_id', $empresaId)->delete();
+            DB::table('acessorias_entrega_eventos')->where('competencia', $ref)->where('empresa_id', $empresaId)->delete();
 
             $linhas = [];
+            /** @var array<int, EntregaAcessorias> $porEntId entregas mapeadas, uma por EntID (GUIA DAE = 1 entrega, 2 linhas) */
+            $porEntId = [];
             foreach ($resultado->entregas as $entrega) {
                 foreach ($this->mapa->servicosDe($entrega->obrigacao) as $servico) {
                     if (! in_array($servico, self::SERVICOS, true)) {
                         continue;
                     }
+                    $historico = $entrega->historico;
                     $linhas[] = [
                         'competencia' => $ref,
                         'empresa_id' => $empresaId,
@@ -250,9 +255,19 @@ class SincronizarConferencia
                         'enviado_em' => $entrega->enviadoEm?->format('Y-m-d'),
                         'finalizado_em' => $entrega->finalizadoEm?->format('Y-m-d H:i:sP'),
                         'guia_lida' => $entrega->guiaLida,
+                        'ent_id' => $entrega->entId,
+                        'responsavel_entrega' => $entrega->responsavelEntrega,
+                        'enviada_em' => $historico->enviadaEm?->format('Y-m-d H:i:sP'),
+                        'canal_envio' => $historico->enviadaEm === null ? null : $historico->canalEnvio,
+                        'primeira_visualizacao_em' => $historico->primeiraVisualizacaoEm?->format('Y-m-d H:i:sP'),
+                        'ultima_visualizacao_em' => $historico->ultimaVisualizacaoEm?->format('Y-m-d H:i:sP'),
+                        'visualizacoes' => $historico->visualizacoes,
                         'sincronizacao_id' => $sincronizacaoId,
                         'consultado_em' => $agora,
                     ];
+                    if ($entrega->entId !== null) {
+                        $porEntId[$entrega->entId] ??= $entrega;
+                    }
                 }
             }
 
@@ -260,7 +275,63 @@ class SincronizarConferencia
                 DB::table('acessorias_entregas')->insert($linhas);
             }
 
+            $eventos = [];
+            foreach ($porEntId as $entId => $entrega) {
+                foreach ($entrega->eventos() as $evento) {
+                    $eventos[] = [
+                        'competencia' => $ref,
+                        'empresa_id' => $empresaId,
+                        'ent_id' => $entId,
+                        'ocorrido_em' => $evento->ocorridoEm->format('Y-m-d H:i:sP'),
+                        'tipo' => $evento->tipo,
+                        'status_de' => $evento->statusDe,
+                        'status_para' => $evento->statusPara,
+                        'canal' => $evento->canal,
+                        'com_anexo' => $evento->comAnexo,
+                        'sincronizacao_id' => $sincronizacaoId,
+                    ];
+                }
+                $this->acompanharLeitura($ref, $empresaId, $entId, $entrega->guiaLida, $agora);
+            }
+            foreach (array_chunk($eventos, 500) as $lote) {
+                DB::table('acessorias_entrega_eventos')->insert($lote);
+            }
+
             return count($linhas);
         });
+    }
+
+    /**
+     * Acompanhamento persistente da leitura (§6c, visualização detectada). Não é apagado com a fotografia.
+     * - não lida → nao_lida_visto_em = agora (enquanto ainda não foi detectada como lida);
+     * - lida pela 1ª vez → lida_detectada_em = agora; se nunca foi vista não lida, "lida no primeiro acompanhamento".
+     * Depois de lida, a linha não muda mais (a leitura é um fato: um "não lida" posterior é ignorado).
+     */
+    private function acompanharLeitura(string $ref, int $empresaId, int $entId, bool $lida, Carbon $agora): void
+    {
+        $quando = $agora->format('Y-m-d H:i:sP');
+
+        if ($lida) {
+            DB::statement(<<<'SQL'
+                INSERT INTO acessorias_leituras (competencia, empresa_id, ent_id, lida_detectada_em, lida_no_primeiro_acompanhamento, criado_em, atualizado_em)
+                VALUES (?, ?, ?, ?, true, ?, ?)
+                ON CONFLICT (competencia, empresa_id, ent_id) DO UPDATE SET
+                    lida_detectada_em = EXCLUDED.lida_detectada_em,
+                    lida_no_primeiro_acompanhamento = acessorias_leituras.nao_lida_visto_em IS NULL,
+                    atualizado_em = EXCLUDED.atualizado_em
+                WHERE acessorias_leituras.lida_detectada_em IS NULL
+                SQL, [$ref, $empresaId, $entId, $quando, $quando, $quando]);
+
+            return;
+        }
+
+        DB::statement(<<<'SQL'
+            INSERT INTO acessorias_leituras (competencia, empresa_id, ent_id, nao_lida_visto_em, criado_em, atualizado_em)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (competencia, empresa_id, ent_id) DO UPDATE SET
+                nao_lida_visto_em = EXCLUDED.nao_lida_visto_em,
+                atualizado_em = EXCLUDED.atualizado_em
+            WHERE acessorias_leituras.lida_detectada_em IS NULL
+            SQL, [$ref, $empresaId, $entId, $quando, $quando, $quando]);
     }
 }

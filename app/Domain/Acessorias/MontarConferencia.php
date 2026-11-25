@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Monta a conferência DP × Acessórias de uma competência (§6c), para a tela e o comando.
- * SOMENTE LEITURA: só faz SELECT. Poucas queries fixas (sem N+1), independentemente do número de empresas.
+ * SOMENTE LEITURA: só faz SELECT. Poucas queries fixas (sem N+1), independentemente do número de empresas
+ * (a linha do tempo de todas as entregas vem numa query só e vai junto no carregamento da tela).
  *
  * Linhas: empresa × serviço (folha, fgts, inss) com registro do DP na competência ou entrega na fotografia.
  */
@@ -55,12 +56,31 @@ class MontarConferencia
             ->whereIn('r.servico_codigo', $servicos)
             ->get(['r.id', 'r.empresa_id', 'r.servico_codigo', 'r.status', 'r.prazo', 'r.data_conclusao', 'r.responsavel_id', 'u.nome as responsavel_nome']);
 
-        // 3. Fotografia do Acessórias
-        $entregas = $servicos === [] ? collect() : DB::table('acessorias_entregas')
+        // 3. Fotografia do Acessórias + acompanhamento persistente da leitura (LEFT JOIN, mesma query)
+        $entregas = $servicos === [] ? collect() : DB::table('acessorias_entregas as ae')
+            ->leftJoin('acessorias_leituras as al', fn ($j) => $j->on('al.competencia', '=', 'ae.competencia')
+                ->on('al.empresa_id', '=', 'ae.empresa_id')
+                ->on('al.ent_id', '=', 'ae.ent_id'))
+            ->where('ae.competencia', $refTexto)
+            ->whereIn('ae.servico_codigo', $servicos)
+            ->orderBy('ae.id')
+            ->get(['ae.*', 'al.nao_lida_visto_em as leitura_nao_lida_visto_em', 'al.lida_detectada_em as leitura_lida_detectada_em',
+                'al.lida_no_primeiro_acompanhamento as leitura_lida_no_primeiro_acompanhamento']);
+
+        // 3b. Linha do tempo das entregas (uma query para a competência; sem entregas com EntID, nenhuma)
+        $eventosPorEntrega = ! $entregas->contains(fn ($e) => $e->ent_id !== null) ? collect() : DB::table('acessorias_entrega_eventos')
             ->where('competencia', $refTexto)
-            ->whereIn('servico_codigo', $servicos)
-            ->orderBy('id')
-            ->get();
+            ->orderBy('ocorrido_em')->orderBy('id')
+            ->get(['empresa_id', 'ent_id', 'ocorrido_em', 'tipo', 'status_de', 'status_para', 'canal', 'com_anexo'])
+            ->groupBy(fn ($ev) => $ev->empresa_id.'|'.$ev->ent_id)
+            ->map(fn ($grupo) => $grupo->map(fn ($ev) => new EventoHistorico(
+                Carbon::parse((string) $ev->ocorrido_em)->timezone(EntregaFotografia::FUSO)->toImmutable(),
+                (string) $ev->tipo,
+                $ev->status_de,
+                $ev->status_para,
+                $ev->canal,
+                $ev->com_anexo === null ? null : (bool) $ev->com_anexo,
+            ))->values()->all());
 
         // 4. Consultas
         $consultas = DB::table('acessorias_consultas')->where('competencia', $refTexto)
@@ -104,7 +124,7 @@ class MontarConferencia
             }
 
             $linha = $this->linha($empresa, $servico, $registroPorChave[$chave] ?? null, $entregasPorChave[$chave] ?? collect(),
-                $consultas[(int) $empresaId] ?? null, $repetidos, $fechada, $hoje);
+                $consultas[(int) $empresaId] ?? null, $repetidos, $fechada, $hoje, $eventosPorEntrega);
             if ($linha === null) {
                 continue;
             }
@@ -126,8 +146,9 @@ class MontarConferencia
     /**
      * @param  Collection<int, object>  $entregas
      * @param  array<string, true>  $repetidos
+     * @param  Collection<string, list<EventoHistorico>>  $eventosPorEntrega  chave "empresa_id|ent_id"
      */
-    private function linha(object $empresa, string $servico, ?object $registro, $entregas, ?object $consulta, array $repetidos, bool $fechada, \DateTimeImmutable $hoje): ?LinhaConferencia
+    private function linha(object $empresa, string $servico, ?object $registro, $entregas, ?object $consulta, array $repetidos, bool $fechada, \DateTimeImmutable $hoje, Collection $eventosPorEntrega): ?LinhaConferencia
     {
         $doc = $empresa->documento === null ? null : ClienteAcessorias::normalizarDocumento((string) $empresa->documento);
         $problema = match (true) {
@@ -136,7 +157,8 @@ class MontarConferencia
             default => null,
         };
 
-        $fotografia = $entregas->map(fn ($e) => EntregaFotografia::daLinha($e))->values()->all();
+        $fotografia = $entregas->map(fn ($e) => EntregaFotografia::daLinha($e,
+            $e->ent_id === null ? [] : ($eventosPorEntrega[$e->empresa_id.'|'.$e->ent_id] ?? [])))->values()->all();
         $situacaoConsulta = $consulta === null ? ConsultaAcessorias::NAO_CONSULTADA : (string) $consulta->resultado;
 
         $dp = $registro === null ? null : new RegistroDp((string) $registro->status, $registro->data_conclusao, $problema, $fechada);

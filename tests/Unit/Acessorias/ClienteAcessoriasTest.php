@@ -71,7 +71,9 @@ it('consulta só com GET, Bearer, Accept JSON e a janela da competência', funct
             && str_starts_with($r->url(), 'https://api.acessorias.com/deliveries/'.DOC_TESTE.'/?')
             && $r->hasHeader('Authorization', 'Bearer '.TOKEN_TESTE)
             && $r->hasHeader('Accept', 'application/json')
-            && $q === ['DtInitial' => $inicio, 'DtFinal' => $fim, 'department_id' => '3', 'Pagina' => '1'];
+            && $q === ['DtInitial' => $inicio, 'DtFinal' => $fim, 'department_id' => '3', 'Pagina' => '1', 'comments' => '', 'config' => '']
+            // comments e config vão SEM valor (contrato da API)
+            && str_ends_with($r->url(), '&Pagina=1&comments&config');
     });
     assertSoGet();
 })->with([
@@ -299,18 +301,57 @@ it('só entregas de outras competências → sem_dados', function () {
     expect((new ClienteAcessorias)->entregas(DOC_TESTE, '2026-10')->resultado)->toBe(ResultadoConsulta::SEM_DADOS);
 });
 
-it('ignora comentários e dados cadastrais (LGPD) e nunca pede comments', function () {
+it('pede comments e config, guarda só o histórico interpretado e descarta o texto cru (LGPD)', function () {
+    $texto = 'Mudou o Status: de Pendente para Ent. antecipada. Anexo: Arquivo Ficticio (15).pdf (IP: 203.0.113.9) (e-Contínuo)'
+        ."\n• 02/11/2026 14:40:57 Guia enviada (via agendamento) para CLIENTE FICTICIO."
+        ."\n• Guia enviada para CLIENTE FICTICIO (E-mail: cliente@exemplo.invalid / WhatsApp: 62 98888-7777)"
+        ."\n• 12/11/2026 10:44:23 CLIENTE FICTICIO acessou o arquivo (via link do e-mail) através do IP: 203.0.113.9 - e-mail: cliente@exemplo.invalid."
+        ."\n• Atestado do funcionário X";
     Http::fake([URL_ACS => Http::response(respostaAcs([
-        entregaAcs(['Comentarios' => [['Data' => '2026-11-10', 'Comentario' => 'Atestado do funcionário X']]]),
+        entregaAcs([
+            'RespEntrega' => 'ANALISTA FICTICIA',
+            'Config' => ['EntID' => '987654', 'RespEntrega' => 'ANALISTA FICTICIA', 'RespPrazo' => 'OUTRA ANALISTA', 'RespEntregaEmail' => 'analista@exemplo.invalid'],
+            'Comentarios' => [['Nome' => 'CLIENTE FICTICIO', 'Email' => 'cliente@exemplo.invalid', 'Data' => '2026-11-10 14:32:00', 'Texto' => $texto]],
+        ]),
     ]), 200)]);
 
     $r = (new ClienteAcessorias)->entregas(DOC_TESTE, '2026-10');
+    $e = $r->entregas[0];
 
-    expect(array_keys(get_object_vars($r->entregas[0])))->toBe([
+    expect(array_keys(get_object_vars($e)))->toBe([
         'obrigacao', 'competencia', 'statusAcs', 'prazoTecnico', 'atrasoAPartir', 'enviadoEm', 'finalizadoEm', 'guiaLida',
-    ])->and(serialize($r))->not->toContain('Atestado')->not->toContain('EMPRESA FICTICIA');
-    Http::assertNotSent(fn (Request $r) => str_contains(strtolower($r->url()), 'comments'));
+        'entId', 'responsavelEntrega', 'historico',
+    ])
+        ->and($e->entId)->toBe(987654)
+        ->and($e->responsavelEntrega)->toBe('ANALISTA FICTICIA')
+        ->and(array_map(fn ($ev) => $ev->tipo, $e->eventos()))->toBe(['envio', 'status', 'envio', 'outro', 'visualizacao'])
+        ->and($e->historico->visualizacoes)->toBe(1)
+        ->and($e->historico->primeiraVisualizacaoEm->format('Y-m-d H:i:s'))->toBe('2026-11-12 10:44:23')
+        ->and($e->historico->enviadaEm->format('Y-m-d H:i:s'))->toBe('2026-11-10 14:32:00')
+        ->and($e->historico->canalEnvio)->toBe('email_whatsapp');
+
+    $saida = serialize($r);
+    foreach (['@', 'CLIENTE FICTICIO', 'exemplo', '98888', '203.0.113', 'Arquivo Ficticio', '.pdf', 'Atestado', 'OUTRA ANALISTA', 'EMPRESA FICTICIA'] as $proibido) {
+        expect($saida)->not->toContain($proibido);
+    }
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), '&comments&config'));
+    assertSoGet();
 });
+
+it('sem Config: EntID e responsável vêm da raiz ou ficam nulos; e-mail no lugar do nome é descartado', function (array $campos, ?int $id, ?string $resp) {
+    Http::fake([URL_ACS => Http::response(respostaAcs([entregaAcs($campos)]), 200)]);
+
+    $e = (new ClienteAcessorias)->entregas(DOC_TESTE, '2026-10')->entregas[0];
+
+    expect($e->entId)->toBe($id)->and($e->responsavelEntrega)->toBe($resp)->and($e->eventos())->toBe([]);
+})->with([
+    'nada' => [[], null, null],
+    'raiz' => [['EntID' => '12', 'RespEntrega' => '  ANALISTA   X '], 12, 'ANALISTA X'],
+    'Config como lista' => [['Config' => [['EntID' => 34]]], 34, null],
+    'id inválido' => [['Config' => ['EntID' => 'abc']], null, null],
+    'id zero' => [['Config' => ['EntID' => '0']], null, null],
+    'e-mail no responsável' => [['RespEntrega' => 'a@b.c'], null, null],
+]);
 
 it('nunca escreve: a classe só expõe métodos de leitura e não chama verbos de escrita', function () {
     $publicos = collect((new ReflectionClass(ClienteAcessorias::class))->getMethods(ReflectionMethod::IS_PUBLIC))

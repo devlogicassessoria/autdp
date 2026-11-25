@@ -15,17 +15,17 @@ description: Sincroniza as entregas de folha, FGTS e INSS do Acessórias com os 
 Regras aprovadas pelo DP em 24/11/2026 — o §6c é a fonte da verdade; esta skill só resume:
 - A conferência **não altera nada** em `registros` (status, etapa, prazo, data de conclusão, aplicabilidade) e **não sugere conclusão**: o envio pode ter sido por outro canal. Quem corrige é a pessoa, na tela de Rotinas.
 - Prazo de referência é o interno; prazo técnico/atraso do Acessórias são **colunas informativas**, sem marcar divergência por linha.
-- Todos os usuários ativos veem; só gerente dispara atualização manual; a automática roda 1×/dia útil nas competências abertas.
+- Todos os usuários ativos veem; só gerente dispara atualização manual; a automática roda nos dias úteis às 07:00, 12:00 e 17:00 nas competências abertas (`ACESSORIAS_HORARIOS`).
 
 ## API REST (para código do sistema)
-- `GET https://api.acessorias.com/deliveries/{cnpj só dígitos}/?DtInitial=YYYY-MM-DD&DtFinal=YYYY-MM-DD&department_id=3` com `Authorization: Bearer <token>` — mesmo conteúdo do MCP (`Entregas[]`). `GET /departments/ListAll` e `/companies/...` também respondem.
+- `GET https://api.acessorias.com/deliveries/{cnpj só dígitos}/?DtInitial=YYYY-MM-DD&DtFinal=YYYY-MM-DD&department_id=3&Pagina=N&comments&config` com `Authorization: Bearer <token>` — mesmo conteúdo do MCP (`Entregas[]`). `comments` e `config` vão **sem valor** (verificado em 25/11/2026); o `ClienteAcessorias` sempre os pede. `GET /departments/ListAll` e `/companies/...` também respondem.
 - Cliente HTTP do sistema **só com GET** e teste garantindo isso.
 
 ## Como consultar (contrato observado em 24/11/2026)
 - Departamento Pessoal no Acessórias: `department_id = 3`. Sempre filtre por ele.
 - Empresas: `consultar_companies` (50/página, `Pagina`), `ativa=S`. Campo `Identificador` = CNPJ/CPF com máscara.
 - Entregas: `consultar_deliveries` **por empresa**: `cnpj` + `DtInitial` + `DtFinal` (janela **pelo prazo**, máx. 31 dias) + `department_id=3`. Para o escritório inteiro só existe `DtLastDH` (alteradas ontem/hoje): serve para sincronização incremental diária, não para fotografia da competência.
-- `config=true` só quando precisar de `EntID`/responsáveis; `comments=true` só para o histórico de uma empresa (pesado).
+- No MCP: `config=true` só quando precisar de `EntID`/responsáveis; `comments=true` só para o histórico de uma empresa (pesado). No sistema (consulta por empresa, sequencial) os dois vão sempre.
 - Uma chamada por empresa → para a carteira inteira, rode em lote **sequencial** (paralelo dá HTTP 429; espere e tente de novo) e respeite paginação (50 entregas/página).
 - **Janela da competência M**: o filtro é pelo prazo do Acessórias, então a janela tem de cobrir o prazo de **todas** as obrigações mapeadas. Use do dia 1 ao último dia do mês M+1 (ex.: competência 10/2026 → 01/11 a 30/11) e depois filtre `EntCompetencia = M`. Janela menor perde entregas: o `RecibodePagamento` vence no dia 25 do mês seguinte.
 - "Nenhum dado encontrado." numa consulta por CNPJ = a empresa não tem entrega do DP no período (não é erro de chamada).
@@ -40,11 +40,20 @@ Regras aprovadas pelo DP em 24/11/2026 — o §6c é a fonte da verdade; esta sk
 | `EntDtFinalizacao` | data/hora em que a entrega foi finalizada | timestamp; vazio se aberta |
 | `EntGuiaLida` | **sinal de resposta**: cliente abriu a guia | texto ("Guia já acessada/lida"), **sem data** |
 | `Status` | situação no Acessórias | ver tabela abaixo |
-| `Comentarios[].Data` | histórico (mudanças de status, anexos, comentários) | só com `comments=true` |
+| `Comentarios[]` (`Nome`, `Email`, `Data`, `Texto`) | histórico: mudança de status, anexo, "Guia enviada" (canal), "acessou o arquivo" | só com `comments`; **texto lido só em memória** pelo `InterpretadorHistorico` |
+| `Config.EntID` | id único e estável da entrega | só com `config`; chave da linha do tempo e de `acessorias_leituras` |
+| `Config.RespEntrega` / `RespEntrega` | funcionário do escritório que entregou | dado interno, pode guardar (`responsavel_entrega`); e-mails dos responsáveis **não** |
 
-**Data de resposta**: a API não devolve a data em que o cliente leu a guia. O que existe: o sinal `EntGuiaLida` (sem data) e as datas do histórico (`comments=true`), que hoje mostram mudanças de status/anexos. Não invente essa data: mostre "lida (sem data)" e deixe o campo configurável caso apareça outra fonte.
+**Data de visualização (§6c, 25/11/2026)**: a API não tem campo de data de leitura. Fontes, nesta ordem:
+1. **Exata**: linhas "• dd/mm/aaaa hh:mm:ss … acessou o arquivo (via link do e-mail) …" do histórico → `primeira_`/`ultima_visualizacao_em`, `visualizacoes`. Só existe no acesso pelo link do e-mail (na amostra, 31 de 61 guias lidas).
+2. **Detectada**: `acessorias_leituras` (persistente, não é apagada com a fotografia): `nao_lida_visto_em` = última sincronização em que estava não lida; `lida_detectada_em` = primeira em que apareceu lida → "Lida entre … e … (detectado pelo sistema)". Depois de lida, a linha não muda mais.
+3. Já lida na 1ª consulta → "Lida (antes do acompanhamento)". Lida sem EntID/sem nada → "Lida — data não informada". Senão "Não visualizada".
 
-Nunca misture os três marcos: **envio** (`EntDtEntrega`) ≠ **prazo** (`EntDtPrazo`/`EntDtAtraso`) ≠ **resposta** (`EntGuiaLida`/comentário).
+**Linha do tempo** (`acessorias_entrega_eventos`, substituída com a fotografia): tipos `status` (de → para, só situações conhecidas; `com_anexo`), `envio` (canal `agendamento`, `email`, `whatsapp`, `email_whatsapp`; linha sem data usa o `Data` do comentário), `visualizacao` (`link_email`), `anexo`, `outro` (linha não reconhecida, só a data). Evento sem data válida é descartado. `enviada_em`/`canal_envio` = último envio do histórico (não substitui `EntDtEntrega`: o alerta "guia não lida" continua contando de `enviado_em`).
+
+**LGPD (regra dura):** do histórico só saem datas/horas, tipo, situação, canal e se houve anexo. **Nunca** nome, e-mail, telefone/WhatsApp, IP, nome de arquivo ou texto livre — nem no banco, nem em log, nem em exceção, nem na tela. O `InterpretadorHistorico` é puro e nunca lança; `EntregaAcessorias` não guarda o texto cru. Testes usam só dados fictícios e verificam que a saída serializada, o banco e o HTML não contêm '@', telefone, IP nem o nome fictício.
+
+Nunca misture os três marcos: **envio** (`EntDtEntrega`; histórico: "Guia enviada") ≠ **prazo** (`EntDtPrazo`/`EntDtAtraso`) ≠ **resposta** (`EntGuiaLida`/"acessou o arquivo"/detecção).
 
 ### Status do Acessórias (valores vistos)
 | Status | Leitura |
@@ -81,13 +90,13 @@ Classificação de cada linha: **use a tabela de situações do §6c de `docs/re
 ## Saída
 Tabela (tela, CSV ou relatório) com colunas separadas por origem:
 
-`empresa | cnpj | serviço | competência | [DP] status | [DP] prazo | [DP] conclusão | [DP] responsável | [ACS] prazo técnico | [ACS] atraso a partir de | [ACS] enviado em | [ACS] guia lida | [ACS] status | situação do cruzamento`
+`empresa | cnpj | serviço | competência | [DP] status | [DP] prazo | [DP] conclusão | [DP] responsável | [ACS] prazo técnico | [ACS] atraso a partir de | [ACS] enviado em (+ enviada em/canal, entregue por) | [ACS] guia lida | [ACS] visualização (+ linha do tempo) | [ACS] status | situação do cruzamento`
 
 - Deixe explícito em cada coluna se o dado veio do **DP** (interno) ou do **Acessórias**.
 - No chat, siga as instruções do MCP: nada de JSON cru; use o `layout`/markdown ou tabela.
 - CNPJ é dado de cliente: relatórios exportados ficam fora do git (ex.: `database/seeds/private/` ou scratchpad).
 
 ## Pontos em aberto
-- Significado de `EntDtPrazo` × `EntDtAtraso` (técnico × legal); prazo para cobrar guia não lida; horário da atualização automática (§6c).
-- Data de leitura/resposta do cliente: não disponível na API hoje.
+- Significado de `EntDtPrazo` × `EntDtAtraso` (técnico × legal); prazo para cobrar guia não lida (§6c).
+- Data de leitura do cliente: a API não tem campo próprio; usamos o histórico ("acessou o arquivo") e a detecção entre sincronizações (ver acima). Leitura por outro meio (app, portal) não tem data no Acessórias.
 - Se for virar funcionalidade do sistema (comando `dp:conferir-acessorias` ou tela), seguir o fluxo `especialista-dp` → `dev-laravel` → `revisor-qualidade`, com cliente HTTP só de `GET` e teste garantindo que nenhuma chamada de escrita existe.

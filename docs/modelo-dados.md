@@ -23,6 +23,8 @@ solicitacoes.onvio_id ── onvio_solicitacoes.onvio_id ──< onvio_eventos
 historico (auditoria de tudo)
 acessorias_sincronizacoes ──< acessorias_consultas >── empresas
 acessorias_sincronizacoes ──< acessorias_entregas >── empresas, servicos
+acessorias_sincronizacoes ──< acessorias_entrega_eventos >── empresas   (linha do tempo, por ent_id)
+acessorias_leituras >── empresas   (acompanhamento persistente da leitura, por ent_id)
    (competencia é data, não FK de competencias; nada aqui escreve em registros/historico)
 feriados (calendário de dias úteis)
 ```
@@ -48,10 +50,14 @@ feriados (calendário de dias úteis)
 | `onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |
 | `acessorias_sincronizacoes` | Cada execução da leitura do Acessórias (agendada ou manual) | `competencia` dia 1, sem FK (pode conferir mês que não existe no sistema). Manual exige `disparada_por`; `concluida`/`falhou` exigem `concluida_em`. No máximo uma `em_andamento` por competência (índice único parcial). `mensagem_erro` só técnica |
 | `acessorias_consultas` | Resultado da consulta de cada empresa na competência: `ok`, `sem_dados` ou `erro` | Único por (competência, empresa), upsert a cada sincronização. Sem linha = não consultada. `documento` só CPF/CNPJ sem máscara |
-| `acessorias_entregas` | Fotografia das entregas do Acessórias mapeadas para folha/fgts/inss (§6c) | **Sem** único por competência × empresa × serviço: mais de uma linha = "verificar". Substituída a cada consulta (DELETE + INSERT da competência × empresa na mesma transação). `GUIA DAE` vira uma linha para fgts e outra para inss. Sem comentários do Acessórias (LGPD) |
+| `acessorias_entregas` | Fotografia das entregas do Acessórias mapeadas para folha/fgts/inss (§6c) | **Sem** único por competência × empresa × serviço: mais de uma linha = "verificar". Substituída a cada consulta (DELETE + INSERT da competência × empresa na mesma transação). `GUIA DAE` vira uma linha para fgts e outra para inss. Sem comentários do Acessórias (LGPD). Desde 25/11/2026: `ent_id` (Config.EntID), `responsavel_entrega` (funcionário do escritório), e o resumo do histórico interpretado: `enviada_em`/`canal_envio` (último "Guia enviada") e `primeira_`/`ultima_visualizacao_em`/`visualizacoes` (linhas "acessou o arquivo") |
+| `acessorias_entrega_eventos` | Linha do tempo de cada entrega (§6c): status de → para, envio (canal), visualização, anexo, outro | Substituída junto com a fotografia da competência × empresa. Chave lógica (competência, empresa, `ent_id`); entrega sem EntID não tem linha do tempo. LGPD: só data/hora, tipo, situação conhecida, canal e `com_anexo` — nunca nome, e-mail, telefone, IP, arquivo ou texto |
+| `acessorias_leituras` | Acompanhamento **persistente** da leitura da guia: última vez vista não lida (`nao_lida_visto_em`) e primeira vez vista lida (`lida_detectada_em`); `lida_no_primeiro_acompanhamento` quando já estava lida na 1ª consulta | **Não** é apagada na substituição da fotografia. Único por (competência, empresa, `ent_id`) — não só `ent_id`, porque documento repetido entre empresas traz o mesmo EntID. Depois de lida, não muda mais |
 
 ### Conferência Acessórias (só leitura)
 As tabelas `acessorias_*` são só um retrato do Acessórias para a tela de conferência: não alteram `registros` nem geram `historico`, não têm o trigger de competência fechada (competência fechada também é conferida) e o papel `n8n_writer` não tem acesso a elas. Prazo técnico e data de atraso do Acessórias são informativos; o "em atraso" interno continua vindo de `v_registros_situacao`.
+
+O histórico da entrega (`comments` da API) é lido só em memória por `App\Domain\Acessorias\InterpretadorHistorico`; o banco guarda apenas o resultado normalizado (datas, tipo, situação, canal, se houve anexo). A coluna "Visualização" da tela usa, nesta ordem: visualização exata do histórico → intervalo detectado por `acessorias_leituras` → "lida antes do acompanhamento" → "lida, data não informada" → "não visualizada".
 
 ## Trigger
 - `bloquear_competencia_fechada` (em `registros` e `registro_etapas`): recusa INSERT/UPDATE/DELETE quando a competência está fechada. É a segunda barreira, além da `RegistroPolicy`. Para corrigir algo, a gerência reabre a competência (com justificativa no histórico).

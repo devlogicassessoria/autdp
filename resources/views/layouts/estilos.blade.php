@@ -150,6 +150,12 @@
     table.conferencia tr.grupos th { text-align:center; position:static; }
     table.conferencia .grupo-acs, table.conferencia .grupo-conf { border-left:2px solid var(--borda); }
     table.conferencia td .selo { margin:1px 2px 1px 0; }
+    table.conferencia td.visualizacao { min-width:220px; }
+    table.conferencia .entrega-acs small { display:block; }
+    table.conferencia .entrega-acs + .entrega-acs { margin-top:6px; padding-top:6px; border-top:1px dashed var(--borda); }
+    table.conferencia ol.linha-do-tempo { margin:4px 0 0; padding-left:18px; font-size:.85em; }
+    table.conferencia ol.linha-do-tempo time { font-variant-numeric:tabular-nums; }
+    [x-cloak] { display:none !important; }
 
     /* Filtros */
     .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }

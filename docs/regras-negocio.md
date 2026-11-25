@@ -157,9 +157,13 @@ O Acessórias é o sistema em que o escritório envia documentos e guias aos cli
 | Guia não lida | enviada há mais de 5 dias corridos e o cliente não abriu (*prazo a confirmar*) |
 
   Não aplicável nos dois lados = em dia. Competência fechada também é conferida (só leitura, como todo o resto).
-- **Quem usa:** todos os usuários ativos veem a conferência (CNPJ/CPF oculto para o visualizador, como no §6b); só a gerência dispara a atualização manual. A atualização automática roda uma vez por dia útil para as competências abertas (*horário a confirmar*).
-- **LGPD:** o histórico de comentários do Acessórias não é gravado (pode ter dados de funcionários); guardamos só datas, situação e se a guia foi lida. O token de acesso fica só no `.env` do servidor.
-- *Em aberto:* significado exato de prazo técnico × data de atraso do Acessórias; prazo para cobrar guia não lida; horário da atualização automática.
+- **Quem usa:** todos os usuários ativos veem a conferência (CNPJ/CPF oculto para o visualizador, como no §6b); só a gerência dispara a atualização manual. A atualização automática roda nos dias úteis às 07:00, 12:00 e 17:00 para as competências abertas (decisão de 25/11/2026; `ACESSORIAS_HORARIOS`).
+- **Visualização e linha do tempo da entrega (25/11/2026).** A API não tem campo de data de visualização; o histórico da entrega no Acessórias traz, em texto, o envio da guia (com canal: agendamento, e-mail, WhatsApp), as mudanças de situação e o acesso do cliente ao arquivo. Regras:
+  - **Visualização exata:** a primeira e a última linha "acessou o arquivo" do histórico dão data/hora da 1ª e da última visualização (e quantas houve). O Acessórias só registra assim o acesso pelo link do e-mail.
+  - **Visualização detectada (reserva):** se a guia está "lida" sem linha de acesso no histórico, a tela mostra o intervalo entre a última atualização em que estava "não lida" e a primeira em que apareceu "lida" (precisão = frequência das atualizações). Guia que já estava lida na primeira consulta: "lida antes do acompanhamento".
+  - **Linha do tempo:** data/hora de cada envio (com canal), mudança de situação (de → para), anexo enviado (sim/não) e visualizações, e quem fez a entrega no escritório.
+- **LGPD:** o texto do histórico é lido só em memória. Gravamos apenas datas/horas, situação, canal e se houve anexo — **nunca** nome, e-mail, telefone/WhatsApp ou IP do cliente, nome de arquivo nem texto livre (pode ter dados de funcionários). O token de acesso fica só no `.env` do servidor.
+- *Em aberto:* significado exato de prazo técnico × data de atraso do Acessórias; prazo para cobrar guia não lida.
 
 ## 7. Feriados
 
