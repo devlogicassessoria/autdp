@@ -50,6 +50,7 @@ Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de us
 2. **Código:** `git clone` em `/srv/logic-dp` (usuário sem privilégios, membro do grupo `docker`).
 3. **Segredos** (nunca no git):
    - `.env` a partir do `.env.example`, trocando cada valor pelo indicado em "servidor:" (APP_ENV=production, APP_DEBUG=false, APP_KEY nova, DB_PASSWORD longa, `APP_URL`/`APP_DOMAIN` com autdp.logicassessoria.online, sessão segura, `BACKUP_DIR=/srv/logic-dp/backups`).
+   - `COMPOSE_PROFILES=producao` no `.env` do servidor: todos os serviços do `docker-compose.yml` estão no perfil `producao`, então sem essa linha um `docker compose up` não sobe nada (proteção para a máquina de desenvolvimento, onde o sistema roda com `php artisan serve` e o Postgres local). O `scripts/deploy.sh` já define o perfil sozinho.
    - `ACESSORIAS_TOKEN` no `.env`: token da API do Acessórias (o sistema só consulta; nunca grava lá — `docs/regras-negocio.md` §6c). Sem ele a conferência diária fica registrada como "falhou" na tela `/acessorias`. Horários opcionais: `ACESSORIAS_HORARIOS` (padrão `07:00,12:00,17:00`).
    - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
    - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; no `.env`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.

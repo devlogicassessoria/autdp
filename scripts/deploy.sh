@@ -4,6 +4,8 @@
 #        → troca dos contêineres → caches → backup (garante o 1º) → verificação.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Os serviços do docker-compose.yml só sobem no perfil "producao" (evita subir a stack sem querer na máquina de dev).
+export COMPOSE_PROFILES=producao
 COMPOSE=(docker compose)
 
 [ -f .env ] || { echo "Falta o .env (copie de .env.example e preencha com os valores de servidor)."; exit 1; }

@@ -1,10 +1,14 @@
 # Logic DP — produção. Use scripts/deploy.sh (chama docker compose).
 # Lê o .env do servidor (o compose carrega o .env sozinho para as variáveis ${...}).
 # Passo a passo em docs/implantacao.md. Sem docker compose? scripts/validar-local.sh faz o mesmo com docker puro.
+# Todos os serviços estão no perfil "producao": só sobem com COMPOSE_PROFILES=producao (no .env do SERVIDOR;
+# o scripts/deploy.sh também define). Na máquina de desenvolvimento um "docker compose up" não sobe nada —
+# lá o sistema roda com php artisan serve + Postgres local (ou scripts/validar-local.sh para validar a produção).
 name: logic-dp
 
 services:
   db:
+    profiles: [producao]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -22,6 +26,7 @@ services:
       retries: 10
 
   app:
+    profiles: [producao]
     build: { context: ., dockerfile: docker/app/Dockerfile }
     image: logic-dp-app:${VERSAO:-latest}
     restart: unless-stopped
@@ -39,6 +44,7 @@ services:
 
   # Agendador do Laravel (routes/console.php): conferência diária com o Acessórias etc. Mesma imagem do app.
   scheduler:
+    profiles: [producao]
     image: logic-dp-app:${VERSAO:-latest}
     pull_policy: never
     restart: unless-stopped
@@ -58,6 +64,7 @@ services:
   # No deploy, o worker termina o job em curso (até stop_grace_period); se for cortado, a sincronização
   # interrompida é marcada "falhou" após 2 h e pode ser pedida de novo.
   queue:
+    profiles: [producao]
     image: logic-dp-app:${VERSAO:-latest}
     pull_policy: never
     restart: unless-stopped
@@ -74,6 +81,7 @@ services:
       db: { condition: service_healthy }
 
   web:
+    profiles: [producao]
     build: { context: ., dockerfile: docker/web/Dockerfile }
     image: logic-dp-web:${VERSAO:-latest}
     restart: unless-stopped
@@ -89,6 +97,7 @@ services:
     depends_on: [app]
 
   backup:
+    profiles: [producao]
     build: { context: ., dockerfile: docker/backup/Dockerfile }
     image: logic-dp-backup:${VERSAO:-latest}
     restart: unless-stopped
