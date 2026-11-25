@@ -73,7 +73,7 @@ PY
     docker rm -f $P-app $P-scheduler $P-queue $P-web $P-backup >/dev/null 2>&1 || true
     docker run -d --name $P-app --network host --restart unless-stopped --env-file "$ENV_APP" \
         -v $P-storage:/var/www/html/storage -v "$BACKUPS":/backups:ro -e DB_QUEUE_RETRY_AFTER=3300 logic-dp-app:local >/dev/null
-    # Agendador e worker da fila: mesma imagem do app (como no docker-compose.prod.yml).
+    # Agendador e worker da fila: mesma imagem do app (como no docker-compose.yml).
     docker run -d --name $P-scheduler --network host --restart unless-stopped --env-file "$ENV_APP" \
         -e DB_QUEUE_RETRY_AFTER=3300 -v $P-storage:/var/www/html/storage logic-dp-app:local \
         php artisan schedule:work >/dev/null

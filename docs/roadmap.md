@@ -28,7 +28,7 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 - Mapear afastamento e rubricas quando chegarem os primeiros e-mails reais.
 
 ## Fase 5 — Produção
-- ✔ Stack Docker (`docker-compose.prod.yml`): Caddy com HTTPS automático para `autdp.logicassessoria.online`, PHP 8.4-FPM, Postgres 16 sem porta pública, contêiner de backup (pg_dump diário criptografado, 30 dias, cópia externa via rclone, script de restauração). Validada localmente com `scripts/validar-local.sh` em 23/11/2026 (abertura de 11/2026 com a carteira real, telas, Excel, backup e restauração).
+- ✔ Stack Docker (`docker-compose.yml`): Caddy com HTTPS automático para `autdp.logicassessoria.online`, PHP 8.4-FPM, Postgres 16 sem porta pública, contêiner de backup (pg_dump diário criptografado, 30 dias, cópia externa via rclone, script de restauração). Validada localmente com `scripts/validar-local.sh` em 23/11/2026 (abertura de 11/2026 com a carteira real, telas, Excel, backup e restauração).
 - ✔ Usuários reais: `dp:usuario` (criar, alterar, ativar/desativar, senha provisória), troca obrigatória no 1º acesso, tela "Minha senha", política de senha; `dp:verificar-instalacao --producao`.
 - ✔ Migração do protótipo: não haverá (decisão de 23/11/2026 — começar do zero).
 - Pendente (fora do repositório): validação local pela equipe, servidor, DNS, destino do backup externo, troca do fluxo n8n (`docs/implantacao.md` e `docs/integracao-onvio-n8n.md`).

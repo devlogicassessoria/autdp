@@ -2,7 +2,7 @@
 
 Sistema separado do painel fiscal: servidor, banco e domínio próprios. Endereço: **https://autdp.logicassessoria.online**.
 
-Stack de produção (`docker-compose.prod.yml`), seis contêineres:
+Stack de produção (`docker-compose.yml`), seis contêineres:
 
 | Contêiner | O que faz |
 |---|---|
@@ -54,7 +54,7 @@ Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de us
    - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
    - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; no `.env`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
 4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → `dp:criar-schema` → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
-5. **Cargas iniciais:** `docker compose -f docker-compose.prod.yml exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
+5. **Cargas iniciais:** `docker compose exec app php artisan db:seed --force` e a carteira (`docker cp` do CSV para `/tmp` no contêiner `app`, `dp:importar-carteira`, apagar o CSV).
 6. **Equipe:** `exec app php artisan dp:usuario criar ... --papel=gerente` (o 1º dispensa `--por`) e os demais com `--por=<e-mail do gerente>` (autor no histórico). Senhas provisórias são entregues pessoalmente; troca obrigatória no 1º acesso.
 7. **Verificar:** `exec app php artisan dp:verificar-instalacao --producao` → "Instalação OK".
 
@@ -65,7 +65,7 @@ Atualizações: `scripts/deploy.sh` (faz backup antes das migrations).
 O banco não publica porta. Para o n8n gravar os avisos do Onvio pela função `logic_dp.registrar_evento_onvio`:
 
 - **Se o n8n roda no mesmo servidor:** ligar o contêiner do n8n à rede `logic-dp_default` e usar host `db`, porta 5432.
-- **Se o n8n roda em outro servidor:** publicar a porta só para o IP do n8n — em `docker-compose.prod.yml`, no serviço `db`, `ports: ["<IP_PUBLICO_DO_SERVIDOR>:5432:5432"]` **e** regra de firewall aceitando 5432 apenas do IP do n8n; ativar SSL no Postgres e usar `sslmode=require` na credencial. Alternativa mais simples e segura: túnel SSH/WireGuard entre os servidores.
+- **Se o n8n roda em outro servidor:** publicar a porta só para o IP do n8n — em `docker-compose.yml`, no serviço `db`, `ports: ["<IP_PUBLICO_DO_SERVIDOR>:5432:5432"]` **e** regra de firewall aceitando 5432 apenas do IP do n8n; ativar SSL no Postgres e usar `sslmode=require` na credencial. Alternativa mais simples e segura: túnel SSH/WireGuard entre os servidores.
 - Senha do papel: `exec db psql -U logic_dp -d logic_dp -c "ALTER ROLE n8n_writer LOGIN PASSWORD '...'"`. O papel só executa a função (sem acesso a tabelas).
 
 Depois siga "Troca para o Postgres" em `docs/integracao-onvio-n8n.md`.

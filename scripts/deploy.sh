@@ -4,7 +4,7 @@
 #        → troca dos contêineres → caches → backup (garante o 1º) → verificação.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-COMPOSE=(docker compose -f docker-compose.prod.yml)
+COMPOSE=(docker compose)
 
 [ -f .env ] || { echo "Falta o .env (copie de .env.example e preencha com os valores de servidor)."; exit 1; }
 grep -q '^APP_ENV=production' .env || { echo "O .env do servidor precisa de APP_ENV=production (veja os comentários \"servidor:\" no .env.example)."; exit 1; }

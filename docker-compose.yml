@@ -1,4 +1,4 @@
-# Logic DP — produção. Use scripts/deploy.sh (chama docker compose -f docker-compose.prod.yml).
+# Logic DP — produção. Use scripts/deploy.sh (chama docker compose).
 # Lê o .env do servidor (o compose carrega o .env sozinho para as variáveis ${...}).
 # Passo a passo em docs/implantacao.md. Sem docker compose? scripts/validar-local.sh faz o mesmo com docker puro.
 name: logic-dp
