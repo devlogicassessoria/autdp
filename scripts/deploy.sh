@@ -3,12 +3,13 @@
 # Ordem: build → backup obrigatório (se já há banco) → migrations com a imagem NOVA (contêiner avulso)
 #        → troca dos contêineres → caches → backup (garante o 1º) → verificação.
 set -euo pipefail
+trap 'echo "deploy.sh: falhou na linha $LINENO (comando: $BASH_COMMAND)" >&2' ERR
 cd "$(dirname "$0")/.."
 [ -f .env ] || { echo "Falta o .env (copie de .env.example e preencha com os valores de servidor)."; exit 1; }
 
 # Os serviços do docker-compose.yml só sobem no perfil "producao" (evita subir a stack sem querer na máquina de dev).
 # Banco externo (padrão): COMPOSE_PROFILES=producao. Postgres em contêiner: producao,banco-container (e DB_HOST=db).
-PERFIS="$(grep -E '^COMPOSE_PROFILES=' .env | tail -1 | cut -d= -f2- | tr -d '"'"'"' ')"
+PERFIS="$({ grep -E '^COMPOSE_PROFILES=' .env || true; } | tail -1 | cut -d= -f2- | tr -d '"'"'"' \r')"
 case ",${PERFIS}," in *,producao,*) ;; *) PERFIS="producao${PERFIS:+,$PERFIS}" ;; esac
 export COMPOSE_PROFILES="$PERFIS"
 COMPOSE=(docker compose)
