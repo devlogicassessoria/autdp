@@ -24,7 +24,8 @@ Decisões fixas: sistema **separado do painel fiscal**; PHP + Laravel + PostgreS
 ## Fase 4 — Integração Onvio
 - ✔ Função `logic_dp.registrar_evento_onvio(jsonb)` (idempotência, ordem dos eventos, casamento de cliente que não sobrescreve confirmação) e papel `n8n_writer` só com EXECUTE.
 - ✔ Sino de notificações, tela `/onvio` (pendências, conferido, cliente a confirmar), "criar solicitação a partir do aviso", `dp:importar-onvio` para as Data tables.
-- Na fase 5 (deploy): trocar no fluxo n8n os nós de Data table pela função (passo a passo em `docs/integracao-onvio-n8n.md`) e importar o que já foi capturado.
+- ✔ Endpoint HTTPS `POST /api/integracao/onvio/eventos` (27/11/2026): o n8n de outro servidor envia cada aviso por HTTPS (token Bearer, só o SHA-256 no `.env`, `dp:token-onvio`), sem publicar a porta do Postgres; o endpoint só valida a forma e chama a função.
+- Na fase 5 (deploy): trocar no fluxo n8n os nós de Data table por um nó HTTP Request para o endpoint (passo a passo em `docs/integracao-onvio-n8n.md`, "Troca para o endpoint") e importar o que já foi capturado.
 - Mapear afastamento e rubricas quando chegarem os primeiros e-mails reais.
 
 ## Fase 5 — Produção

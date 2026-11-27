@@ -39,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Registro::class, RegistroPolicy::class);
         Gate::policy(Solicitacao::class, SolicitacaoPolicy::class);
 
+        // Limites do endpoint dos avisos do Onvio: em App\Http\Middleware\AutenticarIntegracaoOnvio.
+
         // Também nas requisições /livewire/update (ações e re-render dos componentes).
         Livewire::addPersistentMiddleware([UsuarioAtivo::class, ExigirTrocaDeSenha::class]);
     }

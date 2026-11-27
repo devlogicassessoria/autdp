@@ -46,12 +46,13 @@ Os arquivos de `backups-local/` ficam com dono `root` (gerados pelo contêiner):
 
 Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de uso), Docker com o plugin compose, firewall liberando só 22, 80 e 443.
 
-1. **DNS:** registro A (e AAAA, se houver IPv6) de `autdp.logicassessoria.online` apontando para o servidor. O Caddy só emite o certificado depois que o DNS responder.
+1. **DNS:** registro A de `autdp.logicassessoria.online` apontando para o servidor. O Caddy só emite o certificado depois que o DNS responder. **IPv6:** se publicar AAAA sem IPv6 na rede do compose, o Docker (docker-proxy) entrega os clientes IPv6 ao Caddy com o IP do gateway da rede — todos parecem o mesmo IP, e o limite de falhas por IP do endpoint do n8n passa a valer para todos juntos (o n8n não é travado, pois o limite dele é pelo token, mas os logs perdem a origem). Recomendação: não publicar AAAA, ou habilitar IPv6 na rede do compose (`enable_ipv6` + sub-rede IPv6 e `ip6tables` no daemon). No 1º deploy, confira no log do Caddy (`docker compose logs web`) que o `remote_ip` das chamadas a `/api/integracao/onvio/eventos` é o IP do servidor do n8n.
 2. **Código:** `git clone` em `/srv/logic-dp` (usuário sem privilégios, membro do grupo `docker`).
 3. **Segredos** (nunca no git):
    - `.env` a partir do `.env.example`, trocando cada valor pelo indicado em "servidor:" (APP_ENV=production, APP_DEBUG=false, APP_KEY nova, DB_PASSWORD longa, `APP_URL`/`APP_DOMAIN` com autdp.logicassessoria.online, sessão segura, `BACKUP_DIR=/srv/logic-dp/backups`).
    - `COMPOSE_PROFILES=producao` no `.env` do servidor: todos os serviços do `docker-compose.yml` estão no perfil `producao`, então sem essa linha um `docker compose up` não sobe nada (proteção para a máquina de desenvolvimento, onde o sistema roda com `php artisan serve` e o Postgres local). O `scripts/deploy.sh` já define o perfil sozinho.
    - `ACESSORIAS_TOKEN` no `.env`: token da API do Acessórias (o sistema só consulta; nunca grava lá — `docs/regras-negocio.md` §6c). Sem ele a conferência diária fica registrada como "falhou" na tela `/acessorias`. Horários opcionais: `ACESSORIAS_HORARIOS` (padrão `07:00,12:00,17:00`).
+   - `ONVIO_API_TOKEN_SHA256` no `.env`: SHA-256 (hex) do token que o n8n usa no endpoint dos avisos do Onvio. Gere com `docker compose exec app php artisan dp:token-onvio`: o comando mostra o token **uma vez** (vai só para a credencial "Header Auth" do n8n) e a linha `ONVIO_API_TOKEN_SHA256=...` para o `.env`; não grava nada em arquivo. Vazio = endpoint desligado (responde 503). Opcionais: `ONVIO_API_LIMITE_POR_MINUTO` (pedidos autenticados por minuto, contados pelo token; padrão 120) e `ONVIO_API_LIMITE_FALHAS_POR_MINUTO` (tentativas 401/503 por minuto e por IP antes do 429; padrão 20).
    - `secrets/backup_senha`: `umask 077; head -c 48 /dev/urandom | base64 > secrets/backup_senha`. **Guarde uma cópia fora do servidor** (cofre de senhas da coordenação): sem ela nenhum backup abre.
    - `secrets/rclone/rclone.conf`: `rclone config` na sua máquina para o destino externo (Google Drive da Logic, S3 etc.) e copie o arquivo; no `.env`, `BACKUP_RCLONE_DESTINO=<remoto>:LogicDP/backups`.
 4. **Subir:** `scripts/deploy.sh`: build → backup obrigatório (se já existe banco; falhou, para) → `dp:criar-schema` → migrations com a imagem nova num contêiner avulso → troca dos contêineres → `optimize` → backup → `dp:verificar-instalacao --producao`.
@@ -61,15 +62,15 @@ Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de us
 
 Atualizações: `scripts/deploy.sh` (faz backup antes das migrations).
 
-## 3. Acesso do n8n ao Postgres (fase 4)
+## 3. Acesso do n8n (avisos do Onvio)
 
-O banco não publica porta. Para o n8n gravar os avisos do Onvio pela função `logic_dp.registrar_evento_onvio`:
+O n8n roda em outro servidor (n8n.logicassessoria.online) e envia cada aviso por HTTPS para `POST https://autdp.logicassessoria.online/api/integracao/onvio/eventos` (header `Authorization: Bearer <token>`), que executa a função `logic_dp.registrar_evento_onvio` com o usuário da aplicação. **Não é preciso publicar a porta 5432** nem abrir firewall: o banco continua sem porta pública e o tráfego passa pelo Caddy (443).
 
-- **Se o n8n roda no mesmo servidor:** ligar o contêiner do n8n à rede `logic-dp_default` e usar host `db`, porta 5432.
-- **Se o n8n roda em outro servidor:** publicar a porta só para o IP do n8n — em `docker-compose.yml`, no serviço `db`, `ports: ["<IP_PUBLICO_DO_SERVIDOR>:5432:5432"]` **e** regra de firewall aceitando 5432 apenas do IP do n8n; ativar SSL no Postgres e usar `sslmode=require` na credencial. Alternativa mais simples e segura: túnel SSH/WireGuard entre os servidores.
-- Senha do papel: `exec db psql -U logic_dp -d logic_dp -c "ALTER ROLE n8n_writer LOGIN PASSWORD '...'"`. O papel só executa a função (sem acesso a tabelas).
+- Token: `ONVIO_API_TOKEN_SHA256` no `.env` (seção 2, item 3), gerado com `dp:token-onvio`. Para trocar o token, gere outro, atualize o `.env` (`scripts/deploy.sh` ou `up -d app` + `optimize`) e a credencial do n8n.
+- Conferir: `curl -i -X POST https://autdp.logicassessoria.online/api/integracao/onvio/eventos -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'` → 422 (autenticado, corpo inválido); sem o header → 401; sem o hash no `.env` → 503.
+- Alternativa só se o n8n estiver no mesmo servidor: ligar o contêiner do n8n à rede `logic-dp_default` e usar o nó Postgres com o papel `n8n_writer` (host `db`, porta 5432, `exec db psql -U logic_dp -d logic_dp -c "ALTER ROLE n8n_writer LOGIN PASSWORD '...'"`; o papel só executa a função). Nunca publicar a 5432.
 
-Depois siga "Troca para o Postgres" em `docs/integracao-onvio-n8n.md`.
+Depois siga "Troca para o endpoint" em `docs/integracao-onvio-n8n.md`.
 
 ## 4. Backup e restauração
 
@@ -97,6 +98,7 @@ Depois siga "Troca para o Postgres" em `docs/integracao-onvio-n8n.md`.
 - HTTPS obrigatório (HSTS), cookie de sessão `Secure`/`HttpOnly`/`SameSite=Lax`, sessão criptografada, `APP_DEBUG=false`, erros sem detalhes, `X-Frame-Options DENY`, `nosniff`, Content-Security-Policy (só o próprio domínio; `unsafe-inline`/`unsafe-eval` exigidos pelo Livewire/Alpine), sem cabeçalho `Server`/`X-Powered-By`.
 - O Caddy fala com o PHP por FastCGI: sem proxy HTTP, a aplicação **não** confia em `X-Forwarded-*` (`TRUSTED_PROXIES` vazio). Só preencha se houver balanceador na frente do Caddy.
 - Login com limite de tentativas; senha provisória com troca obrigatória; política de senha (12+ caracteres, letras e números); troca de senha encerra as outras sessões; desativar usuário encerra as sessões dele.
-- Banco sem porta pública; `n8n_writer` só executa a função de avisos.
+- Banco sem porta pública; `n8n_writer` só executa a função de avisos (e só é usado se o n8n estiver no mesmo servidor).
+- Endpoint do n8n (`/api/integracao/onvio/eventos`): token Bearer conferido pelo SHA-256 guardado no `.env` (`hash_equals`), 503 se não configurado, limites separados — 20 tentativas não autorizadas/min por IP (429 depois disso) e 120 pedidos autenticados/min pelo token, de modo que quem erra o token não trava o n8n —, corpo até 32 KB (barrado no Caddy com `request_body` antes do PHP; no PHP, `Content-Length` conferido antes de ler o corpo), sem CORS (`config/cors.php` com `paths` vazio; chamada servidor a servidor), sem sessão/cookie/CSRF, respostas e logs sem dados do aviso (só status, resultado, `onvio_id` e `evento`).
 - Imagem montada por **lista de permitidos** (`.dockerignore`): só `app`, `bootstrap`, `config`, `database` (sem `seeds/private`), `lang`, `public`, `resources`, `routes`, `artisan` e `composer.*` — nunca `secrets/`, backups, `.env*`, testes ou docs. O build confere as extensões/versão do PHP contra o `composer.lock`.
 - Criptografia do backup: AES-256-CBC com PBKDF2 (sem autenticação embutida; a integridade é conferida pelo `.sha256` e pela validação com `pg_restore`). Se quiser cifra autenticada, trocar por `age` ou `gpg --symmetric`.

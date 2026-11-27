@@ -44,4 +44,19 @@ return [
             'inss' => ['GUIA DARF INSS-IRRF', 'GUIA DAE'],
         ],
     ],
+
+    /*
+    | Endpoint dos avisos do Onvio (POST /api/integracao/onvio/eventos), chamado pelo n8n.
+    | No .env fica só o SHA-256 (hex) do token: ONVIO_API_TOKEN_SHA256 (gere com php artisan dp:token-onvio).
+    | Vazio ou fora do formato = integração desligada (o endpoint responde 503).
+    */
+    'integracao' => [
+        'onvio_token_sha256' => env('ONVIO_API_TOKEN_SHA256'),
+        // Pedidos AUTENTICADOS por minuto, contados pelo token (o n8n manda um aviso por chamada).
+        'onvio_limite_por_minuto' => (int) env('ONVIO_API_LIMITE_POR_MINUTO', 120),
+        // Tentativas NÃO autorizadas (401/503) por minuto e por IP; estourou, 429. Não afeta o token válido.
+        'onvio_limite_falhas_por_minuto' => (int) env('ONVIO_API_LIMITE_FALHAS_POR_MINUTO', 20),
+        // Tamanho máximo do corpo, em bytes (um aviso tem ~1 KB). O Caddy já barra acima de 32 KB em /api/*.
+        'onvio_max_bytes' => 32 * 1024,
+    ],
 ];

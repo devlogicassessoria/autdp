@@ -12,10 +12,10 @@ O Onvio não oferece API para as solicitações do Departamento Pessoal (a API p
 - Instância: n8n.logicassessoria.online — workflow **"DP - Notificações do Onvio"** (id `QqI1ukYVbsE3Um0S`), ativo desde 23/11/2026.
 - Gatilho Gmail (OAuth, credencial do agente), a cada minuto, filtro `from:thomsonreuters.com onvio`, lidos e não lidos.
 - Etapas: filtrar e-mails com link `service-requesting` → carregar carteira → interpretar (tipo, evento, cliente, título, responsável) → registrar evento → upsert da solicitação.
-- **Hoje grava em Data tables do n8n** (`dp_clientes`, `dp_onvio_solicitacoes`, `dp_onvio_eventos`). Na troca (fase 5), o fluxo passa a chamar a função `logic_dp.registrar_evento_onvio` (ver abaixo).
+- **Hoje grava em Data tables do n8n** (`dp_clientes`, `dp_onvio_solicitacoes`, `dp_onvio_eventos`). Na troca (fase 5), o fluxo passa a enviar cada aviso ao endpoint HTTPS do Logic DP, que chama a função `logic_dp.registrar_evento_onvio` (ver abaixo).
 
 ## Gravação: função `logic_dp.registrar_evento_onvio(jsonb)` (fase 4)
-O n8n **não grava tabelas**: o nó "Interpretar" (código em `integracao/n8n/interpretar-email-onvio.js`) monta o JSON abaixo e um nó Postgres executa `SELECT logic_dp.registrar_evento_onvio($1::jsonb)` (nome qualificado: o papel do n8n não tem o schema no search_path). As tabelas `onvio_solicitacoes` e `onvio_eventos` ficam no schema `logic_dp`, junto com o resto do sistema. A função (SECURITY DEFINER, migration `2026_11_23_130000`) garante:
+O n8n **não grava tabelas**: o nó "Interpretar" (código em `integracao/n8n/interpretar-email-onvio.js`) monta o JSON abaixo e o envia ao endpoint `POST /api/integracao/onvio/eventos` (seção seguinte), que executa a função. (Alternativa só para n8n no mesmo servidor/rede Docker: nó Postgres com `SELECT logic_dp.registrar_evento_onvio($1::jsonb)` — nome qualificado, o papel do n8n não tem o schema no search_path.) As tabelas `onvio_solicitacoes` e `onvio_eventos` ficam no schema `logic_dp`, junto com o resto do sistema. A função (SECURITY DEFINER, migration `2026_11_23_130000`) garante:
 - **Idempotência:** o mesmo e-mail (`message_id`) não gera dois eventos; sem `message_id`, usa uma chave derivada de `onvio_id + evento + recebido_em`. Retorna `registrado` ou `duplicado`.
 - **Upsert por `onvio_id`;** `aberta_em` só no evento `cadastrada`, nunca sobrescrito.
 - **Ordem:** evento mais antigo que chega atrasado não muda status nem conferência. Evento novo volta `lida = false`.
@@ -30,14 +30,56 @@ Entrada (JSON): `onvio_id`, `evento` (cadastrada · tramite · concluida · outr
 
 **Permissões:** papel `n8n_writer` com `USAGE` no schema `logic_dp` e `EXECUTE` só nessa função — não lê nem grava tabelas diretamente (teste em `tests/Feature/Onvio`). A migration cria o papel `NOLOGIN`; a senha é definida só no servidor: `ALTER ROLE n8n_writer LOGIN PASSWORD '...';` (se o usuário da aplicação não puder criar papéis, o DBA cria e repete os GRANTs de `database/schema.sql`).
 
-## Troca para o Postgres (no deploy — fase 5)
-Decisão de 23/11/2026: o fluxo ativo **continua gravando nas Data tables** até o Postgres do Logic DP estar acessível pelo n8n. Na troca:
-1. Servidor: `php artisan migrate`; `ALTER ROLE n8n_writer LOGIN PASSWORD '...'`; liberar o acesso do IP do n8n ao Postgres (TLS).
+## Gravação pelo endpoint (recomendado — decisão de 27/11/2026)
+O n8n roda em outro servidor (n8n.logicassessoria.online) e o Postgres do Logic DP **não tem porta pública**. Por isso o n8n envia cada aviso por HTTPS ao Logic DP. O endpoint só autentica, valida a forma e repassa à função acima: idempotência, casamento de cliente, responsável, ordem dos eventos e validações continuam dentro dela (as regras do DP não mudam).
+
+- **URL:** `POST https://autdp.logicassessoria.online/api/integracao/onvio/eventos` — **um aviso por requisição**.
+- **Headers:** `Authorization: Bearer <token>` e `Content-Type: application/json`.
+- **Corpo:** exatamente o JSON da função (`onvio_id`, `evento`, `tipo`, `subtipo`, `titulo`, `cliente_onvio`, `recebido_em`, `link`, `assunto`, `message_id`). Outras chaves são ignoradas. Máximo 32 KB.
+- **Validação de forma** (antes da função): `onvio_id` 32 hex; `evento` em cadastrada · tramite · concluida · outro; `link` começando por `https://onvio.com.br/br-portal-do-cliente/service-requesting/`; `recebido_em` data válida; demais campos texto (ou nulos/ausentes) com tamanho máximo (tipo 100, subtipo 150, título 500, cliente 300, assunto 500, message_id 250, link 500).
+- **Token:** gerado no servidor com `php artisan dp:token-onvio` (32 bytes aleatórios, base64url). O comando mostra o token **uma vez** (vai para a credencial do n8n) e a linha `ONVIO_API_TOKEN_SHA256=...` (vai para o `.env` do servidor). O servidor guarda só o hash. Gerar de novo invalida o anterior (trocar no `.env` e no n8n).
+
+Exemplo (token fictício):
+
+```http
+POST /api/integracao/onvio/eventos HTTP/1.1
+Host: autdp.logicassessoria.online
+Authorization: Bearer Zm9vYmFyLXRva2VuLWZpY3RpY2lvLW5hby11c2FyLTAx
+Content-Type: application/json
+
+{"onvio_id":"7B4B073A38514C699F4DFDC30D13848C","evento":"cadastrada","tipo":"Férias","subtipo":"Aviso prévio de férias","titulo":"SOLICITAÇÃO DE TESTE","cliente_onvio":"ACME ASSESSORIA EMPRESARIAL LTDA","recebido_em":"2026-11-21T13:00:00.000Z","link":"https://onvio.com.br/br-portal-do-cliente/service-requesting/vacation/prior-notice?id=7B4B073A38514C699F4DFDC30D13848C","assunto":"Nova solicitação no Onvio","message_id":"<msg-1@exemplo.invalid>"}
+```
+
+Respostas (sempre JSON, sem cookie nem sessão):
+
+| HTTP | Corpo | O que fazer no n8n |
+|---|---|---|
+| 200 | `{"resultado":"registrado"}` ou `{"resultado":"duplicado"}` | ok (duplicado = e-mail já recebido; não é erro) |
+| 401 | `{"erro":"não autorizado"}` | token ausente ou errado: conferir a credencial (não repetir) |
+| 413 | `{"erro":"corpo grande demais"}` (ou página do Caddy, acima de 32 KB) | não repetir; avisar |
+| 422 | `{"erro":"aviso inválido","campos":[...]}` ou `{"erro":"aviso recusado pela função de registro","motivo":"..."}` | aviso fora do contrato: não repetir; avisar o gerente |
+| 429 | `{"erro":"limite de requisições excedido"}` + `Retry-After` | repetir depois. Dois limites: pedidos com o token válido, 120/min contados pelo token (`ONVIO_API_LIMITE_POR_MINUTO`); tentativas sem token válido (401/503), 20/min por IP (`ONVIO_API_LIMITE_FALHAS_POR_MINUTO`) — essas não consomem o limite do n8n |
+| 503 | `{"erro":"integração não configurada"}` | falta `ONVIO_API_TOKEN_SHA256` no servidor: repetir depois e avisar |
+| 500 | `{"erro":"erro interno"}` | repetir depois; se persistir, avisar |
+
+As respostas de erro nunca repetem o conteúdo do aviso. O log do Logic DP registra só status, resultado, `onvio_id` e `evento` (nunca cliente, título, assunto, link nem token).
+
+### Nó HTTP Request no n8n
+- **Method:** POST · **URL:** `https://autdp.logicassessoria.online/api/integracao/onvio/eventos`.
+- **Authentication:** Generic Credential Type → **Header Auth**; credencial "Logic DP - avisos Onvio" com Name `Authorization` e Value `Bearer <token>` (o token do `dp:token-onvio`; só nessa credencial, nunca no fluxo).
+- **Send Body:** JSON, "Using JSON" = `{{ JSON.stringify($json) }}` — a saída do nó "Interpretar e-mail do Onvio", um item por execução do nó (o HTTP Request já faz uma chamada por item; sem "Batching" agrupando itens num corpo só).
+- **Options → Response:** formato JSON. **Timeout:** 30 s.
+- **Settings:** "Retry On Fail" ligado (3 tentativas, 5 s entre elas) — para 429 e 5xx. O n8n repete qualquer erro, inclusive 401/422; é inofensivo (a função é idempotente pelo `message_id`), só atrasa o aviso de erro. **On Error:** "Continue (using error output)", com a saída de erro ligada a um aviso por e-mail ao gerente (onvio_id, evento e o status HTTP — sem o corpo do e-mail). Assim um aviso recusado não derruba os demais do lote (o gatilho do Gmail não relê).
+
+## Troca para o endpoint (no deploy — fase 5)
+Decisão de 23/11/2026: o fluxo ativo **continua gravando nas Data tables** até o Logic DP estar no ar. Decisão de 27/11/2026: a troca usa o **endpoint HTTPS** (acima), **sem publicar a porta do Postgres**. Na troca:
+1. Servidor: deploy (`scripts/deploy.sh`, que aplica as migrations); `docker compose exec app php artisan dp:token-onvio`; colar a linha `ONVIO_API_TOKEN_SHA256=...` no `.env` e rodar `scripts/deploy.sh` de novo (ou `docker compose up -d app && docker compose exec app php artisan optimize`). Conferir com `curl` (exemplo acima, token real) que responde 200 — e que sem token responde 401.
 2. n8n: exportar as Data tables `dp_onvio_eventos` e `dp_onvio_solicitacoes` (JSON) no mesmo momento e importar: `php artisan dp:importar-onvio --eventos=eventos.json --solicitacoes=solicitacoes.json --conferir-concluidas` (idempotente; mantém a conferência do export; os arquivos têm nomes de clientes — apagar depois).
-3. n8n, fluxo `QqI1ukYVbsE3Um0S`: criar credencial Postgres com `n8n_writer`; remover o nó "Carregar carteira de clientes"; colar `integracao/n8n/interpretar-email-onvio.js` no nó "Interpretar e-mail do Onvio" (ligado direto ao filtro); trocar "Registrar evento", "É nova solicitação?", "Gravar nova solicitação" e "Atualizar solicitação" por **um** nó Postgres "Executar consulta": `SELECT logic_dp.registrar_evento_onvio($1::jsonb) AS resultado` com parâmetro `{{ JSON.stringify($json) }}`.
-   No nó Postgres: "Query Batching" = **Independently** e "On Error" = **Continue (using error output)**, ligando a saída de erro a um aviso (ex. e-mail ao gerente) — um aviso inválido não pode derrubar os demais do lote (o gatilho do Gmail não relê). Conferir que o parâmetro vai inteiro (um único valor, não separado por vírgulas).
+3. n8n, fluxo `QqI1ukYVbsE3Um0S`: criar a credencial **Header Auth** com o token; remover o nó "Carregar carteira de clientes"; colar `integracao/n8n/interpretar-email-onvio.js` no nó "Interpretar e-mail do Onvio" (ligado direto ao filtro); trocar "Registrar evento", "É nova solicitação?", "Gravar nova solicitação" e "Atualizar solicitação" por **um** nó **HTTP Request** configurado como em "Nó HTTP Request no n8n" (retry, On Error com saída de erro para o aviso ao gerente).
 4. Testar com um aviso real (pin data) antes de publicar. Conferir que `message_id` sai do mesmo campo que o fluxo antigo gravava (`metadata['message-id']`), senão import e fluxo novo duplicam eventos. Rodar o import de novo com `--conferir-concluidas` para pegar o que chegou entre o export e a publicação (não duplica).
 5. Depois de uma semana estável, arquivar as Data tables.
+
+**Alternativa (só se o n8n estiver no mesmo servidor/rede Docker do Logic DP):** nó Postgres "Executar consulta" com `SELECT logic_dp.registrar_evento_onvio($1::jsonb) AS resultado`, parâmetro `{{ JSON.stringify($json) }}` (um único valor), credencial com o papel `n8n_writer` (`ALTER ROLE n8n_writer LOGIN PASSWORD '...'`), host `db` na rede `logic-dp_default`, "Query Batching" = Independently e "On Error" = Continue (using error output). Nunca publicar a porta 5432 para isso.
 
 O código do nó não foi executado neste ambiente (sem Node.js): validar no n8n no passo 4.
 
@@ -67,6 +109,8 @@ O código do nó não foi executado neste ambiente (sem Node.js): validar no n8n
 - Gerente e colaborador agem; visualizador só consulta.
 
 ## Segurança
+- Endpoint: token só no n8n (credencial Header Auth); no servidor fica só o SHA-256 (`ONVIO_API_TOKEN_SHA256`), comparado em tempo constante. Sem o hash configurado o endpoint responde 503 (fail closed). Limites separados: falhas de autenticação por IP (20/min; estourou, 429) e pedidos autenticados pelo token (120/min), para quem erra o token não travar o n8n; corpo até 32 KB (Caddy barra antes do PHP; o PHP confere também o `Content-Length`); sem CORS (chamada servidor a servidor); rota no grupo `api` (sem sessão, cookie nem CSRF). Logs só com status, resultado, `onvio_id` e `evento`.
+- O banco não publica porta: o n8n de outro servidor só usa o endpoint.
 - Usuário de banco `n8n_writer`: só `USAGE` no schema `logic_dp` e `EXECUTE` em `logic_dp.registrar_evento_onvio(jsonb)`. **Não** conceder SELECT/INSERT/UPDATE em tabelas (nem em `empresas`): a função faz o casamento de cliente.
 - Não guardar corpo de e-mail nem anexos.
 - Credencial Google (OAuth) do agente fica só no n8n.

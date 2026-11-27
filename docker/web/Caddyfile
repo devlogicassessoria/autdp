@@ -14,6 +14,11 @@
 		-Server
 	}
 
+	# API (n8n → avisos do Onvio): corpo acima de 32 KB recebe 413 aqui, sem chegar ao PHP (um aviso tem ~1 KB).
+	request_body /api/* {
+		max_size 32KB
+	}
+
 	# A imagem web só contém public/ (o resto do código fica no contêiner app).
 
 	# Servidor: app:9000 (rede do compose). Validação local: 127.0.0.1:9000 (rede do host).

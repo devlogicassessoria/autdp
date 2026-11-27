@@ -10,7 +10,7 @@ Este projeto é **independente do painel fiscal**. Não compartilha banco, códi
 - PostgreSQL 16+ — banco compartilhado `projetosdev`, **schema próprio `logic_dp`** (tudo do sistema fica nele; testes no schema `logic_dp_test`). Nunca tocar nos schemas de outros projetos
 - Testes: Pest. Estilo: Laravel Pint (PSR-12)
 - Ambiente local: Postgres da máquina (banco `projetosdev`) + `php artisan serve`; validação da produção com `scripts/validar-local.sh`
-- Integração: n8n self-hosted em `n8n.logicassessoria.online` grava pela função `logic_dp.registrar_evento_onvio`
+- Integração: n8n self-hosted em `n8n.logicassessoria.online` envia os avisos do Onvio pelo endpoint HTTPS `POST /api/integracao/onvio/eventos` (token Bearer; só o SHA-256 no `.env`), que chama a função `logic_dp.registrar_evento_onvio`. O Postgres não tem porta pública
 
 ## Comandos
 
