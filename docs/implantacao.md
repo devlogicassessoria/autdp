@@ -10,7 +10,7 @@ Stack de produção (`docker-compose.yml`), seis contêineres:
 | `app` | PHP 8.4-FPM com a aplicação (imagem `docker/app/Dockerfile`, sem dependências de desenvolvimento, sem testes, sem `database/seeds/private/`). |
 | `scheduler` | Mesma imagem do `app`, rodando `php artisan schedule:work`: tarefas de `routes/console.php` (conferência com o Acessórias nos dias úteis às 07:00, 12:00 e 17:00 — `ACESSORIAS_HORARIOS`). |
 | `queue` | Mesma imagem do `app`, rodando `php artisan queue:work` (fila no banco): executa o "Atualizar agora" da conferência com o Acessórias. `DB_QUEUE_RETRY_AFTER=3300` (maior que o tempo máximo do job, 3000 s). No deploy espera até 5 min o job em curso terminar. |
-| `web` | Caddy: HTTPS automático (Let's Encrypt), cabeçalhos de segurança, bloqueia `/.env`, `/storage`, `/vendor`. |
+| `web` | Caddy: só HTTP em `127.0.0.1:${HTTP_PORT}` (o HTTPS é do Cloudflare Tunnel), cabeçalhos de segurança, IP real pelo `CF-Connecting-IP`, bloqueia `/.env`, `/storage`, `/vendor`. Na validação local, HTTPS com certificado local. |
 | `backup` | `pg_dump` diário às 02:30, criptografado (AES-256), retenção de 30 dias e cópia externa via rclone. |
 
 > PHP **8.4** ou mais novo: a biblioteca do Excel (`openspout/openspout`) do `composer.lock` exige. (O CLAUDE.md cita 8.3; vale a imagem.)
@@ -44,9 +44,13 @@ Os arquivos de `backups-local/` ficam com dono `root` (gerados pelo contêiner):
 
 ## 2. Servidor
 
-Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de uso), Docker com o plugin compose, firewall liberando só 22, 80 e 443.
+Pré-requisitos: VPS Linux (2 vCPU, 2 GB RAM, 20 GB disco bastam para anos de uso), Docker com o plugin compose, `cloudflared` (Cloudflare Tunnel) já em uso no servidor. Nenhuma porta nova é aberta no firewall: o sistema só escuta em `127.0.0.1`.
 
-1. **DNS:** registro A de `autdp.logicassessoria.online` apontando para o servidor. O Caddy só emite o certificado depois que o DNS responder. **IPv6:** se publicar AAAA sem IPv6 na rede do compose, o Docker (docker-proxy) entrega os clientes IPv6 ao Caddy com o IP do gateway da rede — todos parecem o mesmo IP, e o limite de falhas por IP do endpoint do n8n passa a valer para todos juntos (o n8n não é travado, pois o limite dele é pelo token, mas os logs perdem a origem). Recomendação: não publicar AAAA, ou habilitar IPv6 na rede do compose (`enable_ipv6` + sub-rede IPv6 e `ip6tables` no daemon). No 1º deploy, confira no log do Caddy (`docker compose logs web`) que o `remote_ip` das chamadas a `/api/integracao/onvio/eventos` é o IP do servidor do n8n.
+1. **Cloudflare Tunnel** (o servidor já tem Traefik, n8n e outros serviços nas portas 80/443; este sistema não disputa essas portas):
+   - No `.env`, `HTTP_PORT` = uma porta livre do servidor (padrão `8095`). O Caddy é publicado só em `127.0.0.1:<porta>`.
+   - No tunnel, crie a rota (public hostname) `autdp.logicassessoria.online` → `http://localhost:8095` (a mesma porta do `HTTP_PORT`). Se o tunnel for configurado por arquivo, a regra de ingress em `/etc/cloudflared/config.yml` é `hostname: autdp.logicassessoria.online` / `service: http://localhost:8095`.
+   - O HTTPS (certificado) é do Cloudflare; o Caddy responde em HTTP e informa ao Laravel que o acesso é HTTPS (links `https://` e cookie de sessão seguro). O IP real do visitante vem do cabeçalho `CF-Connecting-IP`, aceito só de conexões internas — por isso a porta não pode ser publicada em `0.0.0.0`.
+   - No 1º deploy, confira no log do Caddy (`docker compose logs web`) que `client_ip` das chamadas a `/api/integracao/onvio/eventos` é um IP real (não `172.x`), senão o limite de tentativas por IP vale para todos juntos (o n8n não é travado, pois o limite dele é pelo token).
 2. **Código:** `git clone` em `/srv/logic-dp` (usuário sem privilégios, membro do grupo `docker`).
 3. **Segredos** (nunca no git):
    - `.env` a partir do `.env.example`, trocando cada valor pelo indicado em "servidor:" (APP_ENV=production, APP_DEBUG=false, APP_KEY nova, DB_PASSWORD longa, `APP_URL`/`APP_DOMAIN` com autdp.logicassessoria.online, sessão segura, `BACKUP_DIR=/srv/logic-dp/backups`).

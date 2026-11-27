@@ -81,7 +81,7 @@ PY
         -e DB_QUEUE_RETRY_AFTER=3300 -v $P-storage:/var/www/html/storage logic-dp-app:local \
         php artisan queue:work --sleep=5 --tries=1 --timeout=3100 --max-time=3600 --memory=256 >/dev/null
     docker run -d --name $P-web --network host --restart unless-stopped \
-        -e APP_DOMAIN=localhost -e PHP_FASTCGI=127.0.0.1:9000 \
+        -e CADDY_SITE=localhost -e PHP_SERVER_PORT="$HTTPS_PORT" -e PHP_FASTCGI=127.0.0.1:9000 \
         -v $P-caddy-data:/data -v $P-caddy-config:/config logic-dp-web:local >/dev/null
     docker run -d --name $P-backup --network host --restart unless-stopped \
         -e PGHOST="$DB_HOST" -e PGPORT="$DB_PORT" -e PGUSER="$DB_USERNAME" -e PGPASSWORD="$DB_PASSWORD" \

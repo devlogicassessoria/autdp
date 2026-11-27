@@ -86,11 +86,12 @@ services:
     image: logic-dp-web:${VERSAO:-latest}
     restart: unless-stopped
     environment:
-      APP_DOMAIN: ${APP_DOMAIN}
+      # Atrás do Cloudflare Tunnel: Caddy só em HTTP; o HTTPS é do Cloudflare.
+      CADDY_SITE: ":80"
+    # Só em 127.0.0.1: quem chega é o cloudflared do servidor (rota do tunnel: http://localhost:${HTTP_PORT}).
+    # Nada fica exposto na internet e não há disputa com o Traefik/n8n pelas portas 80 e 443.
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-      - "${HTTPS_PORT:-443}:443/udp"
+      - "127.0.0.1:${HTTP_PORT:-8095}:80"
     volumes:
       - caddy_data:/data
       - caddy_config:/config

@@ -1,5 +1,15 @@
-# APP_DOMAIN: autdp.logicassessoria.online no servidor; localhost na validação local.
-{$APP_DOMAIN} {
+# Servidor: atrás do Cloudflare Tunnel, que faz o HTTPS → CADDY_SITE=":80" (só HTTP, sem emitir certificado;
+# a porta é publicada só em 127.0.0.1 para o cloudflared). Validação local: CADDY_SITE=localhost (HTTPS local do Caddy).
+{
+	servers {
+		# IP real do visitante para o limite de tentativas: o cloudflared chega por rede interna e manda o
+		# CF-Connecting-IP. Só se confia nesses cabeçalhos vindos de faixas privadas (a porta não é pública).
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+{$CADDY_SITE} {
 	root * /var/www/html/public
 	encode zstd gzip
 
@@ -22,7 +32,14 @@
 	# A imagem web só contém public/ (o resto do código fica no contêiner app).
 
 	# Servidor: app:9000 (rede do compose). Validação local: 127.0.0.1:9000 (rede do host).
-	php_fastcgi {$PHP_FASTCGI:app:9000}
+	# O visitante sempre está em HTTPS (Cloudflare no servidor; certificado local na validação): o Laravel precisa
+	# saber disso para gerar links https e o cookie de sessão seguro, mesmo recebendo HTTP do cloudflared.
+	php_fastcgi {$PHP_FASTCGI:app:9000} {
+		env HTTPS on
+		env SERVER_PORT {$PHP_SERVER_PORT:443}
+		# IP real (client_ip respeita trusted_proxies): o limite de tentativas por IP do endpoint usa REMOTE_ADDR.
+		env REMOTE_ADDR {client_ip}
+	}
 	file_server
 
 	log {
