@@ -4,11 +4,14 @@
 # Todos os serviços estão no perfil "producao": só sobem com COMPOSE_PROFILES=producao (no .env do SERVIDOR;
 # o scripts/deploy.sh também define). Na máquina de desenvolvimento um "docker compose up" não sobe nada —
 # lá o sistema roda com php artisan serve + Postgres local (ou scripts/validar-local.sh para validar a produção).
+# Banco: por padrão o Postgres EXTERNO do .env (DB_HOST/DB_PORT/DB_DATABASE, ex. o banco logic_departaments,
+# compartilhado com outros departamentos — o sistema só usa o schema DB_SCHEMA). O contêiner "db" só sobe com o
+# perfil extra "banco-container" (COMPOSE_PROFILES=producao,banco-container e DB_HOST=db).
 name: logic-dp
 
 services:
   db:
-    profiles: [producao]
+    profiles: [banco-container]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -32,15 +35,13 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # O banco é o contêiner "db" (ignora DB_HOST/DB_PORT do .env).
-      DB_HOST: db
-      DB_PORT: 5432
+      # Banco: DB_HOST/DB_PORT do .env (Postgres externo; "db" só com o perfil banco-container).
       DB_QUEUE_RETRY_AFTER: 3300
     volumes:
       - storage:/var/www/html/storage
       - ${BACKUP_DIR:-./backups}:/backups:ro     # só para dp:verificar-instalacao conferir o último backup
     depends_on:
-      db: { condition: service_healthy }
+      db: { condition: service_healthy, required: false }
 
   # Agendador do Laravel (routes/console.php): conferência diária com o Acessórias etc. Mesma imagem do app.
   scheduler:
@@ -50,14 +51,12 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
       DB_QUEUE_RETRY_AFTER: 3300
     command: ["php", "artisan", "schedule:work"]
     volumes:
       - storage:/var/www/html/storage
     depends_on:
-      db: { condition: service_healthy }
+      db: { condition: service_healthy, required: false }
 
   # Worker da fila (QUEUE_CONNECTION=database): botão "Atualizar agora" da conferência com o Acessórias.
   # retry_after (3300 s) > timeout do job mais longo (3000 s), senão o job seria entregue de novo enquanto roda.
@@ -70,15 +69,13 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
       DB_QUEUE_RETRY_AFTER: 3300
     command: ["php", "artisan", "queue:work", "--sleep=5", "--tries=1", "--timeout=3100", "--max-time=3600", "--memory=256"]
     stop_grace_period: 5m
     volumes:
       - storage:/var/www/html/storage
     depends_on:
-      db: { condition: service_healthy }
+      db: { condition: service_healthy, required: false }
 
   web:
     profiles: [producao]
@@ -103,7 +100,8 @@ services:
     image: logic-dp-backup:${VERSAO:-latest}
     restart: unless-stopped
     environment:
-      PGHOST: db
+      PGHOST: ${DB_HOST}
+      PGPORT: ${DB_PORT:-5432}
       PGUSER: ${DB_USERNAME}
       PGPASSWORD: ${DB_PASSWORD}
       PGDATABASE: ${DB_DATABASE}
@@ -119,7 +117,7 @@ services:
     # Só storage/app/private (Excel de fechamento) entra no backup de arquivos.
     entrypoint: ["/bin/sh", "-c", "ln -sfn /storage-full/app/private /storage-private && exec crond -f -l 8"]
     depends_on:
-      db: { condition: service_healthy }
+      db: { condition: service_healthy, required: false }
 
 secrets:
   backup_senha:
