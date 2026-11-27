@@ -72,18 +72,26 @@ class VerificarInstalacao extends Command
 
             return $n === 0 ? ['OK', ''] : ['ATENÇÃO', "{$n} ativo(s) com e-mail @pendente.invalid"];
         });
-        $this->checar('Papel n8n_writer', function () {
+        // O n8n envia os avisos pelo endpoint (token no .env). O papel n8n_writer só existe na alternativa
+        // de acesso direto ao banco; se existir, as permissões dele continuam conferidas.
+        $this->checar('Integração Onvio (n8n)', function () {
+            $endpoint = (bool) preg_match('/^[0-9a-f]{64}$/', strtolower(trim((string) config('dp.integracao.onvio_token_sha256'))));
             $papel = DB::selectOne("SELECT rolcanlogin FROM pg_roles WHERE rolname = 'n8n_writer'");
-            if ($papel === null) {
-                return ['ATENÇÃO', 'não existe — o DBA cria (docs/integracao-onvio-n8n.md)'];
+            if ($papel !== null) {
+                $pode = DB::selectOne("SELECT has_function_privilege('n8n_writer', 'registrar_evento_onvio(jsonb)', 'EXECUTE') AS ok")->ok;
+                $tabela = DB::selectOne("SELECT has_table_privilege('n8n_writer', 'empresas', 'SELECT') AS ok")->ok;
+                if (! $pode || $tabela) {
+                    return ['ERRO', 'papel n8n_writer com permissões fora do contrato (só EXECUTE na função)'];
+                }
             }
-            $pode = DB::selectOne("SELECT has_function_privilege('n8n_writer', 'registrar_evento_onvio(jsonb)', 'EXECUTE') AS ok")->ok;
-            $tabela = DB::selectOne("SELECT has_table_privilege('n8n_writer', 'empresas', 'SELECT') AS ok")->ok;
-            if (! $pode || $tabela) {
-                return ['ERRO', 'permissões fora do contrato (só EXECUTE na função)'];
+            if ($endpoint) {
+                return ['OK', 'endpoint com token configurado'];
+            }
+            if ($papel !== null && $papel->rolcanlogin) {
+                return ['OK', 'pelo papel n8n_writer (acesso direto ao banco)'];
             }
 
-            return ['OK', $papel->rolcanlogin ? 'com login' : 'sem login ainda (ALTER ROLE n8n_writer LOGIN PASSWORD ... no deploy)'];
+            return ['ATENÇÃO', 'desligada — gere o token com dp:token-onvio (ONVIO_API_TOKEN_SHA256 no .env)'];
         });
         $this->checar('Pasta storage gravável', fn () => is_writable(storage_path('app/private')) && is_writable(storage_path('logs'))
             ? ['OK', ''] : ['ERRO', 'storage/app/private ou storage/logs sem permissão de escrita']);

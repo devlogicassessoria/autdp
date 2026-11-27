@@ -166,3 +166,18 @@ it('dp:verificar-instalacao passa num banco pronto e aponta o que falta', functi
     config(['app.debug' => true, 'session.secure' => false]);
     $this->artisan('dp:verificar-instalacao', ['--producao' => true])->expectsOutputToContain('APP_DEBUG=true')->assertFailed();
 });
+
+it('dp:verificar-instalacao mostra a integração do Onvio pelo token do endpoint', function () {
+    $this->seed([ServicosSeeder::class, FeriadosSeeder::class, SolicitacaoEtapasSeeder::class]);
+    $this->travelTo('2026-11-23 10:00:00');
+    User::factory()->gerente()->create();
+    $temPapel = (bool) DB::selectOne("SELECT 1 AS ok FROM pg_roles WHERE rolname = 'n8n_writer' AND rolcanlogin");
+
+    config(['dp.integracao.onvio_token_sha256' => hash('sha256', 'token-de-teste')]);
+    $this->artisan('dp:verificar-instalacao')->expectsOutputToContain('endpoint com token configurado')->assertSuccessful();
+
+    if (! $temPapel) {
+        config(['dp.integracao.onvio_token_sha256' => '']);
+        $this->artisan('dp:verificar-instalacao')->expectsOutputToContain('gere o token com dp:token-onvio')->assertSuccessful();
+    }
+});
