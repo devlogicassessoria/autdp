@@ -13,6 +13,7 @@ use App\Models\Historico;
 use App\Models\Registro;
 use App\Models\User;
 use App\Support\TextoLivre;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -22,6 +23,7 @@ use InvalidArgumentException;
  *
  * Regras (docs/regras-negocio.md §3 e decisões de 23/11/2026):
  * - em andamento grava a data de início; aguardando documentação exige pendências; suspensa exige motivo;
+ * - revisão interna exige a etapa de entrega marcada, para todos (30/11/2026);
  * - concluída exige confirmação de entrega/transmissão e data; sem a etapa de entrega marcada,
  *   só o gerente conclui, com segunda confirmação;
  * - "não aplicável" (marcar ou desfazer), desfazer conclusão e trocar responsável: só gerente;
@@ -72,7 +74,7 @@ class AtualizarRegistro
                 'updated_at' => DB::raw('clock_timestamp()'),
             ]);
             foreach ($historico as [$acao, $anterior, $novo]) {
-                Historico::registrar('registro', $registro->id, $acao, $anterior, $novo, $usuario->id);
+                Historico::registrar('registro', $registro->id, $acao, $anterior, self::marcarLote($novo, $a->lote), $usuario->id);
             }
 
             return true;
@@ -147,6 +149,10 @@ class AtualizarRegistro
             $novo['data_inicio'] = $hoje;
         }
 
+        if ($para === Situacao::REVISAO_INTERNA) {
+            $this->exigirEntregaParaRevisao($registro);
+        }
+
         if ($para === 'concluida') {
             $novo += $this->conclusao($registro, $usuario, $a, $hoje);
             $campos['entrega_confirmada'] = true;
@@ -165,29 +171,79 @@ class AtualizarRegistro
     }
 
     /**
-     * @return array<string, mixed> dados da conclusão para o histórico
+     * Confirmação de entrega e data de conclusão (não futura, não anterior ao 1º dia da competência).
+     * Também usada pela alteração em massa, que confere o lote antes de gravar qualquer atividade.
+     *
+     * @return string data de conclusão (Y-m-d)
      */
-    private function conclusao(Registro $registro, User $usuario, AlteracaoRegistro $a, string $hoje): array
+    public static function validarConclusao(bool $entregaConfirmada, ?string $dataConclusao, Competencia $competencia, string $hoje): string
     {
-        if (! $a->entregaConfirmada) {
+        if (! $entregaConfirmada) {
             throw new RotinaException('Para concluir, confirme que a entrega/transmissão foi feita.');
         }
-        if ($a->dataConclusao === null || trim($a->dataConclusao) === '') {
+        if ($dataConclusao === null || trim($dataConclusao) === '') {
             throw new RotinaException('Informe a data de conclusão.');
         }
         try {
-            $data = Data::de($a->dataConclusao);
+            $data = Data::de($dataConclusao);
         } catch (InvalidArgumentException) {
             throw new RotinaException('Data de conclusão inválida.');
         }
         if ($data > Data::de($hoje)) {
             throw new RotinaException('A data de conclusão não pode ser futura.');
         }
-        if ($data < Data::de($registro->competencia->referencia)) {
-            throw new RotinaException('A data de conclusão não pode ser anterior ao início da competência ('.$registro->competencia->referencia->format('d/m/Y').').');
+        if ($data < Data::de($competencia->referencia)) {
+            throw new RotinaException('A data de conclusão não pode ser anterior ao início da competência ('.$competencia->referencia->format('d/m/Y').').');
         }
 
-        $dados = ['data_conclusao' => $data->format('Y-m-d'), 'entrega_confirmada' => true];
+        return $data->format('Y-m-d');
+    }
+
+    /**
+     * Revisão interna (30/11/2026): só com a etapa de entrega marcada — para todos, inclusive a gerência.
+     */
+    private function exigirEntregaParaRevisao(Registro $registro): void
+    {
+        $entregas = DB::table('registro_etapas as re')
+            ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
+            ->where('re.registro_id', $registro->id)
+            ->where('se.indica_entrega', true)
+            ->orderBy('se.ordem')
+            ->get(['se.descricao', 're.concluida']);
+
+        if ($entregas->isEmpty()) {
+            throw new RotinaException('Esta atividade não tem etapa de entrega: não pode ir para revisão interna.');
+        }
+        $pendente = $entregas->first(fn ($e) => ! $e->concluida);
+        if ($pendente !== null) {
+            throw new RotinaException("Marque a etapa “{$pendente->descricao}” antes de pôr em revisão interna.");
+        }
+    }
+
+    /**
+     * Data em que a etapa de entrega foi marcada (Y-m-d, fuso da aplicação), ou null se não está marcada.
+     * A tela sugere essa data ao concluir uma atividade que estava em revisão interna.
+     */
+    public static function dataEtapaEntrega(int $registroId): ?string
+    {
+        $quando = DB::table('registro_etapas as re')
+            ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
+            ->where('re.registro_id', $registroId)
+            ->where('se.indica_entrega', true)
+            ->where('re.concluida', true)
+            ->max('re.concluida_em');
+
+        return $quando === null ? null : Carbon::parse($quando)->timezone(config('app.timezone'))->toDateString();
+    }
+
+    /**
+     * @return array<string, mixed> dados da conclusão para o histórico
+     */
+    private function conclusao(Registro $registro, User $usuario, AlteracaoRegistro $a, string $hoje): array
+    {
+        $data = self::validarConclusao($a->entregaConfirmada, $a->dataConclusao, $registro->competencia, $hoje);
+
+        $dados = ['data_conclusao' => $data, 'entrega_confirmada' => true];
 
         $entregaPendente = DB::table('registro_etapas as re')
             ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
@@ -267,6 +323,17 @@ class AtualizarRegistro
             ['responsavel_id' => $registro->responsavel_id, 'nome' => $registro->responsavel?->nome],
             ['responsavel_id' => $novo?->id, 'nome' => $novo?->nome],
         ];
+    }
+
+    /**
+     * Marca a linha do histórico como alteração em massa (só o identificador do lote, nenhum texto).
+     *
+     * @param  array<string, mixed>  $novo
+     * @return array<string, mixed>
+     */
+    public static function marcarLote(array $novo, ?string $lote): array
+    {
+        return $lote === null ? $novo : $novo + ['em_massa' => true, 'lote' => $lote];
     }
 
     private function validarTexto(?string $texto, string $rotulo): void

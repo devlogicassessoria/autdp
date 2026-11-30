@@ -2,17 +2,22 @@
 
 namespace App\Livewire;
 
+use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Domain\Prazos\Situacao;
+use App\Domain\Rotinas\AlteracaoEmMassa;
 use App\Domain\Rotinas\AlteracaoRegistro;
+use App\Domain\Rotinas\AplicarEmMassa;
 use App\Domain\Rotinas\AtualizarRegistro;
 use App\Domain\Rotinas\Indicadores;
 use App\Domain\Rotinas\MarcarEtapa;
 use App\Domain\Rotinas\RotinaException;
+use App\Domain\Rotinas\Visibilidade;
 use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\Registro;
 use App\Models\User;
+use App\Support\SelecaoSituacoes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,6 +32,8 @@ use Livewire\Component;
  * Rotinas da competência: quadro empresa × serviço com filtros e painel de edição da atividade
  * (status, etapas, pendências, observações, responsável e histórico).
  * Permissões: RegistroPolicy + regras de AtualizarRegistro/MarcarEtapa; o banco recusa competência fechada.
+ * Colaborador vê só a sua carteira (Visibilidade): quadro, totais, filtros e o link ?atividade= respeitam isso.
+ * Alteração em massa (30/11/2026): modo próprio na tela, aplicado por AplicarEmMassa.
  */
 #[Title('Rotinas — Logic DP')]
 class Rotinas extends Component
@@ -42,9 +49,16 @@ class Rotinas extends Component
     #[Url(except: '')]
     public string $servico = '';
 
-    /** Situação efetiva (inclui em_atraso) ou aguardando_validacao. */
+    /**
+     * Situações escolhidas, separadas por vírgula (OU entre elas; '' = todas): status gravados (incluindo os vencidos),
+     * em_atraso (calculado) e aguardando_validacao. Ver SITUACOES.
+     */
     #[Url(except: '')]
     public string $situacao = '';
+
+    /** Opções do filtro de situação, na ordem da tela. */
+    public const SITUACOES = [Situacao::EM_ATRASO, 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO,
+        Situacao::REVISAO_INTERNA, 'concluida', 'suspensa', 'nao_aplicavel'];
 
     /** '' todos · 'eu' · 'nenhum' · id do usuário */
     #[Url(except: '')]
@@ -93,12 +107,74 @@ class Rotinas extends Component
     #[Locked]
     public int $rodadaEtapas = 0;
 
+    // ---- alteração em massa
+    /** '' fora do modo · selecao · confirmacao · resultado */
+    #[Locked]
+    public string $massaPasso = '';
+
+    public string $massaServico = '';
+
+    /**
+     * Atividades que podem ser escolhidas (visíveis, do serviço, com os filtros da tela), lidas ao montar a seleção.
+     *
+     * @var list<array{id: int, codigo: string, razao_social: string, tipo_folha: string, status: string}>
+     */
+    #[Locked]
+    public array $massaAtividades = [];
+
+    /** @var array<int, string|null> id → versão (updated_at) lida ao montar a seleção: trava otimista do lote */
+    #[Locked]
+    public array $massaVersoes = [];
+
+    /** @var list<string|int> ids marcados no navegador (o servidor confere cada um) */
+    public array $massaSelecionadas = [];
+
+    /** '' = não alterar */
+    public string $massaStatus = '';
+
+    /** @var array<int|string, string> etapa → '' (não alterar) · marcar · desmarcar */
+    public array $massaEtapas = [];
+
+    public string $massaPendenciasModo = AlteracaoEmMassa::NAO_ALTERAR;
+
+    public ?string $massaPendencias = null;
+
+    public string $massaObservacoesModo = AlteracaoEmMassa::NAO_ALTERAR;
+
+    public ?string $massaObservacoes = null;
+
+    public string $massaMotivo = '';
+
+    public ?string $massaDataConclusao = null;
+
+    public bool $massaEntregaConfirmada = false;
+
+    public bool $massaSemEtapaEntrega = false;
+
+    /** @var array{empresas: list<array<string, mixed>>, semEntrega: list<array<string, mixed>>} */
+    #[Locked]
+    public array $massaConfirmacao = ['empresas' => [], 'semEntrega' => []];
+
+    /** @var array<string, mixed>|null */
+    #[Locked]
+    public ?array $massaResultado = null;
+
+    public ?string $massaErro = null;
+
+    public ?string $massaAviso = null;
+
+    /** Assinatura do lote mostrado na confirmação: aplicar recusa (409) se o formulário mudou depois da revisão. */
+    #[Locked]
+    public ?string $massaAssinatura = null;
+
     public function mount(Competencia $competencia): void
     {
         Gate::authorize('viewAny', Competencia::class);
         $this->competenciaId = $competencia->id;
+        CompetenciaEscolhida::lembrar($competencia);
 
         // Link do Painel: /competencias/{id}/rotinas?atividade=ID abre a atividade (se for desta competência).
+        // abrir() autoriza "view": atividade fora da carteira do colaborador dá 403.
         $atividade = request()->integer('atividade');
         if ($atividade > 0 && Registro::query()->where('competencia_id', $competencia->id)->whereKey($atividade)->exists()) {
             $this->abrir($atividade);
@@ -109,12 +185,36 @@ class Rotinas extends Component
     {
         if (in_array($propriedade, ['busca', 'servico', 'situacao', 'responsavel', 'tipoFolha'], true)) {
             $this->pagina = 1;
+            if ($this->massaPasso === 'selecao') {
+                $this->montarSelecaoMassa();
+            }
         }
+        if ($propriedade === 'massaServico' && $this->massaPasso === 'selecao') {
+            $this->massaEtapas = [];
+            $this->massaSelecionadas = [];
+            $this->montarSelecaoMassa();
+        }
+    }
+
+    /** Acrescenta ou retira uma situação do filtro (caixas do filtro e totais do topo). */
+    public function alternarSituacao(string $situacao): void
+    {
+        $this->situacao = SelecaoSituacoes::alternar($this->situacao, $situacao, self::SITUACOES);
+        $this->updated('situacao');
+    }
+
+    /** @return list<string> */
+    private function situacoes(): array
+    {
+        return SelecaoSituacoes::ler($this->situacao, self::SITUACOES);
     }
 
     public function limparFiltros(): void
     {
         $this->reset(['busca', 'servico', 'situacao', 'responsavel', 'tipoFolha', 'pagina']);
+        if ($this->massaPasso === 'selecao') {
+            $this->montarSelecaoMassa();
+        }
     }
 
     public function irParaPagina(int $pagina): void
@@ -128,6 +228,183 @@ class Rotinas extends Component
         Gate::authorize('view', $registro);
         $this->reset(['mensagem', 'erro']);
         $this->carregar($registro);
+    }
+
+    // ---------------------------------------------------------------- alteração em massa
+
+    public function iniciarMassa(): void
+    {
+        Gate::authorize('alterarEmMassa', [Registro::class, Competencia::query()->findOrFail($this->competenciaId)]);
+        $this->fecharPainel();
+        $this->sairMassa();
+        $this->massaPasso = 'selecao';
+        $this->massaServico = $this->servico;
+        $this->montarSelecaoMassa();
+    }
+
+    public function sairMassa(): void
+    {
+        $this->reset(['massaPasso', 'massaServico', 'massaAtividades', 'massaVersoes', 'massaSelecionadas', 'massaConfirmacao',
+            'massaResultado', 'massaErro', 'massaAviso', 'massaAssinatura']);
+        $this->limparFormularioMassa();
+    }
+
+    /** Marca as do filtro, até o limite do lote. */
+    public function marcarTodasMassa(): void
+    {
+        $todas = array_map(fn ($a) => (string) $a['id'], $this->massaAtividades);
+        $this->massaSelecionadas = array_slice($todas, 0, AlteracaoEmMassa::LIMITE);
+        $this->massaAviso = count($todas) > AlteracaoEmMassa::LIMITE
+            ? 'Marcadas as primeiras '.AlteracaoEmMassa::LIMITE.' de '.count($todas).' (máximo por lote). Aplique e faça outro lote com as demais.'
+            : null;
+    }
+
+    public function desmarcarTodasMassa(): void
+    {
+        $this->massaSelecionadas = [];
+        $this->massaAviso = null;
+    }
+
+    /** Confere o lote (sem gravar) e mostra a confirmação com as empresas escolhidas. */
+    public function revisarMassa(AplicarEmMassa $aplicar): void
+    {
+        abort_unless($this->massaPasso === 'selecao', 409);
+        $this->massaErro = null;
+        try {
+            $alteracao = $this->alteracaoEmMassa();
+            $aplicar->validar(auth()->user(), $alteracao);
+        } catch (RotinaException $e) {
+            $this->massaErro = $e->getMessage();
+
+            return;
+        }
+
+        $nomes = collect($this->massaAtividades)->keyBy('id');
+        $this->massaConfirmacao = [
+            'empresas' => collect(array_keys($alteracao->versoes))
+                ->map(fn ($id) => $nomes[$id] ?? ['id' => $id, 'codigo' => '—', 'razao_social' => "Atividade #{$id}"])
+                ->sortBy('razao_social')->values()->all(),
+            'semEntrega' => $alteracao->status === 'concluida'
+                ? $aplicar->semEtapaEntrega(auth()->user(), $this->competenciaId, $alteracao->servico, array_keys($alteracao->versoes), $alteracao->etapas)
+                : [],
+        ];
+        $this->massaAssinatura = $alteracao->assinatura();
+        $this->massaSemEtapaEntrega = false;
+        $this->massaPasso = 'confirmacao';
+    }
+
+    public function voltarMassa(): void
+    {
+        $this->massaErro = null;
+        $this->massaAssinatura = null;
+        $this->massaPasso = 'selecao';
+        $this->montarSelecaoMassa();
+    }
+
+    public function aplicarMassa(AplicarEmMassa $aplicar): void
+    {
+        abort_unless($this->massaPasso === 'confirmacao', 409);
+        $alteracao = $this->alteracaoEmMassa(comSegundaConfirmacao: true);
+        // O que vai ser aplicado tem de ser exatamente o que foi revisado (formulário mexido depois da confirmação).
+        abort_unless($this->massaAssinatura !== null && hash_equals($this->massaAssinatura, $alteracao->assinatura()), 409);
+        $this->massaErro = null;
+        try {
+            $resultado = $aplicar->executar(auth()->user(), $alteracao);
+        } catch (RotinaException $e) {
+            $this->massaErro = $e->getMessage();
+
+            return;
+        }
+
+        $this->massaResultado = $resultado->toArray();
+        $this->massaAssinatura = null;
+        $this->massaPasso = 'resultado';
+        $this->massaSelecionadas = [];
+        $this->montarSelecaoMassa();   // versões novas para o próximo lote
+    }
+
+    /** Depois do resultado: outro lote do mesmo serviço, com o formulário limpo. */
+    public function novaMassa(): void
+    {
+        $this->reset(['massaResultado', 'massaErro', 'massaAviso', 'massaConfirmacao', 'massaSelecionadas', 'massaAssinatura']);
+        $this->limparFormularioMassa();
+        $this->massaPasso = 'selecao';
+        $this->montarSelecaoMassa();
+    }
+
+    private function limparFormularioMassa(): void
+    {
+        $this->reset(['massaStatus', 'massaEtapas', 'massaPendenciasModo', 'massaPendencias', 'massaObservacoesModo',
+            'massaObservacoes', 'massaMotivo', 'massaEntregaConfirmada', 'massaSemEtapaEntrega']);
+        $this->massaDataConclusao = now()->toDateString();
+    }
+
+    /** Lista de atividades escolhíveis: visíveis ao usuário, do serviço escolhido, com os filtros atuais da tela. */
+    private function montarSelecaoMassa(): void
+    {
+        $this->sanearFiltros();
+        if ($this->massaServico === '' || mb_strlen($this->massaServico) > 10) {
+            $this->massaServico = '';
+            $this->massaAtividades = [];
+            $this->massaVersoes = [];
+            $this->massaSelecionadas = [];
+
+            return;
+        }
+
+        $linhas = $this->filtrarCelulas(DB::table('registros as r'), comServico: false)
+            ->join('empresas as e', 'e.id', '=', 'r.empresa_id')
+            ->where('r.competencia_id', $this->competenciaId)
+            ->where('r.servico_codigo', $this->massaServico)
+            ->tap(fn (Builder $q) => Visibilidade::filtrar($q, auth()->user()))
+            ->when(trim($this->busca) !== '', fn (Builder $q) => $this->filtrarBusca($q))
+            ->orderBy('e.razao_social')->orderBy('r.id')
+            ->get(['r.id', 'e.codigo', 'e.razao_social', 'r.tipo_folha', 'r.status', DB::raw('r.updated_at::text AS versao')]);
+
+        $this->massaAtividades = $linhas->map(fn ($l) => [
+            'id' => (int) $l->id, 'codigo' => (string) $l->codigo, 'razao_social' => (string) $l->razao_social,
+            'tipo_folha' => (string) $l->tipo_folha, 'status' => (string) $l->status,
+        ])->all();
+        $this->massaVersoes = $linhas->mapWithKeys(fn ($l) => [(int) $l->id => $l->versao])->all();
+        $ids = array_map('strval', array_keys($this->massaVersoes));
+        $this->massaSelecionadas = array_values(array_intersect(array_map('strval', $this->massaSelecionadas), $ids));
+    }
+
+    private function alteracaoEmMassa(bool $comSegundaConfirmacao = false): AlteracaoEmMassa
+    {
+        $versoes = [];
+        foreach ($this->massaSelecionadas as $id) {
+            // Só ids da seleção montada no servidor (visíveis, do serviço, com os filtros): id forjado é descartado.
+            if (is_scalar($id) && ctype_digit((string) $id) && array_key_exists((int) $id, $this->massaVersoes)) {
+                $versoes[(int) $id] = $this->massaVersoes[(int) $id];
+            }
+        }
+        // Segunda confirmação da gerência: só para as atividades que a confirmação mostrou sem a etapa de entrega.
+        $semEtapaEntrega = $comSegundaConfirmacao && $this->massaSemEtapaEntrega
+            ? array_values(array_map(fn ($l) => (int) $l['id'], $this->massaConfirmacao['semEntrega'] ?? []))
+            : [];
+        $etapas = [];
+        foreach ($this->massaEtapas as $etapaId => $acao) {
+            if (ctype_digit((string) $etapaId) && in_array($acao, ['marcar', 'desmarcar'], true)) {
+                $etapas[(int) $etapaId] = $acao === 'marcar';
+            }
+        }
+
+        return new AlteracaoEmMassa(
+            competenciaId: $this->competenciaId,
+            servico: $this->massaServico,
+            versoes: $versoes,
+            status: $this->massaStatus === '' ? null : $this->massaStatus,
+            etapas: $etapas,
+            pendenciasModo: $this->massaPendenciasModo,
+            pendencias: $this->massaPendencias,
+            observacoesModo: $this->massaObservacoesModo,
+            observacoes: $this->massaObservacoes,
+            motivo: $this->massaMotivo,
+            dataConclusao: $this->massaDataConclusao,
+            entregaConfirmada: $this->massaEntregaConfirmada,
+            semEtapaEntrega: $semEtapaEntrega,
+        );
     }
 
     public function fecharPainel(): void
@@ -200,7 +477,13 @@ class Rotinas extends Component
         $this->pendencias = $registro->pendencias;
         $this->observacoes = $registro->observacoes;
         $this->responsavelId = (string) ($registro->responsavel_id ?? '');
-        $this->dataConclusao = $registro->data_conclusao?->format('Y-m-d') ?? now()->toDateString();
+        // Em revisão interna, a conclusão sugere a data em que a etapa de entrega foi marcada (editável),
+        // nunca antes do 1º dia da competência (a validação da conclusão recusaria).
+        $sugerida = null;
+        if ($registro->status === Situacao::REVISAO_INTERNA && ($etapa = AtualizarRegistro::dataEtapaEntrega($registro->id)) !== null) {
+            $sugerida = max($etapa, $registro->competencia->referencia->format('Y-m-d'));
+        }
+        $this->dataConclusao = $registro->data_conclusao?->format('Y-m-d') ?? $sugerida ?? now()->toDateString();
         $this->entregaConfirmada = false;
         $this->semEtapaEntrega = false;
         $this->motivo = '';
@@ -219,9 +502,7 @@ class Rotinas extends Component
         if (! in_array($this->tipoFolha, Empresa::TIPOS_FOLHA, true)) {
             $this->tipoFolha = '';
         }
-        if ($this->situacao !== Indicadores::AGUARDANDO_VALIDACAO && ! array_key_exists($this->situacao, Situacao::ROTULOS)) {
-            $this->situacao = '';
-        }
+        $this->situacao = SelecaoSituacoes::texto($this->situacoes());
         if ($this->responsavel !== 'eu' && $this->responsavel !== 'nenhum' && ! ctype_digit($this->responsavel)) {
             $this->responsavel = '';
         }
@@ -231,16 +512,43 @@ class Rotinas extends Component
     }
 
     /** Filtros que valem para cada célula (atividade). */
-    private function filtrarCelulas(Builder $q): Builder
+    private function filtrarCelulas(Builder $q, bool $comServico = true): Builder
     {
         return $q
-            ->when($this->servico !== '', fn (Builder $q) => $q->where('r.servico_codigo', $this->servico))
+            ->when($comServico && $this->servico !== '', fn (Builder $q) => $q->where('r.servico_codigo', $this->servico))
             ->when($this->tipoFolha !== '', fn (Builder $q) => $q->where('r.tipo_folha', $this->tipoFolha))
-            ->when($this->situacao === Indicadores::AGUARDANDO_VALIDACAO,
-                fn (Builder $q) => $q->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings()))
-            ->when($this->situacao !== '' && $this->situacao !== Indicadores::AGUARDANDO_VALIDACAO,
-                fn (Builder $q) => $q->whereRaw('('.Indicadores::situacaoSql().') = ?', [$this->hoje(), $this->situacao]))
+            ->when($this->situacoes() !== [], fn (Builder $q) => $this->filtrarSituacoes($q, $this->situacoes()))
             ->tap(fn (Builder $q) => Indicadores::filtrarResponsavel($q, $this->responsavel === 'eu' ? (string) auth()->id() : $this->responsavel));
+    }
+
+    /**
+     * OU entre as situações escolhidas. Status gravado casa pelo status (inclui os vencidos); "em atraso" é calculado
+     * (prazo < hoje e status não final); "aguardando validação" pelas etapas.
+     *
+     * @param  list<string>  $situacoes
+     */
+    private function filtrarSituacoes(Builder $q, array $situacoes): Builder
+    {
+        $status = array_values(array_intersect($situacoes, Situacao::STATUS));
+
+        return $q->where(function (Builder $q) use ($situacoes, $status) {
+            if ($status !== []) {
+                $q->orWhereIn('r.status', $status);
+            }
+            if (in_array(Situacao::EM_ATRASO, $situacoes, true)) {
+                $q->orWhere(fn (Builder $q) => $q->whereNotIn('r.status', Situacao::STATUS_FINAIS)->where('r.prazo', '<', $this->hoje()));
+            }
+            if (in_array(Indicadores::AGUARDANDO_VALIDACAO, $situacoes, true)) {
+                $q->orWhereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings());
+            }
+        });
+    }
+
+    private function filtrarBusca(Builder $q): Builder
+    {
+        $termo = '%'.addcslashes(trim($this->busca), '\\%_').'%';
+
+        return $q->where(fn (Builder $q) => $q->where('e.codigo', 'ilike', $termo)->orWhere('e.razao_social', 'ilike', $termo));
     }
 
     private function temFiltroDeCelula(): bool
@@ -259,13 +567,11 @@ class Rotinas extends Component
                 ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
             ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
 
+        $usuario = auth()->user();
         $empresas = DB::table('empresas as e')
-            ->whereExists(fn (Builder $q) => $this->filtrarCelulas($q->from('registros as r')
-                ->whereColumn('r.empresa_id', 'e.id')->where('r.competencia_id', $competencia->id)))
-            ->when(trim($this->busca) !== '', function (Builder $q) {
-                $termo = '%'.addcslashes(trim($this->busca), '\\%_').'%';
-                $q->where(fn (Builder $q) => $q->where('e.codigo', 'ilike', $termo)->orWhere('e.razao_social', 'ilike', $termo));
-            });
+            ->whereExists(fn (Builder $q) => Visibilidade::filtrar($this->filtrarCelulas($q->from('registros as r')
+                ->whereColumn('r.empresa_id', 'e.id')->where('r.competencia_id', $competencia->id)), $usuario))
+            ->when(trim($this->busca) !== '', fn (Builder $q) => $this->filtrarBusca($q));
 
         $totalEmpresas = (clone $empresas)->count();
         $paginas = max(1, (int) ceil($totalEmpresas / self::POR_PAGINA));
@@ -275,6 +581,10 @@ class Rotinas extends Component
             ->get(['e.id', 'e.codigo', 'e.razao_social']);
 
         $celulas = $this->celulas($competencia, $empresas->pluck('id')->all(), $hoje);
+        $podeMassa = Gate::allows('alterarEmMassa', [Registro::class, $competencia]);
+        if ($this->massaPasso !== '' && ! $podeMassa) {
+            $this->sairMassa();   // competência fechada por outra pessoa enquanto a tela estava aberta
+        }
 
         return view('livewire.rotinas', [
             'competencia' => $competencia,
@@ -288,7 +598,37 @@ class Rotinas extends Component
             'totais' => $this->totais($competencia, $hoje),
             'responsaveis' => $this->responsaveis($competencia),
             'painel' => $this->registroId ? $this->painel($hoje) : null,
+            'podeMassa' => $podeMassa,
+            'massa' => $this->massaPasso !== '' ? $this->dadosMassa($servicos) : null,
+            'situacoesEscolhidas' => $this->situacoes(),
         ]);
+    }
+
+    /**
+     * Etapas do serviço escolhido, agrupadas por tipo de folha quando o serviço tem etapas específicas (§4).
+     *
+     * @param  Collection<int, object>  $servicos
+     * @return array<string, mixed>
+     */
+    private function dadosMassa(Collection $servicos): array
+    {
+        $etapas = $this->massaServico === '' ? collect() : DB::table('servico_etapas')
+            ->where('servico_codigo', $this->massaServico)
+            ->orderByRaw('tipo_folha NULLS FIRST')->orderBy('ordem')
+            ->get(['id', 'tipo_folha', 'descricao', 'indica_entrega']);
+        $especificos = $etapas->pluck('tipo_folha')->filter()->unique()->values();
+        $grupos = $etapas->groupBy(fn ($e) => $e->tipo_folha ?? '')
+            ->mapWithKeys(fn ($lista, $tipo) => [
+                ($tipo === '' ? ($especificos->isEmpty() ? 'Etapas' : 'Demais tipos de folha (exceto '.$especificos->implode(', ').')') : "Tipo de folha {$tipo}") => $lista,
+            ]);
+
+        return [
+            'servicos' => $servicos,
+            'nomeServico' => $servicos->firstWhere('codigo', $this->massaServico)?->nome,
+            'grupos' => $grupos,
+            'porTipo' => $especificos->isNotEmpty(),
+            'gerente' => auth()->user()->isGerente(),
+        ];
     }
 
     /**
@@ -301,9 +641,9 @@ class Rotinas extends Component
             return collect();
         }
 
-        $base = fn () => DB::table('registros as r')
+        $base = fn () => Visibilidade::filtrar(DB::table('registros as r')
             ->where('r.competencia_id', $competencia->id)
-            ->whereIn('r.empresa_id', $empresaIds);
+            ->whereIn('r.empresa_id', $empresaIds), auth()->user());
 
         $destacados = $this->temFiltroDeCelula()
             ? $this->filtrarCelulas($base())->pluck('r.id')->flip()
@@ -325,39 +665,54 @@ class Rotinas extends Component
             ->keyBy(fn ($c) => "{$c->empresa_id}|{$c->servico_codigo}");
     }
 
-    /** @return array<string, int> situação → quantidade (competência inteira, sem filtros) */
+    /**
+     * @return array<string, int> status gravado → quantidade, mais em_atraso (calculado) e aguardando_validacao
+     *                            (competência inteira, sem filtros; colaborador: só a carteira dele)
+     */
     private function totais(Competencia $competencia, string $hoje): array
     {
-        $totais = DB::table('registros as r')
-            ->where('r.competencia_id', $competencia->id)
-            ->selectRaw(Indicadores::situacaoSql().' AS situacao, count(*) AS n', [$hoje])
+        $usuario = auth()->user();
+        // Pelo status gravado (inclui os vencidos), como o filtro: o número bate com a lista ao clicar.
+        // "Em atraso" é calculado à parte e pode se sobrepor aos status não finais (regras §3).
+        $totais = Visibilidade::filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id), $usuario)
+            ->selectRaw('r.status::text AS situacao, count(*) AS n')
             ->groupByRaw('1')
             ->pluck('n', 'situacao')
             ->map(fn ($n) => (int) $n)
             ->all();
 
-        $totais[Indicadores::AGUARDANDO_VALIDACAO] = DB::table('registros as r')
-            ->where('r.competencia_id', $competencia->id)
+        $totais[Situacao::EM_ATRASO] = Visibilidade::filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id), $usuario)
+            ->whereNotIn('r.status', Situacao::STATUS_FINAIS)->where('r.prazo', '<', $hoje)
+            ->count();
+
+        $totais[Indicadores::AGUARDANDO_VALIDACAO] = Visibilidade::filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id), $usuario)
             ->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings())
             ->count();
 
         return $totais;
     }
 
-    /** @return Collection<int, object> responsáveis presentes na competência (inclui analistas ainda inativos) */
+    /** @return Collection<int, object> responsáveis das atividades que o usuário vê na competência (inclui analistas ainda inativos) */
     private function responsaveis(Competencia $competencia): Collection
     {
         return DB::table('usuarios as u')
-            ->whereExists(fn (Builder $q) => $q->from('registros as r')
-                ->whereColumn('r.responsavel_id', 'u.id')->where('r.competencia_id', $competencia->id))
+            ->whereExists(fn (Builder $q) => Visibilidade::filtrar($q->from('registros as r')
+                ->whereColumn('r.responsavel_id', 'u.id')->where('r.competencia_id', $competencia->id), auth()->user()))
             ->orderBy('u.nome')->get(['u.id', 'u.nome']);
     }
 
     /** @return array<string, mixed> */
-    private function painel(string $hoje): array
+    /** @return array<string, mixed>|null null quando o usuário deixou de ver a atividade (painel fechado) */
+    private function painel(string $hoje): ?array
     {
         $registro = $this->registro($this->registroId);
         $usuario = auth()->user();
+        // A carteira pode ter mudado com o painel aberto: sem "view", fecha em vez de mostrar.
+        if (! Gate::allows('view', $registro)) {
+            $this->fecharPainel();
+
+            return null;
+        }
 
         $etapas = DB::table('registro_etapas as re')
             ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
@@ -426,6 +781,6 @@ class Rotinas extends Component
             'responsavel' => 'Responsável: '.($anterior['nome'] ?? 'ninguém').' → '.($novo['nome'] ?? 'ninguém'),
             'anotacoes' => implode(' e ', array_map(fn ($c) => $c === 'pendencias' ? 'Pendências' : 'Observações', $novo['campos'] ?? [])).' atualizadas',
             default => ucfirst(str_replace('_', ' ', $acao)),
-        };
+        }.(isset($novo['lote']) ? ' (alteração em massa)' : '');
     }
 }

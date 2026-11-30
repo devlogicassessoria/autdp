@@ -7,7 +7,7 @@
 <div>
     <div class="cabecalho">
         <h1>Cronograma de prazos</h1>
-        <select aria-label="Competência" onchange="window.location = this.value">
+        <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('cronograma', $c->id) }}" @selected($c->id === $competencia->id)>
                     Competência {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}

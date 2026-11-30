@@ -2,15 +2,18 @@
 
 namespace App\Domain\Solicitacoes;
 
+use App\Domain\Prazos\Situacao;
 use App\Models\Historico;
 use App\Models\Solicitacao;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
  * Edita uma solicitação, com histórico (regras §3, §5 e decisões de 23/11/2026):
  * - documentação completa em X → prazo = 1º dia útil após X; enquanto incompleta, sem prazo e "aguardando documentação";
+ * - revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026);
  * - concluir exige confirmação de entrega e data; sem a etapa de entrega marcada, só gerente (2ª confirmação);
  * - desfazer conclusão: só gerente, com motivo; suspensa (inclusive "lançada por engano"): motivo. Nunca se exclui;
  * - responsável, empresa e data de recebimento: só gerente troca depois de criada; tipo não muda (etapas copiadas).
@@ -20,6 +23,18 @@ class AtualizarSolicitacao
     public static function versao(int $id): ?string
     {
         return DB::table('solicitacoes')->where('id', $id)->value(DB::raw('updated_at::text'));
+    }
+
+    /**
+     * Data em que a etapa de entrega foi marcada (Y-m-d, fuso da aplicação), ou null se não está marcada.
+     * A tela sugere essa data ao concluir uma solicitação que estava em revisão interna.
+     */
+    public static function dataEtapaEntrega(int $id): ?string
+    {
+        $quando = DB::table('solicitacao_etapas')->where('solicitacao_id', $id)
+            ->where('indica_entrega', true)->where('concluida', true)->max('concluida_em');
+
+        return $quando === null ? null : Carbon::parse($quando)->timezone(config('app.timezone'))->toDateString();
     }
 
     public function executar(int $id, User $usuario, AlteracaoSolicitacao $a, ?string $hoje = null): bool
@@ -120,6 +135,9 @@ class AtualizarSolicitacao
 
             $statusFinal = $campos['status'] ?? $s->status;
             $incompleta = ! $s->documentacao_completa && $completaEm === null;
+            if ($incompleta && $statusFinal === Situacao::REVISAO_INTERNA) {
+                throw new SolicitacaoException('Informe quando a documentação ficou completa antes de pôr em revisão interna.');
+            }
             if ($incompleta && $statusFinal === 'concluida') {
                 throw new SolicitacaoException('Informe quando a documentação ficou completa antes de concluir.');
             }
@@ -191,6 +209,19 @@ class AtualizarSolicitacao
                 throw new SolicitacaoException('Informe o motivo da suspensão ou cancelamento (fica no histórico).');
             }
             $novo['motivo'] = $motivo;
+        }
+
+        if ($para === Situacao::REVISAO_INTERNA) {
+            // Revisão interna (30/11/2026): só com a etapa de entrega marcada — para todos, inclusive a gerência.
+            $entregas = DB::table('solicitacao_etapas')->where('solicitacao_id', $s->id)->where('indica_entrega', true)
+                ->orderBy('ordem')->get(['descricao', 'concluida']);
+            if ($entregas->isEmpty()) {
+                throw new SolicitacaoException('Esta solicitação não tem etapa de entrega: não pode ir para revisão interna.');
+            }
+            $pendente = $entregas->first(fn ($e) => ! $e->concluida);
+            if ($pendente !== null) {
+                throw new SolicitacaoException("Marque a etapa “{$pendente->descricao}” antes de pôr em revisão interna.");
+            }
         }
 
         if ($para === 'concluida') {

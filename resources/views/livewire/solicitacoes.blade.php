@@ -14,8 +14,9 @@
     <p class="descricao">Prazo: 1º dia útil após o recebimento ou, se a documentação veio incompleta, após ela ficar completa.</p>
 
     <div class="totais">
-        @foreach (['abertas' => 'Em aberto', 'em_atraso' => 'Em atraso', 'aguardando_documentacao' => 'Aguardando documentação', 'sem_prazo' => 'Sem prazo (documentação incompleta)'] as $s => $rotulo)
-            <button type="button" class="total s-{{ $s }} {{ $situacao === $s ? 'ativo' : '' }}" wire:click="$set('situacao', '{{ $s }}')">
+        @foreach (['abertas' => 'Em aberto', 'em_atraso' => 'Em atraso', 'aguardando_documentacao' => 'Aguardando documentação', 'sem_prazo' => 'Sem prazo (documentação incompleta)', Situacao::REVISAO_INTERNA => 'Revisão interna'] as $s => $rotulo)
+            @php $ativo = in_array($s, $situacoesEscolhidas, true); @endphp
+            <button type="button" class="total s-{{ $s }} {{ $ativo ? 'ativo' : '' }}" aria-pressed="{{ $ativo ? 'true' : 'false' }}" wire:click="alternarTotal('{{ $s }}')">
                 <b>{{ $totais[$s] }}</b>{{ $rotulo }}
             </button>
         @endforeach
@@ -27,13 +28,12 @@
             <option value="">Todos os tipos</option>
             @foreach (Catalogo::TIPOS as $v => $r)<option value="{{ $v }}">{{ $r }}</option>@endforeach
         </select>
-        <select aria-label="Situação" wire:model.live="situacao">
-            <option value="abertas">Em aberto</option>
-            <option value="todas">Todas</option>
-            <option value="em_atraso">Em atraso</option>
-            <option value="sem_prazo">Sem prazo (documentação incompleta)</option>
-            @foreach (Catalogo::STATUS as $s)<option value="{{ $s }}">{{ Situacao::rotulo($s) }}</option>@endforeach
-        </select>
+        @include('partes.filtro-situacoes', [
+            'opcoes' => ['abertas' => 'Em aberto', 'em_atraso' => 'Em atraso', 'sem_prazo' => 'Sem prazo (documentação incompleta)']
+                + collect(Catalogo::STATUS)->mapWithKeys(fn ($v) => [$v => Situacao::rotulo($v)])->all(),
+            'escolhidas' => $situacoesEscolhidas,
+            'nenhuma' => 'todas',
+        ])
         <select aria-label="Responsável" wire:model.live="responsavel">
             <option value="">Todos os responsáveis</option>
             <option value="eu">Minhas solicitações</option>
@@ -197,6 +197,9 @@
                         @foreach (Catalogo::STATUS as $st)<option value="{{ $st }}">{{ $st === 'suspensa' ? 'Suspensa / cancelada' : Situacao::rotulo($st) }}</option>@endforeach
                     </select>
                     @if ($painel['statusTravado'])<small class="suave">Só a gerência altera solicitação concluída.</small>@endif
+                    @if (($form['status'] ?? '') === 'revisao_interna' && $statusOriginal !== 'revisao_interna' && $painel['entregaPendente'])
+                        <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
+                    @endif
 
                     @if ($painel['pedeConclusao'])
                         <div class="bloco">

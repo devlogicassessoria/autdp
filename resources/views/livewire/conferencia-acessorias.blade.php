@@ -223,7 +223,11 @@
                                 </td>
                                 <td class="acoes-linha">
                                     @if ($competenciaId && $l->registroId)
-                                        <a class="botao secundario pequeno-btn" href="{{ route('rotinas', ['competencia' => $competenciaId, 'atividade' => $l->registroId]) }}">Abrir em Rotinas</a>
+                                        @if (isset($abriveis[$l->registroId]))
+                                            <a class="botao secundario pequeno-btn" href="{{ route('rotinas', ['competencia' => $competenciaId, 'atividade' => $l->registroId]) }}">Abrir em Rotinas</a>
+                                        @else
+                                            <small class="suave" title="Atividade fora da sua carteira: só o responsável, o analista da empresa ou a gerência abrem.">fora da sua carteira</small>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>

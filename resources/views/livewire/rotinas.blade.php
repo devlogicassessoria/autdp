@@ -2,12 +2,12 @@
     use App\Domain\Prazos\Situacao;
     use App\Domain\Rotinas\Indicadores;
     $curto = ['pendente' => 'Pendente', 'em_andamento' => 'Andamento', 'aguardando_documentacao' => 'Aguard. doc.',
-        'concluida' => 'Concluída', 'suspensa' => 'Suspensa', 'nao_aplicavel' => '—', 'em_atraso' => 'Em atraso'];
+        'revisao_interna' => 'Revisão', 'concluida' => 'Concluída', 'suspensa' => 'Suspensa', 'nao_aplicavel' => '—', 'em_atraso' => 'Em atraso'];
 @endphp
 <div>
     <div class="cabecalho">
         <h1>Rotinas da competência</h1>
-        <select aria-label="Competência" onchange="window.location = this.value">
+        <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('rotinas', $c->id) }}" @selected($c->id === $competencia->id)>
                     Competência {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}
@@ -15,6 +15,9 @@
             @endforeach
         </select>
         <div class="direita">
+            @if ($podeMassa && ! $massa)
+                <button type="button" class="secundario" wire:click="iniciarMassa">Alterar em massa</button>
+            @endif
             <form method="POST" action="{{ route('competencias.excel', $competencia->id) }}" class="inline">@csrf<button type="submit" class="secundario">Exportar Excel</button></form>
         </div>
     </div>
@@ -27,11 +30,12 @@
         <div class="aviso atencao">Competência {{ $competencia->rotulo() }} fechada: somente leitura. Só a gerência reabre.</div>
     @endif
 
-    {{-- Totais da competência inteira; clicar filtra. --}}
+    {{-- Totais da competência inteira (colaborador: só a carteira dele); clicar acrescenta/retira a situação do filtro. --}}
     <div class="totais">
-        @foreach (['em_atraso', 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO, 'suspensa', 'concluida'] as $s)
-            <button type="button" class="total s-{{ $s }} {{ $situacao === $s ? 'ativo' : '' }}"
-                wire:click="$set('situacao', '{{ $situacao === $s ? '' : $s }}')">
+        @foreach (['em_atraso', 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO, 'suspensa', Situacao::REVISAO_INTERNA, 'concluida'] as $s)
+            @php $ativo = in_array($s, $situacoesEscolhidas, true); @endphp
+            <button type="button" class="total s-{{ $s }} {{ $ativo ? 'ativo' : '' }}" aria-pressed="{{ $ativo ? 'true' : 'false' }}"
+                wire:click="alternarSituacao('{{ $s }}')">
                 <b>{{ $totais[$s] ?? 0 }}</b>
                 {{ $s === Indicadores::AGUARDANDO_VALIDACAO ? 'Aguardando validação' : Situacao::rotulo($s) }}
             </button>
@@ -44,11 +48,12 @@
             <option value="">Todos os serviços</option>
             @foreach ($servicos as $s)<option value="{{ $s->codigo }}">{{ $s->nome_curto }}</option>@endforeach
         </select>
-        <select aria-label="Situação" wire:model.live="situacao">
-            <option value="">Todas as situações</option>
-            @foreach (Situacao::ROTULOS as $valor => $rotulo)<option value="{{ $valor }}">{{ $rotulo }}</option>@endforeach
-            <option value="{{ Indicadores::AGUARDANDO_VALIDACAO }}">Aguardando validação do cliente</option>
-        </select>
+        @include('partes.filtro-situacoes', [
+            'opcoes' => collect(\App\Livewire\Rotinas::SITUACOES)->mapWithKeys(fn ($v) => [
+                $v => $v === Indicadores::AGUARDANDO_VALIDACAO ? 'Aguardando validação do cliente' : Situacao::rotulo($v)])->all(),
+            'escolhidas' => $situacoesEscolhidas,
+            'nenhuma' => 'todas',
+        ])
         <select aria-label="Responsável" wire:model.live="responsavel">
             <option value="">Todos os responsáveis</option>
             <option value="eu">Minhas atividades</option>
@@ -61,6 +66,10 @@
         </select>
         <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
     </div>
+
+    @if ($massa)
+        @include('partes.rotinas-massa')
+    @endif
 
     <section class="cartao tabela">
         <div class="contagem">
@@ -188,6 +197,9 @@
                     </select>
                     @if ($painel['statusTravado'])
                         <small class="suave">Só a gerência altera atividade {{ $statusOriginal === 'concluida' ? 'concluída' : 'não aplicável' }}.</small>
+                    @endif
+                    @if ($status === 'revisao_interna' && $statusOriginal !== 'revisao_interna' && $painel['entregaPendente'])
+                        <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
                     @endif
 
                     @if ($painel['pedeConclusao'])

@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Domain\Painel\ResumoPainel;
+use App\Domain\Rotinas\Visibilidade;
 use App\Models\Competencia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +16,7 @@ use Livewire\Component;
 /**
  * Painel da competência (somente leitura): totais, andamento por obrigação, analista × obrigação
  * e listas de atenção (próximos vencimentos, atrasos, aguardando documentação) das competências abertas.
+ * Mostra tudo para todos; o link "abrir em Rotinas" de atividade fora da carteira do colaborador vira texto (Visibilidade).
  */
 #[Title('Painel — Logic DP')]
 class Painel extends Component
@@ -29,6 +32,7 @@ class Painel extends Component
     {
         Gate::authorize('viewAny', Competencia::class);
         $this->competenciaId = $competencia->id;
+        CompetenciaEscolhida::lembrar($competencia);
     }
 
     public function render()
@@ -39,6 +43,9 @@ class Painel extends Component
         }
         $filtro = $this->responsavel === 'eu' ? (string) auth()->id() : $this->responsavel;
         $resumo = new ResumoPainel(now()->toDateString(), $filtro);
+        $vencimentos = $resumo->proximosVencimentos();
+        $atrasos = $resumo->atrasos();
+        $aguardando = $resumo->aguardandoDocumentacao();
 
         return view('livewire.painel', [
             'competencia' => $competencia,
@@ -47,9 +54,12 @@ class Painel extends Component
             'totais' => $resumo->totais($competencia),
             'andamento' => $resumo->andamentoPorServico($competencia),
             'analistas' => $resumo->analistaPorServico($competencia),
-            'vencimentos' => $resumo->proximosVencimentos(),
-            'atrasos' => $resumo->atrasos(),
-            'aguardando' => $resumo->aguardandoDocumentacao(),
+            'vencimentos' => $vencimentos,
+            'atrasos' => $atrasos,
+            'aguardando' => $aguardando,
+            // Atividades das listas que o usuário pode abrir em Rotinas (as demais aparecem sem link).
+            'abriveis' => Visibilidade::idsVisiveis(auth()->user(), collect([$vencimentos, $atrasos, $aguardando])
+                ->flatMap(fn ($lista) => collect($lista['itens'])->pluck('id'))),
             'solicitacoes' => $resumo->solicitacoesPorTipo(),
             // Quem tem atividade nesta competência ou em qualquer aberta (as listas de atenção cobrem todas as abertas).
             'responsaveis' => DB::table('usuarios as u')

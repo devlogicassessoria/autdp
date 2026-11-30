@@ -58,6 +58,11 @@ it('classifica cada status do DP contra o Acessórias (regras 3 a 10)', function
     'em andamento + não enviado' => ['em_andamento', 'nao_enviado', SituacaoConferencia::ABERTO_NOS_DOIS],
     'em andamento + dispensada' => ['em_andamento', 'dispensada', SituacaoConferencia::APLICABILIDADE_DIFERENTE],
     'em andamento + sem obrigação' => ['em_andamento', 'sem', SituacaoConferencia::SEM_OBRIGACAO_ACESSORIAS],
+    // revisao_interna (30/11/2026): aberto no DP
+    'revisão interna + enviado' => ['revisao_interna', 'enviado', SituacaoConferencia::ENVIADO_ACESSORIAS_ABERTO_DP],
+    'revisão interna + não enviado' => ['revisao_interna', 'nao_enviado', SituacaoConferencia::ABERTO_NOS_DOIS],
+    'revisão interna + dispensada' => ['revisao_interna', 'dispensada', SituacaoConferencia::APLICABILIDADE_DIFERENTE],
+    'revisão interna + sem obrigação' => ['revisao_interna', 'sem', SituacaoConferencia::SEM_OBRIGACAO_ACESSORIAS],
     // suspensa
     'suspensa + enviado' => ['suspensa', 'enviado', SituacaoConferencia::APLICABILIDADE_DIFERENTE],
     'suspensa + não enviado' => ['suspensa', 'nao_enviado', SituacaoConferencia::APLICABILIDADE_DIFERENTE],

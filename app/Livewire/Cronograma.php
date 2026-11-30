@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Domain\Cronograma\CronogramaCompetencia;
 use App\Models\Competencia;
 use App\Models\Feriado;
@@ -30,6 +31,7 @@ class Cronograma extends Component
     {
         Gate::authorize('viewAny', Competencia::class);
         $this->competenciaId = $competencia->id;
+        CompetenciaEscolhida::lembrar($competencia);
     }
 
     public function render()

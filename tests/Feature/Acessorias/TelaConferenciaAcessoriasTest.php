@@ -145,6 +145,22 @@ it('mostra as colunas por origem, o atraso do Acessórias com rótulo próprio e
         ->assertSee(route('rotinas', ['competencia' => $this->competencia->id, 'atividade' => $registro]), false);
 });
 
+it('colaborador não recebe link para Rotinas de atividade fora da carteira (decisão 30/11/2026)', function () {
+    $daA = DB::table('registros')->where(['competencia_id' => $this->competencia->id, 'empresa_id' => $this->a->id, 'servico_codigo' => 'folha'])->value('id');
+    $daB = DB::table('registros')->where(['competencia_id' => $this->competencia->id, 'empresa_id' => $this->b->id, 'servico_codigo' => 'folha'])->value('id');
+    $link = fn ($id) => route('rotinas', ['competencia' => $this->competencia->id, 'atividade' => $id]);
+
+    Livewire::actingAs($this->colaborador)->test(ConferenciaAcessorias::class)
+        ->assertSee('EMPRESA BETA')                          // a conferência continua mostrando tudo
+        ->assertSee($link($daA), false)
+        ->assertDontSee($link($daB), false)
+        ->assertSee('fora da sua carteira');
+
+    Livewire::actingAs($this->gerente)->test(ConferenciaAcessorias::class)
+        ->assertSee($link($daB), false)
+        ->assertDontSee('fora da sua carteira');
+});
+
 it('contadores por situação e alerta; clicar filtra a tabela', function () {
     $tela = Livewire::actingAs($this->gerente)->test(ConferenciaAcessorias::class);
 

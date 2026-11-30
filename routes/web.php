@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\SenhaController;
 use App\Http\Controllers\ExportarCompetenciaController;
@@ -13,7 +14,6 @@ use App\Livewire\Painel;
 use App\Livewire\PendenciasOnvio;
 use App\Livewire\Rotinas;
 use App\Livewire\Solicitacoes;
-use App\Models\Competencia;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -38,10 +38,10 @@ Route::middleware(['auth', UsuarioAtivo::class, ExigirTrocaDeSenha::class])->gro
     Route::post('/competencias/{competencia}/excel', ExportarCompetenciaController::class)
         ->whereNumber('competencia')->middleware('throttle:10,1')->name('competencias.excel');
 
-    // Atalhos: competência aberta mais recente (ou a última, se todas estiverem fechadas).
+    // Atalhos (abas, logo, login): a competência em que a pessoa está trabalhando; sem escolha, a aberta mais recente.
     foreach (['rotinas', 'painel', 'cronograma'] as $tela) {
         Route::get("/{$tela}", function () use ($tela) {
-            $competencia = Competencia::query()->orderByRaw("status = 'aberta' DESC")->orderByDesc('referencia')->first();
+            $competencia = CompetenciaEscolhida::atual();
 
             return $competencia ? redirect()->route($tela, $competencia) : redirect()->route('competencias');
         })->name("{$tela}.atual");

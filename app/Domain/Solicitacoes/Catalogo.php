@@ -25,7 +25,7 @@ final class Catalogo
     ];
 
     /** Status permitidos numa solicitação ("não aplicável" não existe aqui). */
-    public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', 'concluida', 'suspensa'];
+    public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', 'revisao_interna', 'concluida', 'suspensa'];
 
     public static function tipo(string $tipo): string
     {

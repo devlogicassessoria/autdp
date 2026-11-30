@@ -9,6 +9,8 @@ Histórico de decisões:
 - 23/11/2026 — solicitações: checklist mínimo de afastamento, rubricas e "outra" (proposta a validar); solicitação **nunca é excluída** (cancelamento = `suspensa` com motivo); concluir sem a etapa de entrega: **só gerente**, como nas rotinas; responsável: quem lança escolhe na criação, **depois só gerente** troca.
 - 23/11/2026 — concluir sem a etapa de entrega marcada: **só gerente**, com segunda confirmação, em todos os serviços; marcar/desfazer `nao_aplicavel` e desfazer atividade concluída: **só gerente, com motivo**; trocar responsável da atividade: **só gerente**.
 - 24/11/2026 — competência pode ser aberta **antes de o mês começar**: a do mês seguinte libera no **início da última semana do mês** (últimos 7 dias: em novembro, a partir de 24/11; em dezembro, a partir de 25/12), sempre a seguinte à última. Substitui o limite "até o mês corrente" de 23/11. A 2ª parcela do 13º (`d13b`, `i13b`, `f13b`) continua na competência 12.
+- 30/11/2026 — **visibilidade nas Rotinas**: colaborador vê e abre só as atividades de que é responsável ou de empresa de que é o analista; gerente e visualizador veem tudo. **Alteração em massa nas Rotinas** para gerente e colaborador (só no que vê), por serviço, com as mesmas regras da edição individual. Detalhes no §3.
+- 30/11/2026 — novo status **revisão interna** (`revisao_interna`), nas rotinas e nas solicitações: não é final, entrar nele exige a etapa de entrega marcada. **Filtro de situação com várias escolhas** nas Rotinas e nas Solicitações. Detalhes no §3.
 
 ## 1. Serviços recorrentes (por empresa e competência)
 
@@ -49,10 +51,13 @@ A gerência pode excluir um serviço de uma empresa específica (`empresa_servic
 | `pendente` | Não iniciada |
 | `aguardando_documentacao` | Depende de documento/informação do cliente — exige texto em "pendências" |
 | `em_andamento` | Execução iniciada (grava data de início automaticamente) |
+| `revisao_interna` | Revisão interna antes de concluir — exige a etapa de entrega marcada. **Não é final** (conta como aberta/não concluída) |
 | `concluida` | **Entregue/transmitida** — exige confirmação e data de conclusão |
 | `suspensa` | Interrompida por motivo registrado |
 | `nao_aplicavel` | Serviço não se aplica à empresa |
 | *Em atraso* | **Calculado**: prazo < hoje e status não final. Nunca gravado. |
+
+Totais do topo das Rotinas e das Solicitações (30/11/2026): cada status conta pelo **status gravado**, incluindo os vencidos (o número bate com a lista ao clicar); *em atraso* é contado à parte e **pode se sobrepor** aos status não finais (uma atividade pendente vencida conta em "Pendente" e em "Em atraso"). Os indicadores ("aguardando validação" nas Rotinas; "em aberto" e "sem prazo" nas Solicitações) continuam como estão. O Painel não muda.
 
 Edição da atividade (tela de Rotinas, decisões de 23/11/2026):
 - Concluir exige confirmar a entrega/transmissão e informar a data (não futura, não anterior ao 1º dia da competência).
@@ -62,6 +67,47 @@ Edição da atividade (tela de Rotinas, decisões de 23/11/2026):
 - Etapas de atividade concluída: só gerente altera.
 - Responsável da atividade: só gerente troca (para usuário ativo que pode editar).
 - Pendências, observações e motivos não aceitam senhas, logins de portais nem CID (LGPD).
+
+Revisão interna (decisão de 30/11/2026):
+- Status `revisao_interna` ("Revisão interna"; no quadro, "Revisão"), nas atividades (Rotinas) e nas solicitações. Ordem: pendente, em andamento, aguardando documentação, revisão interna, concluída, suspensa, não aplicável.
+- **Não é status final:** com prazo < hoje conta como *em atraso*; fica nas contagens de abertas/não concluídas.
+- É opcional: concluir direto continua permitido.
+- Entrar em revisão **exige a etapa de entrega marcada** (`indica_entrega`) — para todos, inclusive gerente (não há segunda confirmação). Nas solicitações também exige a documentação completa. A mensagem diz o nome da etapa.
+- Concluir a partir da revisão segue as regras de conclusão (data + confirmação de entrega). Ao escolher "concluída" estando em revisão, a tela sugere como data de conclusão a data em que a etapa de entrega foi marcada (editável); nos outros casos, o padrão continua (hoje).
+- Vale também na alteração em massa, com as mesmas regras por atividade (sem a etapa de entrega, depois das etapas do lote → atividade recusada).
+- Nada mais muda: visibilidade, demais regras, sem bloqueio de mesmo usuário, sem motivo obrigatório ao devolver, sem marcador extra; no Excel só aparece o rótulo.
+
+Filtro de situação (decisão de 30/11/2026), nas Rotinas e nas Solicitações:
+- Várias escolhas: **OU** entre as situações marcadas, **E** com os outros filtros. Nenhuma marcada = todas (nas Solicitações o padrão continua "em aberto").
+- *Em atraso* é calculado (prazo < hoje e status não final). Cada status gravado escolhido casa pelo status gravado, **incluindo os vencidos** — mesma regra nas duas telas. Os indicadores calculados ("aguardando validação do cliente" nas Rotinas; "em aberto" e "sem prazo" nas Solicitações) continuam como opções do OU.
+- Totais do topo clicáveis acrescentam/retiram a situação da seleção e ficam marcados quando selecionados; os números dos totais não mudam com o filtro de situação e contam pelo status gravado (ver "Totais do topo" acima). "Limpar filtros" volta ao padrão. Nas Solicitações, com só o padrão "em aberto" marcado, clicar outro total troca a seleção (somar a "em aberto" não mudaria a lista).
+- Na URL: `?situacao=em_atraso,revisao_interna` (vírgula); links antigos de uma situação (ex.: Painel → `?situacao=em_atraso`; `?situacao=todas` nas Solicitações) continuam valendo; valores inválidos ou repetidos são descartados.
+- "Marcar todas do filtro" da alteração em massa respeita a seleção múltipla.
+
+Visibilidade nas Rotinas (decisão de 30/11/2026):
+- **Colaborador** vê e abre nas Rotinas só as atividades em que é o **responsável** (`registros.responsavel_id`) ou cuja empresa tem ele como **analista** (`empresas.analista_id`). **Gerente e visualizador** veem tudo.
+- Vale no servidor: abrir, salvar e marcar etapa de atividade fora da carteira dão "acesso negado", inclusive pelo link direto (`?atividade=`). A mesma condição filtra o quadro, a paginação de empresas, os totais do topo e o filtro de responsáveis.
+- Totais do topo do colaborador contam só o que ele vê. *A confirmar pela coordenação.*
+- Atividade sem responsável de empresa sem analista: só a gerência vê (o visualizador também, só leitura). *A confirmar pela coordenação.*
+- Em competência fechada, a visibilidade usa o **analista atual** da empresa (não o da época). *A confirmar pela coordenação.*
+- Painel, Cronograma e Conferência com o Acessórias continuam mostrando tudo; o link "abrir em Rotinas" de atividade fora da carteira do colaborador aparece como texto, sem link, com a dica "fora da sua carteira". *A confirmar pela coordenação.*
+- Exportação Excel do colaborador continua com a competência inteira (§6). *A confirmar pela coordenação.*
+
+Alteração em massa nas Rotinas (decisão de 30/11/2026):
+- **Quem:** gerente e colaborador, só nas atividades que vê; visualizador não. Só em competência aberta (o botão nem aparece em competência fechada).
+- **Fluxo:** modo "Alterar em massa" → escolher o **serviço** (obrigatório) → marcar as empresas (atividades visíveis daquele serviço, respeitando os filtros da tela; "marcar todas do filtro") → formulário: status (opcional), etapas a marcar/desmarcar (opcional; agrupadas por tipo de folha quando o serviço tem etapas específicas por tipo, §4), pendências e observações (cada uma: **não alterar** [padrão], **acrescentar** ou **substituir**) e, se o status for concluída, uma data de conclusão e um "confirmo a entrega" únicos para o lote. Antes de aplicar, tela de confirmação com código e razão social das empresas e a quantidade. *Opções acrescentar/substituir: a confirmar pela coordenação.*
+- **Fora da massa** (só na edição individual): responsável; marcar ou desfazer `nao_aplicavel`; desfazer conclusão. *Não aplicável e desfazer conclusão fora da massa: a confirmar pela coordenação.*
+- **Regras por atividade**, as mesmas da edição individual: concluída e não aplicável travadas para o colaborador; `suspensa` exige motivo (um motivo único para o lote, sem senha/login/CID); `aguardando_documentacao` exige pendências (a atividade que ficaria sem pendências é recusada); data de conclusão não futura e não anterior ao 1º dia da competência; etapas de atividade concluída só a gerência; não aplicável não tem etapas; cada atividade recebe só as etapas do seu tipo de folha — se o lote escolheu etapas e nenhuma é do tipo dela (ou uma do tipo dela não está no checklist), a atividade é recusada com o motivo.
+- **Ordem em cada atividade:** etapas primeiro, depois status. Sem a etapa de entrega marcada: colaborador → atividade recusada, com o nome da etapa; gerente → segunda confirmação para o lote ("concluir mesmo sem a etapa de entrega"), gravada no histórico de cada atividade (sem ela, essas atividades são recusadas).
+- **Aplicação parcial:** cada atividade em sua transação (tudo ou nada naquela atividade); as demais seguem. O resultado mostra aplicadas, sem alteração e recusadas com o motivo.
+- **Lote inteiro recusado, nada gravado,** se: competência fechada, sem permissão, nenhuma empresa selecionada, data de conclusão ausente/inválida/futura/anterior à competência, motivo ausente quando exigido, texto inválido (LGPD), conclusão sem confirmação da entrega.
+- O servidor refaz a seleção: cada atividade tem de ser da competência e do serviço escolhido e passar na permissão de edição (inclui a carteira do colaborador); senão é recusada.
+- **Concorrência:** a versão de cada atividade é guardada ao montar a seleção; se mudou até a aplicação, a atividade é recusada ("alterada por outra pessoa; recarregue").
+- **Histórico:** uma linha por atividade e ação, como na edição individual (anotações só com o nome do campo, nunca o texto), marcadas como alteração em massa com o identificador do lote.
+- A massa **nunca altera prazo**.
+- **Tamanho do lote:** no máximo **100 atividades por vez**; acima disso o lote inteiro é recusado ("marcar todas" marca as primeiras 100 do filtro). *A confirmar pela coordenação.*
+- O que é aplicado é exatamente o que foi mostrado na confirmação: se o formulário ou a seleção mudarem depois da revisão, nada é gravado. A segunda confirmação da gerência vale só para as atividades listadas nela. "Substituir" com o campo vazio apaga o texto atual, e a confirmação avisa ("apagar as pendências/observações atuais").
+- Atividade de outra carteira, de outro serviço ou de outra competência que chegue na seleção não tem nome nem etapas mostrados: aparece só como "Atividade #id", recusada.
 
 ## 4. Etapas (checklists dos fluxogramas do DP)
 
@@ -94,7 +140,7 @@ Etapas:
 A etapa de entrega de cada tipo é a que tem "enviado(s) ao cliente" (`indica_entrega` em `solicitacao_modelo_etapas`).
 
 Acompanhamento (decisões de 23/11/2026):
-- Status como §3, sem `nao_aplicavel`. Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
+- Status como §3, sem `nao_aplicavel`; revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026). Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
 - Nunca excluir: lançamento errado ou desistência do cliente → `suspensa` com motivo (sai das contagens de atraso).
 - Documentação incompleta: sem prazo e `aguardando_documentacao` (com o que falta). Ao informar a data em que ficou completa, o prazo passa a ser o 1º dia útil seguinte. Não conclui com documentação incompleta.
 - Responsável: o padrão acima, ou outro escolhido por quem lança; depois de criada, só gerente troca. Empresa e data de recebimento também só gerente altera depois de criada; o tipo não muda.
@@ -106,7 +152,7 @@ Acompanhamento (decisões de 23/11/2026):
 - Abrir (gerente): cria um registro por empresa ativa × serviço da competência (aplicável → `pendente` com prazo; senão `nao_aplicavel`). Empresas entram se `inicio_competencia <= competência` e (`saida_competencia` nula ou `>=` competência). O registro guarda o tipo de folha da empresa na abertura (prazo e etapas ficam congelados).
 - Sequência: a primeira competência é o mês corrente; depois, sempre a seguinte à última, até o mês corrente e, **nos últimos 7 dias do mês, também a do mês seguinte** (decisão 24/11/2026; antes era só até o mês corrente).
 - Bloqueio: não abre enquanto houver empresa elegível marcada "Tipo de folha vazio na importação" — sem o tipo, todos os serviços dela virariam `nao_aplicavel` (status final). Decisão 23/11/2026.
-- Fechar: avisa quantas atividades não estão concluídas (tudo que não é `concluida` nem `nao_aplicavel`) e exige confirmação para fechar mesmo assim; salva um Excel da competência como cópia de segurança.
+- Fechar: avisa quantas atividades não estão concluídas (tudo que não é `concluida` nem `nao_aplicavel`, inclusive as em revisão interna) e exige confirmação para fechar mesmo assim; salva um Excel da competência como cópia de segurança.
 - Fechar (gerente): congela aplicabilidade e status; vira somente leitura. Reabrir só pela gerência, com registro em histórico.
 - Empresa incluída com competência aberta ganha seus registros na hora.
 - Exportação Excel (implementada em 23/11/2026, **a confirmar pela coordenação**): qualquer usuário ativo, inclusive visualizador, baixa a planilha da competência; cada exportação fica no histórico (quem e quando). Contém código, razão social, tipo de folha, situação, prazos, responsável, datas, etapas, **pendências e observações** (texto livre). Não contém CPF/CNPJ. O mesmo arquivo é a cópia de segurança do fechamento.
@@ -147,7 +193,7 @@ O Acessórias é o sistema em que o escritório envia documentos e guias aos cli
 | Situação | Quando |
 |---|---|
 | Em dia | concluída no DP e enviada no Acessórias (data diferente da conclusão: só aviso) |
-| Enviado no Acessórias, aberto no DP | enviado lá; no DP pendente, em andamento ou aguardando documentação → conferir em Rotinas |
+| Enviado no Acessórias, aberto no DP | enviado lá; no DP pendente, em andamento, aguardando documentação ou em revisão interna → conferir em Rotinas |
 | Concluído no DP sem envio no Acessórias | concluída no DP; lá não enviada ou sem a obrigação → verificar o envio (concluída no DP e "Dispensada" lá = aplicabilidade diferente) |
 | Aberto nos dois | não enviado lá e não concluído no DP (o atraso interno segue o §3) |
 | Aplicabilidade diferente | não aplicável/suspensa no DP e a obrigação ativa lá, ou aplicável no DP e "Dispensada" lá → gerência avalia (marcar/desfazer "não aplicável" e trocar tipo de folha seguem §3 e §6b) |

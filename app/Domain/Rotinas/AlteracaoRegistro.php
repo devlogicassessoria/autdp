@@ -23,5 +23,7 @@ final readonly class AlteracaoRegistro
         public bool $semEtapaEntrega = false,
         /** Suspender, mexer em "não aplicável" ou desfazer conclusão. */
         public ?string $motivo = null,
+        /** Alteração em massa: identificador do lote, gravado no histórico de cada atividade. */
+        public ?string $lote = null,
     ) {}
 }

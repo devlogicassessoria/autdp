@@ -26,7 +26,7 @@ class ResumoPainel
     public const DIAS_VENCIMENTO = 7;
 
     /** Situações na ordem de exibição das barras e colunas. */
-    public const ORDEM = ['concluida', 'em_andamento', 'aguardando_documentacao', 'pendente', 'suspensa', Situacao::EM_ATRASO];
+    public const ORDEM = ['concluida', Situacao::REVISAO_INTERNA, 'em_andamento', 'aguardando_documentacao', 'pendente', 'suspensa', Situacao::EM_ATRASO];
 
     /** @var array<int, Collection<int, object>> */
     private array $cache = [];

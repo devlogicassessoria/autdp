@@ -9,6 +9,7 @@ use App\Domain\Acessorias\MontarConferencia;
 use App\Domain\Acessorias\SincronizarConferencia;
 use App\Domain\Acessorias\SituacaoConferencia;
 use App\Domain\Prazos\Data;
+use App\Domain\Rotinas\Visibilidade;
 use App\Jobs\AtualizarConferenciaAcessorias;
 use App\Models\Competencia;
 use Illuminate\Queue\Events\UniqueJobSkipped;
@@ -293,10 +294,13 @@ class ConferenciaAcessorias extends Component
         $filaParada = $naFila !== null && ! $emAndamento && $naFila->lt(Carbon::now()->subMinutes(self::MINUTOS_FILA_PARADA));
 
         $competenciaDb = Competencia::query()->where('referencia', $ref)->first(['id', 'status']);
+        $linhasDaPagina = array_slice($linhas, ($pagina - 1) * self::POR_PAGINA, self::POR_PAGINA);
 
         return view('livewire.conferencia-acessorias', [
             'conferencia' => $conferencia,
-            'linhas' => array_slice($linhas, ($pagina - 1) * self::POR_PAGINA, self::POR_PAGINA),
+            'linhas' => $linhasDaPagina,
+            // Linhas que o usuário pode abrir em Rotinas (colaborador: só a carteira dele; as demais ficam sem link).
+            'abriveis' => Visibilidade::idsVisiveis(auth()->user(), array_map(fn (LinhaConferencia $l) => $l->registroId, $linhasDaPagina)),
             'total' => $total,
             'paginaAtual' => $pagina,
             'paginas' => $paginas,

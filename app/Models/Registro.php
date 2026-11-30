@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\Rotinas\Visibilidade;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -47,5 +49,15 @@ class Registro extends Model
     public function responsavel(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responsavel_id');
+    }
+
+    /**
+     * Atividades que o usuário vê nas Rotinas (condição única em Visibilidade).
+     *
+     * @param  Builder<Registro>  $query
+     */
+    public function scopeVisiveisPara(Builder $query, User $usuario): void
+    {
+        Visibilidade::filtrar($query, $usuario, $this->getTable());
     }
 }

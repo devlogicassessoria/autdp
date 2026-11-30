@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\Gate;
 class MarcarEtapa
 {
     /**
+     * @param  string|null  $lote  alteração em massa: identificador do lote, gravado no histórico
      * @return bool false quando a etapa já estava no estado pedido
      */
-    public function executar(int $registroId, int $etapaId, bool $concluida, User $usuario): bool
+    public function executar(int $registroId, int $etapaId, bool $concluida, User $usuario, ?string $lote = null): bool
     {
-        return DB::transaction(function () use ($registroId, $etapaId, $concluida, $usuario) {
+        return DB::transaction(function () use ($registroId, $etapaId, $concluida, $usuario, $lote) {
             // Trava o registro: a conclusão confere a etapa de entrega sob a mesma trava.
             $registro = Registro::query()->lockForUpdate()->findOrFail($registroId);
             // Trava a competência antes da Policy (fechamento em andamento termina antes).
@@ -58,7 +59,7 @@ class MarcarEtapa
 
             Historico::registrar('registro', $registroId, 'etapa',
                 ['etapa_id' => $etapaId, 'descricao' => $etapa->descricao, 'concluida' => (bool) $etapa->concluida],
-                ['etapa_id' => $etapaId, 'descricao' => $etapa->descricao, 'concluida' => $concluida],
+                AtualizarRegistro::marcarLote(['etapa_id' => $etapaId, 'descricao' => $etapa->descricao, 'concluida' => $concluida], $lote),
                 $usuario->id);
 
             return true;

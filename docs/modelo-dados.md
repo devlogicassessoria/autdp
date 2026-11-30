@@ -40,12 +40,12 @@ feriados (calendário de dias úteis)
 | `empresa_servico_excecoes` | Serviço que não se aplica a uma empresa específica | Decisão da gerência, com motivo |
 | `feriados` | Dias não úteis | Mantida pela gerência; base de todo cálculo de prazo |
 | `competencias` | Mês de trabalho, aberta/fechada | `referencia` sempre dia 1 |
-| `registros` | **Coração do sistema**: 1 linha por empresa × serviço × competência | Único por (competência, empresa, serviço). CHECK: concluída exige entrega confirmada e data; aguardando documentação exige pendência |
+| `registros` | **Coração do sistema**: 1 linha por empresa × serviço × competência | Único por (competência, empresa, serviço). CHECK: concluída exige entrega confirmada e data; aguardando documentação exige pendência. `status` (enum `status_atividade`, compartilhado com `solicitacoes`): pendente, aguardando_documentacao, em_andamento, revisao_interna (30/11/2026; não final, exige a etapa de entrega marcada), concluida, suspensa, nao_aplicavel |
 | `registro_etapas` | Etapas marcadas de cada registro | |
-| `solicitacoes` | Demandas avulsas (admissão, férias, rescisão, 13º avulso, afastamento, rubricas) | Prazo nulo enquanto a documentação está incompleta; `onvio_id` liga ao aviso do Onvio |
+| `solicitacoes` | Demandas avulsas (admissão, férias, rescisão, 13º avulso, afastamento, rubricas) | Prazo nulo enquanto a documentação está incompleta; `onvio_id` liga ao aviso do Onvio; `status` usa o mesmo enum dos registros (inclui `revisao_interna`; `nao_aplicavel` barrado por CHECK) |
 | `solicitacao_etapas` | Checklist da solicitação | Copiado do modelo do tipo na criação; `indica_entrega` marca a etapa de entrega |
 | `solicitacao_modelo_etapas` | Modelo de checklist por tipo de solicitação | Carga em `database/seeds/solicitacao_etapas.sql` |
-| `historico` | Auditoria | Toda mudança de status, responsável, etapa, cadastro e competência |
+| `historico` | Auditoria | Toda mudança de status, responsável, etapa, cadastro e competência. Alteração em massa nas Rotinas: `valor_novo` leva `em_massa: true` e `lote` (uuid do lote) em cada linha |
 | `onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP |
 | `onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |
 | `acessorias_sincronizacoes` | Cada execução da leitura do Acessórias (agendada ou manual) | `competencia` dia 1, sem FK (pode conferir mês que não existe no sistema). Manual exige `disparada_por`; `concluida`/`falhou` exigem `concluida_em`. No máximo uma `em_andamento` por competência (índice único parcial). `mensagem_erro` só técnica |

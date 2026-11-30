@@ -54,7 +54,7 @@ it('sem competência, /rotinas vai para competências; visitante vai para o logi
 });
 
 it('mostra o quadro empresa × serviço com totais', function () {
-    tela($this->ana)
+    tela($this->gerente)
         ->assertSee(['101', 'ALFA COMERCIO LTDA', '202', 'BETA SERVICOS LTDA'])
         ->assertSee(['Folha', 'FGTS', 'INSS', 'DCTFWeb', '13º 1ª', 'FGTS 13º 1ª'])
         ->assertSee('03/12')            // prazo da folha variável de 11/2026
@@ -62,7 +62,7 @@ it('mostra o quadro empresa × serviço com totais', function () {
 });
 
 it('filtra por busca, responsável e situação "em atraso"', function () {
-    tela($this->ana, ['busca' => 'beta'])->assertSee('BETA SERVICOS LTDA')->assertDontSee('ALFA COMERCIO LTDA');
+    tela($this->gerente, ['busca' => 'beta'])->assertSee('BETA SERVICOS LTDA')->assertDontSee('ALFA COMERCIO LTDA');
     tela($this->ana, ['responsavel' => 'eu'])->assertSee('ALFA COMERCIO LTDA')->assertDontSee('BETA SERVICOS LTDA');
 
     // 13º 1ª parcela vence 25/11; em 26/11 está em atraso, exceto se concluída.
@@ -70,7 +70,7 @@ it('filtra por busca, responsável e situação "em atraso"', function () {
     DB::table('registros')->where('id', atividade($this->beta, 'd13a')->id)
         ->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-25']);
 
-    tela($this->ana, ['situacao' => 'em_atraso'])
+    tela($this->gerente, ['situacao' => 'em_atraso'])
         ->assertSee('ALFA COMERCIO LTDA')->assertDontSee('BETA SERVICOS LTDA')
         ->assertViewHas('totais', fn ($t) => $t['em_atraso'] === 1 && $t['concluida'] === 1);
 });
@@ -192,7 +192,7 @@ it('pagina de 30 em 30 empresas', function () {
     Empresa::factory()->count(31)->create();
     app(GeradorRegistros::class)->gerar($this->competencia);
 
-    tela($this->ana)->assertSee('33 empresa(s) · página 1 de 2')
+    tela($this->gerente)->assertSee('33 empresa(s) · página 1 de 2')
         ->call('irParaPagina', 2)->assertSee('página 2 de 2');
 });
 
@@ -270,7 +270,8 @@ it('salvar logo depois de marcar etapa não acusa conflito e atualiza quadro, to
         ->assertSet('mensagem', 'Alterações salvas.')
         ->assertSet('statusOriginal', 'em_andamento')
         ->assertSet('versao', DB::table('registros')->where('id', $r->id)->value(DB::raw('updated_at::text')))
-        ->assertViewHas('totais', fn ($tt) => ($tt['em_andamento'] ?? 0) === 1 && $tt['pendente'] === 11)
+        // Totais da carteira da Ana (só a ALFA: 6 atividades).
+        ->assertViewHas('totais', fn ($tt) => ($tt['em_andamento'] ?? 0) === 1 && $tt['pendente'] === 5)
         ->assertViewHas('painel', fn ($p) => $p['situacao'] === 'em_andamento')
         ->assertSeeHtml('<span class="selo s-em_andamento">Em andamento</span>')
         ->assertSee('Status: Pendente → Em andamento');

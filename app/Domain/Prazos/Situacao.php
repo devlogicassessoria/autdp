@@ -14,13 +14,17 @@ final class Situacao
     public const EM_ATRASO = 'em_atraso';
 
     /** Status gravados (status_atividade), na ordem de exibição. */
-    public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', 'concluida', 'suspensa', 'nao_aplicavel'];
+    public const STATUS = ['pendente', 'em_andamento', 'aguardando_documentacao', self::REVISAO_INTERNA, 'concluida', 'suspensa', 'nao_aplicavel'];
+
+    /** Revisão interna (30/11/2026): não é final; entrar nela exige a etapa de entrega marcada. */
+    public const REVISAO_INTERNA = 'revisao_interna';
 
     /** Rótulos de tela (regras §3); inclui a situação calculada "em atraso". */
     public const ROTULOS = [
         'pendente' => 'Pendente',
         'em_andamento' => 'Em andamento',
         'aguardando_documentacao' => 'Aguardando documentação',
+        self::REVISAO_INTERNA => 'Revisão interna',
         'concluida' => 'Concluída',
         'suspensa' => 'Suspensa',
         'nao_aplicavel' => 'Não aplicável',

@@ -14,7 +14,7 @@
 <div>
     <div class="cabecalho">
         <h1>Painel</h1>
-        <select aria-label="Competência" onchange="window.location = this.value">
+        <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('painel', $c->id) }}" @selected($c->id === $competencia->id)>
                     Competência {{ $c->referencia->format('m/Y') }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}
@@ -123,7 +123,14 @@
                                             @elseif ($bloco['tipo'] === 'vencimento')<small class="suave">{{ $i->dias === 0 ? 'hoje' : "em {$i->dias} dia(s)" }}</small>@endif
                                         </td>
                                         <td>{{ Carbon::parse($i->referencia)->format('m/Y') }}</td>
-                                        <td><a class="nome-empresa" href="{{ route('rotinas', ['competencia' => $i->competencia_id, 'atividade' => $i->id]) }}" title="{{ $i->razao_social }}">{{ $i->codigo }} — {{ $i->razao_social }}</a></td>
+                                        <td>
+                                            @if (isset($abriveis[$i->id]))
+                                                <a class="nome-empresa" href="{{ route('rotinas', ['competencia' => $i->competencia_id, 'atividade' => $i->id]) }}" title="{{ $i->razao_social }}">{{ $i->codigo }} — {{ $i->razao_social }}</a>
+                                            @else
+                                                <span class="nome-empresa" title="{{ $i->razao_social }} — fora da sua carteira">{{ $i->codigo }} — {{ $i->razao_social }}</span>
+                                                <small class="suave">fora da sua carteira</small>
+                                            @endif
+                                        </td>
                                         <td>{{ $i->nome_curto }}</td>
                                         <td>{{ $i->responsavel ?? 'Sem responsável' }}</td>
                                         <td>

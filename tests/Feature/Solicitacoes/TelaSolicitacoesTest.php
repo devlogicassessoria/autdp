@@ -65,7 +65,7 @@ it('lista em aberto por prazo, com filtros de situação, tipo, busca e respons�
     Livewire::actingAs($this->ana)->test(Solicitacoes::class)
         ->assertSeeInOrder(['Maria', 'Pedro', 'Sem Docs'])       // prazo crescente; sem prazo por último
         ->assertDontSee('Fechado')
-        ->assertViewHas('totais', fn ($t) => $t === ['abertas' => 3, 'em_atraso' => 1, 'sem_prazo' => 1, 'aguardando_documentacao' => 1])
+        ->assertViewHas('totais', fn ($t) => $t === ['abertas' => 3, 'em_atraso' => 1, 'sem_prazo' => 1, 'aguardando_documentacao' => 1, 'revisao_interna' => 0])
         ->set('situacao', 'em_atraso')->assertSee('Maria')->assertDontSee('Pedro')
         ->set('situacao', 'todas')->assertSee('Fechado')
         ->set('situacao', 'abertas')->set('tipo', 'ferias')->assertSee('Maria')->assertDontSee('Pedro')

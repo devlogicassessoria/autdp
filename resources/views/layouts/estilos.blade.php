@@ -102,6 +102,7 @@
     .s-pendente { --c:#64748b; --cf:#eef1f5; }
     .s-em_andamento { --c:var(--azul); --cf:#e6eefc; }
     .s-aguardando_documentacao, .s-aguardando_validacao, .s-sem_prazo { --c:var(--amarelo); --cf:#fdf3dc; }
+    .s-revisao_interna { --c:#0e7490; --cf:#e0f2f7; }
     .s-concluida { --c:var(--verde); --cf:#e3f5ea; }
     .s-suspensa { --c:var(--roxo); --cf:#efe9fd; }
     .s-nao_aplicavel { --c:#a0aec0; --cf:transparent; }
@@ -166,6 +167,20 @@
     .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
     .filtros input[type=search] { flex:1 1 240px; min-width:200px; }
     .filtros select { max-width:220px; }
+    /* Filtro de várias escolhas (situação): menu com caixas */
+    .multi { position:relative; }
+    .multi > summary { list-style:none; cursor:pointer; font-size:13px; padding:7px 28px 7px 10px; border:1px solid var(--borda); border-radius:7px; background:#fff;
+        color:var(--texto); white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; position:relative; }
+    .multi > summary::-webkit-details-marker { display:none; }
+    .multi > summary::after { content:"▾"; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--suave); }
+    .multi > summary:focus-visible { outline:2px solid rgba(37,99,235,.35); outline-offset:1px; border-color:var(--azul); }
+    .multi[open] > summary { border-color:var(--azul); }
+    .multi-opcoes { position:absolute; z-index:20; top:calc(100% + 4px); left:0; min-width:250px; background:#fff; border:1px solid var(--borda);
+        border-radius:8px; box-shadow:0 6px 18px rgba(15,27,53,.12); padding:6px 12px 10px; }
+    .multi-opcoes label.opcao { margin:6px 0 0; align-items:center; cursor:pointer; }
+    .multi-opcoes label.opcao input { margin-top:0; }
+    .multi-opcoes .marcador { display:inline-block; width:9px; height:9px; border-radius:2px; background:var(--c, var(--borda)); flex:none; }
+    .multi-opcoes small { display:block; margin-top:8px; }
 
     /* Quadro de rotinas (empresa × serviço) */
     table.quadro th, table.quadro td { padding:5px 6px; }
@@ -242,6 +257,19 @@
     .grade { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:12px; }
     .grade div { background:var(--fundo); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--suave); }
     .grade b { display:block; font-size:22px; color:var(--texto); }
+
+    /* ---------- Rotinas: alteração em massa ---------- */
+    .massa h3 { font-size:13px; margin:14px 0 6px; }
+    .massa .colunas { display:grid; grid-template-columns:minmax(260px, 1fr) minmax(300px, 1.2fr); gap:16px 24px; margin-top:8px; }
+    .massa .escolha { max-height:360px; overflow:auto; border:1px solid var(--linha); border-radius:8px; padding:4px 10px 8px; }
+    .massa .escolha .cod { color:var(--mudo); font-size:12px; font-variant-numeric:tabular-nums; }
+    .massa .escolha small { display:block; }
+    .massa .acoes { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 8px; }
+    .massa .bloco { background:var(--fundo); border-radius:8px; padding:6px 12px 10px; margin-top:8px; }
+    .massa .etapa-massa { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:13px; padding:3px 0; }
+    .massa .etapa-massa select { max-width:140px; }
+    .massa .resumo-massa { margin:4px 0 12px; padding-left:18px; font-size:13px; }
+    @media (max-width: 900px) { .massa .colunas { grid-template-columns:1fr; } }
 
     /* ---------- Entrada (login e senha) ---------- */
     body.entrada { background:linear-gradient(160deg, var(--marinho) 0, var(--marinho2) 100%); min-height:100vh; }

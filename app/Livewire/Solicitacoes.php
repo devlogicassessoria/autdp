@@ -17,6 +17,7 @@ use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\Solicitacao;
 use App\Models\User;
+use App\Support\SelecaoSituacoes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,9 +42,19 @@ class Solicitacoes extends Component
     #[Url(except: '')]
     public string $tipo = '';
 
-    /** abertas (padrão) · todas · em_atraso · sem_prazo · um status */
-    #[Url(except: 'abertas')]
-    public string $situacao = 'abertas';
+    /**
+     * Situações escolhidas, separadas por vírgula (OU entre elas): abertas (padrão) · em_atraso · sem_prazo · status gravados
+     * (incluindo os vencidos). Nenhuma escolhida = todas (gravado como "todas", que também vale nos links antigos).
+     */
+    #[Url(except: self::PADRAO)]
+    public string $situacao = self::PADRAO;
+
+    public const PADRAO = 'abertas';
+
+    public const TODAS = 'todas';
+
+    /** Opções do filtro de situação, na ordem da tela. */
+    public const SITUACOES = [self::PADRAO, Situacao::EM_ATRASO, 'sem_prazo', ...Catalogo::STATUS];
 
     #[Url(except: '')]
     public string $responsavel = '';
@@ -108,6 +119,35 @@ class Solicitacoes extends Component
     public function irParaPagina(int $pagina): void
     {
         $this->pagina = max(1, $pagina);
+    }
+
+    /** Acrescenta ou retira uma situação do filtro (caixas do filtro). */
+    public function alternarSituacao(string $situacao): void
+    {
+        $texto = SelecaoSituacoes::alternar($this->situacao, $situacao, self::SITUACOES);
+        $this->situacao = $texto === '' ? self::TODAS : $texto;
+        $this->pagina = 1;
+    }
+
+    /**
+     * Total do topo: acrescenta ou retira a situação. Com só o padrão "em aberto" escolhido, troca em vez de somar
+     * (somar a "em aberto" não mudaria a lista).
+     */
+    public function alternarTotal(string $situacao): void
+    {
+        if ($this->situacoes() === [self::PADRAO] && $situacao !== self::PADRAO && in_array($situacao, self::SITUACOES, true)) {
+            $this->situacao = $situacao;
+            $this->pagina = 1;
+
+            return;
+        }
+        $this->alternarSituacao($situacao);
+    }
+
+    /** @return list<string> vazia = todas */
+    private function situacoes(): array
+    {
+        return SelecaoSituacoes::ler($this->situacao, self::SITUACOES);
     }
 
     public function limparFiltros(): void
@@ -266,11 +306,24 @@ class Solicitacoes extends Component
             'responsavel_id' => (string) ($s->responsavel_id ?? ''),
             'empresa_id' => (string) $s->empresa_id,
             'recebida_em' => $s->recebida_em->format('Y-m-d'),
-            'data_conclusao' => $s->concluida_em?->format('Y-m-d') ?? now()->toDateString(),
+            'data_conclusao' => $s->concluida_em?->format('Y-m-d') ?? $this->dataSugerida($s) ?? now()->toDateString(),
             'entrega_confirmada' => false,
             'sem_etapa_entrega' => false,
             'motivo' => '',
         ];
+    }
+
+    /**
+     * Em revisão interna, a conclusão sugere a data em que a etapa de entrega foi marcada (editável), nunca antes
+     * do recebimento nem da documentação completa (a validação da conclusão recusaria).
+     */
+    private function dataSugerida(Solicitacao $s): ?string
+    {
+        if ($s->status !== Situacao::REVISAO_INTERNA || ($etapa = AtualizarSolicitacao::dataEtapaEntrega($s->id)) === null) {
+            return null;
+        }
+
+        return max($etapa, ($s->documentacao_completa_em ?? $s->recebida_em)->format('Y-m-d'));
     }
 
     // ---------------------------------------------------------------- consulta
@@ -280,9 +333,14 @@ class Solicitacoes extends Component
         if ($this->tipo !== '' && ! array_key_exists($this->tipo, Catalogo::TIPOS)) {
             $this->tipo = '';
         }
-        $validas = ['abertas', 'todas', Situacao::EM_ATRASO, 'sem_prazo', ...Catalogo::STATUS];
-        if (! in_array($this->situacao, $validas, true)) {
-            $this->situacao = 'abertas';
+        // "todas" (ou nada válido escolhido de propósito) = sem filtro; URL com lixo volta ao padrão.
+        $lista = $this->situacoes();
+        if ($lista !== []) {
+            $this->situacao = SelecaoSituacoes::texto($lista);
+        } elseif (! in_array(trim($this->situacao), [self::TODAS, ''], true)) {
+            $this->situacao = self::PADRAO;
+        } else {
+            $this->situacao = self::TODAS;
         }
         if (! in_array($this->responsavel, ['', 'eu', 'nenhum'], true) && ! ctype_digit($this->responsavel)) {
             $this->responsavel = '';
@@ -301,17 +359,27 @@ class Solicitacoes extends Component
                 ->orWhere('r.funcionario_nome', 'ilike', $termo)->orWhere('r.titulo', 'ilike', $termo));
         }
 
-        return match ($this->situacao) {
-            'todas' => $q,
-            'abertas' => $q->whereNotIn('r.status', $finais),
-            Situacao::EM_ATRASO => $q->whereNotIn('r.status', $finais)->where('r.prazo', '<', $hoje),
-            'sem_prazo' => $q->whereNotIn('r.status', $finais)->whereNull('r.prazo'),
-            // Aguardando documentação pelo status (como o total do topo), mesmo se o prazo já venceu.
-            'aguardando_documentacao' => $q->where('r.status', 'aguardando_documentacao'),
-            // Pendente / em andamento: só os ainda no prazo (os vencidos estão em "em atraso").
-            default => $q->where('r.status', $this->situacao)
-                ->when(! in_array($this->situacao, $finais, true), fn ($q) => $q->where(fn ($q) => $q->whereNull('r.prazo')->orWhere('r.prazo', '>=', $hoje))),
-        };
+        $situacoes = $this->situacoes();
+        if ($situacoes === []) {
+            return $q;
+        }
+        // OU entre as escolhidas. Status gravado casa pelo status, incluindo os vencidos (mesma regra das Rotinas).
+        $status = array_values(array_intersect($situacoes, Catalogo::STATUS));
+
+        return $q->where(function ($q) use ($situacoes, $status, $finais, $hoje) {
+            if ($status !== []) {
+                $q->orWhereIn('r.status', $status);
+            }
+            if (in_array(self::PADRAO, $situacoes, true)) {
+                $q->orWhereNotIn('r.status', $finais);
+            }
+            if (in_array(Situacao::EM_ATRASO, $situacoes, true)) {
+                $q->orWhere(fn ($q) => $q->whereNotIn('r.status', $finais)->where('r.prazo', '<', $hoje));
+            }
+            if (in_array('sem_prazo', $situacoes, true)) {
+                $q->orWhere(fn ($q) => $q->whereNotIn('r.status', $finais)->whereNull('r.prazo'));
+            }
+        });
     }
 
     public function render()
@@ -347,6 +415,7 @@ class Solicitacoes extends Component
             Situacao::EM_ATRASO => (clone $abertas)->where('r.prazo', '<', $hoje)->count(),
             'sem_prazo' => (clone $abertas)->whereNull('r.prazo')->count(),
             'aguardando_documentacao' => (clone $abertas)->where('r.status', 'aguardando_documentacao')->count(),
+            Situacao::REVISAO_INTERNA => (clone $abertas)->where('r.status', Situacao::REVISAO_INTERNA)->count(),
         ];
 
         return view('livewire.solicitacoes', [
@@ -355,6 +424,7 @@ class Solicitacoes extends Component
             'paginaAtual' => $pagina,
             'paginas' => $paginas,
             'totais' => $totais,
+            'situacoesEscolhidas' => $this->situacoes(),
             'podeCriar' => Gate::allows('create', Solicitacao::class),
             'responsaveis' => DB::table('usuarios as u')
                 ->where(fn ($q) => $q->where(fn ($q) => $q->where('u.ativo', true)->where('u.analista', true))

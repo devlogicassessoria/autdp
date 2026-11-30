@@ -7,7 +7,8 @@
 -- ---------------------------------------------------------------- tipos
 CREATE TYPE tipo_folha       AS ENUM ('variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha');
 CREATE TYPE papel_usuario    AS ENUM ('gerente', 'colaborador', 'visualizador');
-CREATE TYPE status_atividade AS ENUM ('pendente', 'aguardando_documentacao', 'em_andamento', 'concluida', 'suspensa', 'nao_aplicavel');
+CREATE TYPE status_atividade AS ENUM ('pendente', 'aguardando_documentacao', 'em_andamento', 'revisao_interna', 'concluida', 'suspensa', 'nao_aplicavel');
+-- revisao_interna: 30/11/2026 (migration 2026_11_30_100000; ALTER TYPE ... ADD VALUE IF NOT EXISTS 'revisao_interna' BEFORE 'concluida', fora de transação). Não é status final.
 CREATE TYPE status_competencia AS ENUM ('aberta', 'fechada');
 CREATE TYPE tipo_solicitacao AS ENUM ('admissao', 'ferias', 'rescisao', 'decimo_terceiro', 'afastamento', 'rubricas', 'outra');
 
