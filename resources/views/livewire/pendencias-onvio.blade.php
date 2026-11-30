@@ -4,12 +4,14 @@
     use Illuminate\Support\Carbon;
     $quando = fn ($d) => $d ? Carbon::parse($d)->timezone(config('app.timezone'))->format('d/m/Y H:i') : '—';
 @endphp
-<div>
+{{-- Atualiza sozinha (avisos novos do n8n chegam a cada minuto); pausa enquanto se escolhe o cliente de um aviso. --}}
+<div @if (! $confirmando) wire:poll.{{ \App\Livewire\PendenciasOnvio::INTERVALO_POLL }}s @endif>
     <div class="cabecalho">
         <h1>Pendências do Onvio</h1>
     </div>
     <p class="descricao">Avisos lidos pelo n8n na caixa do agente. O aviso de trâmite não diz se foi o cliente ou o analista:
-        "Nova movimentação" precisa ser conferida. Em destaque: passou do 1º dia útil após o último evento sem conclusão.</p>
+        "Nova movimentação" precisa ser conferida. Em destaque: passou do 1º dia útil após o último evento sem conclusão.
+        A lista se atualiza sozinha a cada {{ \App\Livewire\PendenciasOnvio::INTERVALO_POLL }} segundos.</p>
 
     @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
     @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif

@@ -327,3 +327,22 @@ it('criar solicitação a partir do aviso avisa o sino', function () {
         ->set('form.empresa_id', (string) $this->acme->id)->set('form.funcionario_nome', 'Outro')
         ->call('criar')->assertNotDispatched('onvio-atualizado');
 });
+
+it('a lista de pendências se atualiza sozinha e mostra o aviso que chegou depois de abrir a tela', function () {
+    registrarOnvio(fixtureOnvio('ferias-cadastrada'));
+    $tela = Livewire::actingAs($this->ana)->test(PendenciasOnvio::class)
+        ->assertSeeHtml('wire:poll.'.PendenciasOnvio::INTERVALO_POLL.'s')
+        ->assertDontSee('cadastro de empregado');
+
+    // O n8n registra um aviso novo com a tela aberta: a próxima atualização automática já o mostra.
+    registrarOnvio(fixtureOnvio('cadastro-ambiguo'));
+    $tela->call('$refresh')->assertSee('cadastro de empregado');
+});
+
+it('a atualização automática pausa enquanto se escolhe o cliente de um aviso', function () {
+    registrarOnvio(fixtureOnvio('cadastro-ambiguo'));
+
+    Livewire::actingAs($this->ana)->test(PendenciasOnvio::class)
+        ->call('prepararConfirmacao', CADASTRO)
+        ->assertDontSeeHtml('wire:poll.');
+});

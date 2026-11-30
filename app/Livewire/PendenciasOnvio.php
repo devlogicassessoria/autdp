@@ -25,6 +25,9 @@ class PendenciasOnvio extends Component
     private const POR_PAGINA = 30;
 
     /** abertas (padrão) · nao_conferidas · a_confirmar · todas */
+    /** Segundos entre as atualizações automáticas da lista (o n8n lê a caixa do Onvio a cada minuto). */
+    public const INTERVALO_POLL = 30;
+
     #[Url(except: 'abertas')]
     public string $situacao = 'abertas';
 
