@@ -3,7 +3,8 @@
 # Passo a passo em docs/implantacao.md. Sem docker compose? scripts/validar-local.sh faz o mesmo com docker puro.
 # Todos os serviços estão no perfil "producao": só sobem com COMPOSE_PROFILES=producao (no .env do SERVIDOR;
 # o scripts/deploy.sh também define). Na máquina de desenvolvimento um "docker compose up" não sobe nada —
-# lá o sistema roda com php artisan serve + Postgres local (ou scripts/validar-local.sh para validar a produção).
+# lá o sistema roda com php artisan serve + Postgres local, ou em contêiner com o perfil "local" (serviços dev-*,
+# no fim deste arquivo): docker compose --profile local up -d. Para validar a produção: scripts/validar-local.sh.
 # Banco: por padrão o Postgres EXTERNO do .env (DB_HOST/DB_PORT/DB_DATABASE, ex. o banco logic_departaments,
 # compartilhado com outros departamentos — o sistema só usa o schema DB_SCHEMA). O contêiner "db" só sobe com o
 # perfil extra "banco-container" (COMPOSE_PROFILES=producao,banco-container e DB_HOST=db).
@@ -118,6 +119,49 @@ services:
     entrypoint: ["/bin/sh", "-c", "ln -sfn /storage-full/app/private /storage-private && exec crond -f -l 8"]
     depends_on:
       db: { condition: service_healthy, required: false }
+
+  # ---------------------------------------------------------------- desenvolvimento (perfil "local")
+  # Na máquina de dev: docker compose --profile local up -d   (ou COMPOSE_PROFILES=local no .env local)
+  # Usa o código da pasta (volume, sem rebuild a cada mudança), o vendor/ da pasta (composer install antes)
+  # e o Postgres da máquina (DB_HOST=127.0.0.1 do .env, banco projetosdev, schema logic_dp) pela rede do host.
+  # Roda com o seu usuário (UID/GID 1000 por padrão) para storage/ e bootstrap/cache continuarem seus.
+  # Nunca sobe no servidor: lá COMPOSE_PROFILES=producao.
+  dev-app:
+    profiles: [local]
+    build: { context: ., dockerfile: docker/app/Dockerfile }
+    image: logic-dp-app:dev
+    user: "${UID:-1000}:${GID:-1000}"
+    network_mode: host
+    env_file: .env
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4          # Livewire faz requisições em paralelo
+    command: ["php", "artisan", "serve", "--host=127.0.0.1", "--port=${DEV_PORT:-8000}"]
+    volumes: &volumes-dev
+      - .:/var/www/html
+      - ./docker/app/php-dev.ini:/usr/local/etc/php/conf.d/zz-logic-dp-dev.ini:ro
+
+  dev-queue:
+    profiles: [local]
+    image: logic-dp-app:dev
+    pull_policy: never
+    user: "${UID:-1000}:${GID:-1000}"
+    network_mode: host
+    env_file: .env
+    # queue:listen relê o código a cada job (o worker de produção, queue:work, guardaria a versão antiga).
+    command: ["php", "artisan", "queue:listen", "--sleep=3", "--tries=1", "--timeout=3100"]
+    volumes: *volumes-dev
+    depends_on: [dev-app]
+
+  dev-scheduler:
+    profiles: [local]
+    image: logic-dp-app:dev
+    pull_policy: never
+    user: "${UID:-1000}:${GID:-1000}"
+    network_mode: host
+    env_file: .env
+    command: ["php", "artisan", "schedule:work"]
+    volumes: *volumes-dev
+    depends_on: [dev-app]
 
 secrets:
   backup_senha:

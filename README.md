@@ -11,6 +11,20 @@ Sistema de gestão das rotinas do Departamento Pessoal da Logic Assessoria Empre
 3. Abra o Claude Code na pasta do projeto e rode `/bootstrap-projeto`.
 4. Depois siga as fases de `docs/roadmap.md`, pedindo uma de cada vez. Exemplo: *"Implemente a fase 2: abrir e fechar competência"*.
 
+### Rodar em Docker na máquina de desenvolvimento
+
+Em vez do `php artisan serve`, dá para subir o sistema em contêiner (perfil `local` do `docker-compose.yml`), com o código da pasta e o Postgres da máquina:
+
+```bash
+composer install                              # o vendor/ da pasta é usado pelo contêiner
+docker compose --profile local up -d --build  # http://localhost:8000 (porta: DEV_PORT)
+docker compose --profile local logs -f        # logs do app, da fila e do agendador
+docker compose --profile local exec dev-app php artisan migrate
+docker compose --profile local down
+```
+
+Mudanças no código valem na hora, sem rebuild. Rebuild só quando mudar `docker/app/` ou as extensões do PHP.
+
 O Claude Code lê `CLAUDE.md` automaticamente. Agentes em `.claude/agents/` e skills em `.claude/skills/` (digite `/` para ver as skills).
 
 | Agente | Quando usar |
@@ -20,6 +34,7 @@ O Claude Code lê `CLAUDE.md` automaticamente. Agentes em `.claude/agents/` e sk
 | `dba-postgres` | Tabelas, migrations, views, desempenho |
 | `integrador-n8n` | Fluxo do Onvio e tabelas da integração |
 | `revisor-qualidade` | Revisão antes do commit |
+| `corretor-ux-livewire` | Tela que não mostra o que foi marcado ou só atualiza com F5 |
 
 | Skill | Para quê |
 |---|---|
