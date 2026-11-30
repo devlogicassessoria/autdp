@@ -117,7 +117,9 @@
         border-radius:var(--raio); padding:10px 14px; font-size:12px; font-weight:500; text-decoration:none; box-shadow:var(--sombra); }
     .total b { display:block; font-size:22px; line-height:1.2; font-weight:700; color:var(--c, var(--texto)); margin-bottom:2px; }
     a.total:hover, button.total:hover { background:var(--cartao); color:var(--texto); border-color:var(--c, var(--marinho2)); border-left-width:3px; }
-    .total.ativo { box-shadow:0 0 0 2px var(--c, var(--marinho2)); }
+    /* Contador que está filtrando: contorno forte + fundo, distinto do hover. */
+    .total.ativo, button.total.ativo:hover { box-shadow:0 0 0 2px var(--c, var(--marinho2)); border-color:var(--c, var(--marinho2));
+        background:var(--cf, #eef3fb); color:var(--texto); }
 
     /* Barras de andamento */
     .legenda { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--suave); }
@@ -141,7 +143,10 @@
     .contagem .direita { margin-left:auto; display:flex; gap:6px; }
     .vazio { padding:28px 16px; text-align:center; color:var(--mudo); }
     tr.clicavel { cursor:pointer; }
-    tr.clicavel:hover, tr.selecionada { background:#f1f6ff; }
+    tr.clicavel:hover { background:#f6f9ff; }
+    /* Linha aberta no painel: fundo mais forte que o hover e marca à esquerda. */
+    tr.selecionada, tr.selecionada:hover { background:#e3ecfb; }
+    tr.selecionada > td:first-child { box-shadow:inset 3px 0 0 var(--marinho2); }
     tr.linha-atraso { background:#fff8f7; }
     td.acoes-linha { white-space:nowrap; }
     td.acoes-linha .grupo { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
@@ -176,7 +181,7 @@
     .celula small { display:block; color:var(--suave); font-size:11px; font-weight:400; }
     .celula.s-nao_aplicavel { text-align:center; font-weight:400; }
     .celula.apagada { opacity:.3; }
-    .celula.selecionada { border-color:var(--marinho2); box-shadow:0 0 0 1px var(--marinho2); }
+    .celula.selecionada, .celula.selecionada:hover { border-color:var(--marinho2); box-shadow:0 0 0 2px var(--marinho2); opacity:1; }
 
     /* ---------- Painel lateral (atividade / solicitação) ---------- */
     .sombra { position:fixed; inset:0; background:rgba(15,27,53,.28); z-index:40; }
@@ -201,6 +206,8 @@
     .etapas label { margin:0; font-weight:400; font-size:13px; color:var(--texto); display:flex; gap:8px; align-items:flex-start; }
     .etapas label input { margin-top:2px; }
     .etapas small { display:block; margin-left:22px; font-size:11px; }
+    .etapas.gravando { opacity:.6; cursor:progress; }
+    .gravando-aviso { font-size:11px; font-weight:400; color:var(--suave); margin-left:6px; }
     .historico li { padding:8px 0 8px 12px; border-left:2px solid var(--borda); margin-left:2px; font-size:13px; }
     .historico small { font-size:11px; }
 

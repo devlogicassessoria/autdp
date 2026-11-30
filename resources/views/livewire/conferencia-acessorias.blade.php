@@ -45,8 +45,9 @@
                 <option value="{{ $c->referencia->format('Y-m') }}">Competência {{ $c->referencia->format('m/Y') }}{{ $c->referencia->format('Y-m') === $emEntrega ? ' (em entrega)' : '' }}{{ $c->status === 'fechada' ? ' (fechada)' : '' }}</option>
             @endforeach
         </select>
-        <input type="month" aria-label="Outra competência" title="Digite outra competência (mês/ano)" value="{{ $competencia }}"
-            wire:change="$set('competencia', $event.target.value)" style="max-width:170px">
+        {{-- Ligado à mesma propriedade do select: trocar a competência num atualiza o outro (só envia ao sair do campo). --}}
+        <input type="month" aria-label="Outra competência" title="Digite outra competência (mês/ano)"
+            wire:model.change.live="competencia" style="max-width:170px">
         <div class="direita">
             @if ($podeAtualizar)
                 <button type="button" wire:click="atualizar" wire:loading.attr="disabled" @disabled($emAndamento)>Atualizar agora</button>

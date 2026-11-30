@@ -67,3 +67,19 @@ function lerPlanilha(string $arquivo): array
 
     return $abas;
 }
+
+/**
+ * Estado de uma caixa de etapa no HTML renderizado pela tela: o <li> (com o wire:key) e se a caixa sai marcada.
+ * Procura a caixa pela chamada do wire:change (ex.: "marcarEtapa(12,").
+ *
+ * @return array{chave: string, marcada: bool}|null
+ */
+function caixaDeEtapa(string $html, string $chamada): ?array
+{
+    $padrao = '/<li wire:key="([^"]+)">\s*<label>\s*<input type="checkbox"([^>]*)wire:change="'.preg_quote($chamada, '/').'/s';
+    if (! preg_match($padrao, $html, $m)) {
+        return null;
+    }
+
+    return ['chave' => $m[1], 'marcada' => (bool) preg_match('/\schecked(?:="checked")?\s/', $m[2].' ')];
+}

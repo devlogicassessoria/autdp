@@ -75,6 +75,10 @@ class Solicitacoes extends Component
 
     public ?string $erro = null;
 
+    /** Muda a cada clique numa etapa (wire:key das caixas): a caixa sempre mostra o que está gravado. */
+    #[Locked]
+    public int $rodadaEtapas = 0;
+
     public function mount(): void
     {
         Gate::authorize('viewAny', Solicitacao::class);
@@ -169,6 +173,10 @@ class Solicitacoes extends Component
                 responsavelId: ctype_digit((string) ($f['responsavel_id'] ?? '')) ? (int) $f['responsavel_id'] : null,
                 onvioId: $this->onvioOrigem,
             ), auth()->user());
+            if ($this->onvioOrigem !== null) {
+                // O aviso do Onvio virou solicitação e foi conferido: o sino do topo atualiza sem recarregar.
+                $this->dispatch('onvio-atualizado');
+            }
             $this->abrir($s->id);
             $this->mensagem = 'Solicitação registrada'.($s->prazo ? ' — prazo '.$s->prazo->format('d/m/Y').'.' : ' — sem prazo até a documentação ficar completa.');
         } catch (SolicitacaoException $e) {
@@ -223,11 +231,16 @@ class Solicitacoes extends Component
         abort_unless($this->modo === 'editar' && $this->solicitacaoId !== null, 400);
         $s = Solicitacao::query()->findOrFail($this->solicitacaoId);
         Gate::authorize('update', $s);
+        // Não recarrega o formulário: o que foi digitado e ainda não salvo continua na tela (a versão não muda).
         try {
-            $marcar->executar($s->id, $ordem, $concluida, auth()->user());
+            $mudou = $marcar->executar($s->id, $ordem, $concluida, auth()->user());
             $this->erro = null;
+            $this->mensagem = $mudou ? ($concluida ? 'Etapa marcada.' : 'Etapa desmarcada.') : 'A etapa já estava assim.';
         } catch (SolicitacaoException $e) {
+            $this->mensagem = null;
             $this->erro = $e->getMessage();
+        } finally {
+            $this->rodadaEtapas++;
         }
     }
 
@@ -400,9 +413,11 @@ class Solicitacoes extends Component
             'pedeMotivo' => $mudouStatus && (($this->form['status'] ?? '') === 'suspensa' || $this->statusOriginal === 'concluida'),
             'pedeConclusao' => $mudouStatus && ($this->form['status'] ?? '') === 'concluida',
             'recebeuIncompleta' => ! $s->documentacao_completa,
-            'empresas' => $gerente ? $empresas : collect(),
+            // Empresa atual sempre entre as opções (mesmo inativa): sem ela o select mostraria outra como escolhida.
+            'empresas' => $gerente ? $empresas->when($s->empresa_id && ! $empresas->contains('id', $s->empresa_id),
+                fn ($c) => $c->concat([$s->empresa])) : collect(),
             'editores' => $gerente ? $editores->when($s->responsavel_id && ! $editores->contains('id', $s->responsavel_id),
-                fn ($c) => $c->push($s->responsavel)) : collect(),
+                fn ($c) => $c->concat([$s->responsavel])) : collect(),
             'historico' => Historico::query()->from('historico as h')->leftJoin('usuarios as u', 'u.id', '=', 'h.usuario_id')
                 ->where('h.entidade', 'solicitacao')->where('h.entidade_id', $s->id)
                 ->orderByDesc('h.ocorrido_em')->orderByDesc('h.id')->limit(20)->get(['h.*', 'u.nome as usuario_nome'])

@@ -209,3 +209,85 @@ it('colaborador forjando a tela não marca "não aplicável" nem conclui sem a e
         ->call('salvar')->assertSee('Só a gerência conclui sem ela');
     expect($r->fresh()->status)->toBe('pendente');
 });
+
+// ---------------------------------------------------------------- estado da tela sem recarregar (F5)
+
+it('marcar etapa: a caixa sai marcada, o quadro e o histórico atualizam e o que foi digitado não se perde', function () {
+    $r = atividade($this->alfa, 'folha');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->orderBy('etapa_id')->value('etapa_id');
+    $total = DB::table('registro_etapas')->where('registro_id', $r->id)->count();
+
+    $t = tela($this->ana)->call('abrir', $r->id)->set('pendencias', 'Digitado e ainda não salvo');
+    $versao = $t->get('versao');
+    $antes = caixaDeEtapa($t->html(), "marcarEtapa({$etapa},");
+    expect($antes)->not->toBeNull()->and($antes['marcada'])->toBeFalse();
+
+    $t->call('marcarEtapa', $etapa, true)
+        ->assertSet('mensagem', 'Etapa marcada.')
+        ->assertSet('erro', null)
+        ->assertSet('pendencias', 'Digitado e ainda não salvo')
+        ->assertSet('versao', $versao)
+        ->assertSet('rodadaEtapas', 1)
+        ->assertSee("1/{$total}")                                      // célula do quadro
+        ->assertSee('Etapa “Informações recebidas” marcada');          // histórico do painel
+
+    $depois = caixaDeEtapa($t->html(), "marcarEtapa({$etapa},");
+    expect($depois['marcada'])->toBeTrue()
+        ->and($depois['chave'])->not->toBe($antes['chave']);           // wire:key novo: o navegador troca a caixa
+
+    // Desmarcar pela mesma tela, sem remontar.
+    $t->call('marcarEtapa', $etapa, false)->assertSet('mensagem', 'Etapa desmarcada.')->assertSee("0/{$total}");
+    expect(caixaDeEtapa($t->html(), "marcarEtapa({$etapa},")['marcada'])->toBeFalse();
+});
+
+it('etapa recusada: a caixa continua como está no banco, com a mensagem de erro', function () {
+    $r = atividade($this->alfa, 'dctf');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->orderBy('etapa_id')->value('etapa_id');
+    $t = tela($this->ana)->call('abrir', $r->id);
+    $antes = caixaDeEtapa($t->html(), "marcarEtapa({$etapa},");
+
+    // Outra pessoa concluiu enquanto a tela estava aberta.
+    DB::table('registros')->where('id', $r->id)->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-23']);
+
+    $t->call('marcarEtapa', $etapa, true)
+        ->assertSet('erro', 'Atividade concluída: só a gerência altera as etapas.')
+        ->assertSet('mensagem', null);
+    $depois = caixaDeEtapa($t->html(), "marcarEtapa({$etapa},");
+    expect($depois['marcada'])->toBeFalse()
+        ->and($depois['chave'])->not->toBe($antes['chave']);           // troca a caixa mesmo no erro: desfaz o clique
+    expect(DB::table('registro_etapas')->where('registro_id', $r->id)->where('concluida', true)->count())->toBe(0);
+});
+
+it('salvar logo depois de marcar etapa não acusa conflito e atualiza quadro, totais e selo sem recarregar', function () {
+    $r = atividade($this->alfa, 'folha');
+    $etapa = DB::table('registro_etapas')->where('registro_id', $r->id)->orderBy('etapa_id')->value('etapa_id');
+
+    $t = tela($this->ana)->call('abrir', $r->id)
+        ->call('marcarEtapa', $etapa, true)
+        ->set('status', 'em_andamento')
+        ->call('salvar')
+        ->assertSet('erro', null)
+        ->assertSet('mensagem', 'Alterações salvas.')
+        ->assertSet('statusOriginal', 'em_andamento')
+        ->assertSet('versao', DB::table('registros')->where('id', $r->id)->value(DB::raw('updated_at::text')))
+        ->assertViewHas('totais', fn ($tt) => ($tt['em_andamento'] ?? 0) === 1 && $tt['pendente'] === 11)
+        ->assertViewHas('painel', fn ($p) => $p['situacao'] === 'em_andamento')
+        ->assertSeeHtml('<span class="selo s-em_andamento">Em andamento</span>')
+        ->assertSee('Status: Pendente → Em andamento');
+
+    // Segundo salvamento na mesma tela também passa (versão recarregada).
+    $t->set('observacoes', 'Segunda alteração')->call('salvar')->assertSet('erro', null)->assertSet('mensagem', 'Alterações salvas.');
+    expect($r->fresh()->observacoes)->toBe('Segunda alteração');
+});
+
+it('célula aberta fica marcada como selecionada no quadro', function () {
+    $r = atividade($this->alfa, 'folha');
+    $selecionadas = fn ($t) => preg_match_all('/wire:click="abrir\((\d+)\)"\s+class="celula[^"]*\bselecionada\b/', $t->html(), $m) ? $m[1] : [];
+
+    $t = tela($this->ana);
+    expect($selecionadas($t))->toBe([]);
+    $t->call('abrir', $r->id);
+    expect($selecionadas($t))->toBe([(string) $r->id]);
+    $t->call('fecharPainel');
+    expect($selecionadas($t))->toBe([]);
+});

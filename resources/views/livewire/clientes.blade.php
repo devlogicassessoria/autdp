@@ -252,7 +252,9 @@
                         @unless ($bloqueado)
                             <div class="rodape">
                                 <button type="button" class="secundario" wire:click="fecharPainel">Fechar</button>
-                                <button type="submit" wire:loading.attr="disabled">{{ $modo === 'nova' ? 'Cadastrar' : 'Salvar' }}</button>
+                                <button type="submit" wire:loading.attr="disabled" wire:target="salvar">
+                                    <span wire:loading.remove wire:target="salvar">{{ $modo === 'nova' ? 'Cadastrar' : 'Salvar' }}</span><span wire:loading wire:target="salvar">Salvando…</span>
+                                </button>
                             </div>
                         @endunless
                     </fieldset>

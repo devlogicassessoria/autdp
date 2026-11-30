@@ -144,7 +144,9 @@
                 <small class="suave">Não registre senhas, logins de portais nem dados de saúde (CID, atestado). Afastamento: só tipo e datas.</small>
                 <div class="rodape">
                     <button type="button" class="secundario" wire:click="fecharPainel">Cancelar</button>
-                    <button type="submit" wire:loading.attr="disabled">Registrar</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="criar">
+                        <span wire:loading.remove wire:target="criar">Registrar</span><span wire:loading wire:target="criar">Registrando…</span>
+                    </button>
                 </div>
             </form>
             </div>
@@ -171,13 +173,15 @@
             @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
             @if ($bloqueado)<div class="aviso atencao">Somente leitura.</div>@endif
 
-            <h2>Etapas</h2>
-            <ul class="etapas">
+            <h2>Etapas <small class="gravando-aviso" wire:loading wire:target="marcarEtapa">gravando…</small></h2>
+            {{-- wire:key com o estado e a rodada: a cada clique a caixa é trocada pela do servidor. --}}
+            <ul class="etapas" wire:loading.class="gravando" wire:target="marcarEtapa">
                 @foreach ($painel['etapas'] as $etapa)
-                    <li wire:key="etapa-{{ $etapa->ordem }}">
+                    <li wire:key="etapa-{{ $etapa->ordem }}-{{ $etapa->concluida ? 1 : 0 }}-{{ $rodadaEtapas }}">
                         <label>
                             <input type="checkbox" @checked($etapa->concluida) @disabled($painel['etapasTravadas'])
-                                wire:click.prevent="marcarEtapa({{ $etapa->ordem }}, {{ $etapa->concluida ? 'false' : 'true' }})">
+                                wire:change="marcarEtapa({{ $etapa->ordem }}, $event.target.checked)"
+                                wire:loading.attr="disabled" wire:target="marcarEtapa">
                             {{ $etapa->descricao }}@if ($etapa->indica_entrega) <span class="suave">(entrega)</span>@endif
                         </label>
                         @if ($etapa->concluida)<small class="suave">{{ Carbon::parse($etapa->concluida_em)->format('d/m H:i') }} {{ $etapa->concluida_por }}</small>@endif
@@ -236,6 +240,7 @@
                     @if ($painel['gerente'])
                         <label for="e-empresa">Empresa</label>
                         <select id="e-empresa" wire:model="form.empresa_id">
+                            @unless ($s->empresa_id)<option value="">Cliente a confirmar</option>@endunless
                             @foreach ($painel['empresas'] as $e)<option value="{{ $e->id }}">{{ $e->razao_social }} ({{ $e->codigo }})</option>@endforeach
                         </select>
                         <label for="e-rec">Recebida em</label>
@@ -255,7 +260,9 @@
                     @unless ($bloqueado)
                         <div class="rodape">
                             <button type="button" class="secundario" wire:click="fecharPainel">Fechar</button>
-                            <button type="submit" wire:loading.attr="disabled">Salvar</button>
+                            <button type="submit" wire:loading.attr="disabled" wire:target="salvar">
+                                <span wire:loading.remove wire:target="salvar">Salvar</span><span wire:loading wire:target="salvar">Salvando…</span>
+                            </button>
                         </div>
                     @endunless
                 </fieldset>

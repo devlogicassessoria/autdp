@@ -80,7 +80,7 @@
                                     <a class="botao secundario pequeno-btn" href="{{ $a->link }}" target="_blank" rel="noopener noreferrer">Abrir no Onvio ↗</a>
                                     @if ($podeEditar)
                                         @unless ($a->lida)
-                                            <button type="button" class="secundario pequeno-btn" wire:click="conferir('{{ $a->onvio_id }}')">Conferido</button>
+                                            <button type="button" class="secundario pequeno-btn" wire:click="conferir('{{ $a->onvio_id }}')" wire:loading.attr="disabled" wire:target="conferir('{{ $a->onvio_id }}')">Conferido</button>
                                         @endunless
                                         @unless ($a->cliente_ok)
                                             <button type="button" class="secundario pequeno-btn" wire:click="prepararConfirmacao('{{ $a->onvio_id }}')">Confirmar cliente</button>
@@ -108,7 +108,7 @@
                                                 </optgroup>
                                             </select>
                                             <div class="acoes">
-                                                <button type="button" wire:click="confirmarCliente">Confirmar</button>
+                                                <button type="button" wire:click="confirmarCliente" wire:loading.attr="disabled" wire:target="confirmarCliente">Confirmar</button>
                                                 <button type="button" class="secundario" wire:click="cancelar">Cancelar</button>
                                             </div>
                                         </div>

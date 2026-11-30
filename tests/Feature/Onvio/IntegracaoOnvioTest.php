@@ -295,3 +295,35 @@ it('o mesmo aviso não vira duas solicitações (duas abas)', function () {
     $aba2->call('criar')->assertSee('Este aviso do Onvio já virou uma solicitação no DP.');
     expect(Solicitacao::count())->toBe(1);
 });
+
+it('conferir na tela atualiza o sino do topo sem recarregar', function () {
+    registrarOnvio(fixtureOnvio('ferias-cadastrada'));
+    registrarOnvio(fixtureOnvio('cadastro-ambiguo'));
+
+    $sino = Livewire::actingAs($this->ana)->test(SinoOnvio::class)->assertViewHas('total', 2);
+
+    Livewire::actingAs($this->ana)->test(PendenciasOnvio::class)
+        ->call('conferir', FERIAS)->assertDispatched('onvio-atualizado')
+        ->call('prepararConfirmacao', CADASTRO)->set('empresaEscolhida', (string) Empresa::where('codigo', '1087')->value('id'))
+        ->call('confirmarCliente')->assertDispatched('onvio-atualizado');
+
+    // O evento chega ao sino (mesma página no navegador) e ele recalcula na hora.
+    $sino->dispatch('onvio-atualizado')->assertViewHas('total', 1)->assertDontSee('Férias');
+});
+
+it('conferir com erro não avisa o sino', function () {
+    registrarOnvio(fixtureOnvio('ferias-cadastrada'));
+    Livewire::actingAs($this->ana)->test(PendenciasOnvio::class)
+        ->call('conferir', str_repeat('0', 32))->assertNotDispatched('onvio-atualizado');
+});
+
+it('criar solicitação a partir do aviso avisa o sino', function () {
+    registrarOnvio(fixtureOnvio('ferias-cadastrada'));
+    Livewire::withQueryParams(['onvio' => FERIAS])->actingAs($this->ana)->test(Solicitacoes::class)
+        ->set('form.funcionario_nome', 'Funcionário Fictício')
+        ->call('criar')->assertDispatched('onvio-atualizado');
+
+    Livewire::actingAs($this->ana)->test(Solicitacoes::class)->call('nova')
+        ->set('form.empresa_id', (string) $this->acme->id)->set('form.funcionario_nome', 'Outro')
+        ->call('criar')->assertNotDispatched('onvio-atualizado');
+});

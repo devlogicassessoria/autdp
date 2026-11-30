@@ -86,6 +86,13 @@ class Rotinas extends Component
 
     public ?string $erro = null;
 
+    /**
+     * Muda a cada clique numa etapa: entra no wire:key das caixas para o Livewire trocar o elemento inteiro
+     * e a caixa mostrar sempre o que está gravado (o morph só mexe no atributo "checked", não no estado da caixa).
+     */
+    #[Locked]
+    public int $rodadaEtapas = 0;
+
     public function mount(Competencia $competencia): void
     {
         Gate::authorize('viewAny', Competencia::class);
@@ -160,11 +167,17 @@ class Rotinas extends Component
         $registro = $this->registro($this->registroId);
         Gate::authorize('update', $registro);
 
+        // Não recarrega o formulário (carregar()): o que a pessoa digitou e ainda não salvou continua na tela.
+        // A versão não muda: marcar etapa não altera a linha de registros.
         try {
-            $marcar->executar($registro->id, $etapaId, $concluida, auth()->user());
+            $mudou = $marcar->executar($registro->id, $etapaId, $concluida, auth()->user());
             $this->erro = null;
+            $this->mensagem = $mudou ? ($concluida ? 'Etapa marcada.' : 'Etapa desmarcada.') : 'A etapa já estava assim.';
         } catch (RotinaException $e) {
+            $this->mensagem = null;
             $this->erro = $e->getMessage();
+        } finally {
+            $this->rodadaEtapas++;
         }
     }
 

@@ -76,6 +76,7 @@ class PendenciasOnvio extends Component
             $avisos->conferir($onvioId, auth()->user());
             $this->mensagem = 'Aviso conferido.';
             $this->erro = null;
+            $this->dispatch('onvio-atualizado');
         } catch (OnvioException $e) {
             $this->erro = $e->getMessage();
         }
@@ -97,6 +98,7 @@ class PendenciasOnvio extends Component
             $avisos->confirmarCliente($this->confirmando, ctype_digit($this->empresaEscolhida) ? (int) $this->empresaEscolhida : 0, auth()->user());
             $this->mensagem = 'Cliente confirmado.';
             $this->erro = null;
+            $this->dispatch('onvio-atualizado');
             $this->reset(['confirmando', 'empresaEscolhida']);
         } catch (OnvioException $e) {
             $this->erro = $e->getMessage();
