@@ -66,6 +66,7 @@
         </select>
         <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
     </div>
+    @include('partes.filtros-avancados')
 
     @if ($massa)
         @include('partes.rotinas-massa')
@@ -88,9 +89,19 @@
             <div class="rolagem alta">
                 <table class="quadro">
                     <thead>
+                        @php $colunasEmpresa = ['codigo' => 'Cód.', 'razao_social' => 'Empresa', 'tipo_folha' => 'Tipo', 'analista' => 'Analista']; @endphp
                         <tr>
-                            <th>Empresa</th>
-                            @foreach ($servicos as $s)<th title="{{ $s->nome }}">{{ $s->nome_curto }}</th>@endforeach
+                            {{-- Vários botões num cabeçalho: aria-sort fica "none" e o estado vai no aria-label de cada botão. --}}
+                            <th aria-sort="none"><span class="ordenar-grupo">
+                                @foreach ($colunasEmpresa as $coluna => $rotulo)
+                                    @include('partes.botao-ordenar', ['coluna' => $coluna, 'rotulo' => $rotulo, 'descricao' => $rotulo === 'Empresa' ? 'Razão social' : $rotulo])
+                                @endforeach
+                            </span></th>
+                            @foreach ($servicos as $s)
+                                <th title="{{ $s->nome }} — clique para ordenar as empresas pelo prazo" aria-sort="{{ $ordenacao->ariaSort($ordem, 'prazo_'.$s->codigo) }}">
+                                    @include('partes.botao-ordenar', ['coluna' => 'prazo_'.$s->codigo, 'rotulo' => $s->nome_curto, 'descricao' => 'Prazo de '.$s->nome])
+                                </th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody>
@@ -98,7 +109,7 @@
                             <tr wire:key="empresa-{{ $e->id }}">
                                 <td class="empresa" title="{{ $e->razao_social }}">
                                     <span class="nome-empresa"><span class="cod">{{ $e->codigo }}</span>{{ $e->razao_social }}</span>
-                                    <span class="suave">{{ $celulas->first(fn ($c) => $c->empresa_id === $e->id)?->tipo_folha }}</span>
+                                    <span class="suave">{{ $celulas->first(fn ($c) => $c->empresa_id === $e->id)?->tipo_folha }}{{ $e->analista_nome ? ' · '.$e->analista_nome : '' }}</span>
                                 </td>
                                 @foreach ($servicos as $s)
                                     @php $c = $celulas["{$e->id}|{$s->codigo}"] ?? null; @endphp

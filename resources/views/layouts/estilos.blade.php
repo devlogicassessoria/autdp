@@ -196,6 +196,29 @@
     .multi-opcoes label.opcao input { margin-top:0; }
     .multi-opcoes .marcador { display:inline-block; width:9px; height:9px; border-radius:2px; background:var(--c, var(--borda)); flex:none; }
     .multi-opcoes small { display:block; margin-top:8px; }
+    /* Filtros avançados por condição (02/12/2026) */
+    .avancados { margin:-4px 0 12px; }
+    .avancados > summary { display:inline-flex; gap:6px; align-items:center; cursor:pointer; font-size:13px; font-weight:600; color:var(--marinho2);
+        padding:6px 10px; border:1px solid var(--borda); border-radius:7px; background:#fff; list-style:none; }
+    .avancados > summary::-webkit-details-marker { display:none; }
+    .avancados > summary::before { content:"▸"; color:var(--suave); }
+    .avancados[open] > summary::before { content:"▾"; }
+    .avancados > summary:focus-visible { outline:2px solid rgba(37,99,235,.35); outline-offset:1px; border-color:var(--azul); }
+    .avancados-corpo { margin-top:6px; background:#fff; border:1px solid var(--borda); border-radius:var(--raio); padding:10px 12px; }
+    .avancados-corpo .aplicadas { margin:0 0 8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px; }
+    .avancados-corpo .condicao { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:6px 0; border-bottom:1px dashed var(--linha); }
+    .avancados-corpo .condicao .e { width:14px; font-size:12px; }
+    .avancados-corpo .condicao select { max-width:240px; }
+    .avancados-corpo .condicao input.lista { min-width:260px; flex:1 1 260px; }
+    .avancados-corpo .caixas { display:flex; flex-wrap:wrap; gap:2px 12px; max-height:130px; overflow:auto; padding:2px 6px; border:1px solid var(--linha); border-radius:7px; }
+    .avancados-corpo .caixas label.opcao { margin:2px 0; align-items:center; font-weight:400; }
+    .avancados-corpo .acoes { display:flex; gap:6px; margin:8px 0 6px; }
+    /* Cabeçalho ordenável */
+    th button.ordenar { all:unset; cursor:pointer; display:inline-flex; gap:4px; align-items:center; font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; }
+    th button.ordenar:hover, th button.ordenar.ativo { color:var(--marinho2); }
+    th button.ordenar:focus-visible { outline:2px solid rgba(37,99,235,.35); outline-offset:2px; border-radius:3px; }
+    th button.ordenar .seta { font-size:9px; min-width:8px; }
+    th .ordenar-grupo { display:flex; gap:10px; flex-wrap:wrap; }
 
     /* Quadro de rotinas (empresa × serviço) */
     table.quadro th, table.quadro td { padding:5px 6px; }

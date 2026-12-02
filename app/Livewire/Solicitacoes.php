@@ -13,13 +13,18 @@ use App\Domain\Solicitacoes\MarcarEtapaSolicitacao;
 use App\Domain\Solicitacoes\NovaSolicitacao;
 use App\Domain\Solicitacoes\Regras;
 use App\Domain\Solicitacoes\SolicitacaoException;
+use App\Livewire\Concerns\FiltrosEOrdenacao;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\Solicitacao;
 use App\Models\User;
+use App\Support\CampoFiltro;
+use App\Support\FiltrosAvancados;
+use App\Support\Ordenacao;
 use App\Support\SelecaoSituacoes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -34,7 +39,15 @@ use Livewire\Component;
 #[Title('Solicitações — Logic DP')]
 class Solicitacoes extends Component
 {
+    use FiltrosEOrdenacao;
+
     private const POR_PAGINA = 30;
+
+    private ?FiltrosAvancados $catalogo = null;
+
+    private ?Ordenacao $ordenacaoCache = null;
+
+    private ?Collection $responsaveisCache = null;
 
     #[Url(except: '')]
     public string $busca = '';
@@ -153,6 +166,7 @@ class Solicitacoes extends Component
     public function limparFiltros(): void
     {
         $this->reset(['busca', 'tipo', 'situacao', 'responsavel', 'pagina']);
+        $this->limparTodosOsAvancados();
     }
 
     // ---------------------------------------------------------------- painel
@@ -359,6 +373,8 @@ class Solicitacoes extends Component
                 ->orWhere('r.funcionario_nome', 'ilike', $termo)->orWhere('r.titulo', 'ilike', $termo));
         }
 
+        $this->catalogoFiltros()->aplicar($q, $this->condicoesAplicadas());
+
         $situacoes = $this->situacoes();
         if ($situacoes === []) {
             return $q;
@@ -385,6 +401,7 @@ class Solicitacoes extends Component
     public function render()
     {
         $this->sanearFiltros();
+        $this->prepararFiltrosEOrdenacao();
         $hoje = now()->toDateString();
         $base = fn () => DB::table('solicitacoes as r')->leftJoin('empresas as e', 'e.id', '=', 'r.empresa_id');
 
@@ -399,7 +416,8 @@ class Solicitacoes extends Component
                 'r.documentacao_completa_em', 'r.prazo', 'r.status', 'e.codigo', 'e.razao_social', 'u.nome as responsavel')
             ->selectRaw('(SELECT count(*) FILTER (WHERE se.concluida) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_ok')
             ->selectRaw('(SELECT count(*) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_total')
-            ->orderByRaw('r.prazo ASC NULLS LAST')->orderBy('r.recebida_em')->orderBy('r.id')
+            ->tap(fn (Builder $q) => $this->ordenacao()->aplicar($q, $this->ordem,
+                fn (Builder $q) => $q->orderByRaw('r.prazo ASC NULLS LAST')->orderBy('r.recebida_em')->orderBy('r.id')))
             ->offset(($pagina - 1) * self::POR_PAGINA)->limit(self::POR_PAGINA)
             ->get()
             ->map(function ($s) use ($hoje) {
@@ -426,12 +444,79 @@ class Solicitacoes extends Component
             'totais' => $totais,
             'situacoesEscolhidas' => $this->situacoes(),
             'podeCriar' => Gate::allows('create', Solicitacao::class),
-            'responsaveis' => DB::table('usuarios as u')
-                ->where(fn ($q) => $q->where(fn ($q) => $q->where('u.ativo', true)->where('u.analista', true))
-                    ->orWhereExists(fn ($q) => $q->from('solicitacoes as s')->whereColumn('s.responsavel_id', 'u.id')))
-                ->orderBy('u.nome')->get(['u.id', 'u.nome']),
+            'responsaveis' => $this->responsaveis(),
             'painel' => $this->modo ? $this->painel() : null,
+            ...$this->dadosFiltrosEOrdenacao(),
         ]);
+    }
+
+    /** Uma consulta por requisição (filtro rápido e catálogo dos avançados usam a mesma lista). */
+    private function responsaveis()
+    {
+        return $this->responsaveisCache ??= DB::table('usuarios as u')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('u.ativo', true)->where('u.analista', true))
+                ->orWhereExists(fn ($q) => $q->from('solicitacoes as s')->whereColumn('s.responsavel_id', 'u.id')))
+            ->orderBy('u.nome')->get(['u.id', 'u.nome']);
+    }
+
+    // ---------------------------------------------------------------- filtros avançados e ordenação
+
+    /** Situação calculada (em atraso = prazo < hoje e status não final), igual à coluna "Situação". */
+    private static function situacaoSql(): string
+    {
+        return Indicadores::situacaoSql();
+    }
+
+    private const ETAPAS_OK_SQL = '(SELECT count(*) FILTER (WHERE se.concluida) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id)';
+
+    /** Campos da lista (whitelist; tabelas: r = solicitacoes, e = empresas). */
+    protected function catalogoFiltros(): FiltrosAvancados
+    {
+        if ($this->catalogo !== null) {
+            return $this->catalogo;
+        }
+        $status = collect(Catalogo::STATUS)->mapWithKeys(fn ($s) => [$s => Situacao::rotulo($s)])->all();
+        $hoje = now()->toDateString();
+
+        return $this->catalogo = new FiltrosAvancados([
+            CampoFiltro::numero('id', 'Nº da solicitação', 'r.id'),
+            CampoFiltro::lista('tipo', 'Tipo', 'r.tipo', Catalogo::TIPOS),
+            CampoFiltro::texto('empresa_codigo', 'Código da empresa', 'e.codigo'),
+            CampoFiltro::texto('empresa', 'Empresa (razão social)', 'e.razao_social'),
+            CampoFiltro::texto('funcionario', 'Funcionário', 'r.funcionario_nome'),
+            CampoFiltro::texto('titulo', 'Título', 'r.titulo'),
+            CampoFiltro::lista('canal', 'Canal', 'r.canal', Catalogo::CANAIS),
+            CampoFiltro::lista('status', 'Status gravado', 'r.status', $status),
+            CampoFiltro::lista('situacao', 'Situação (com em atraso)', self::situacaoSql(), [Situacao::EM_ATRASO => Situacao::rotulo(Situacao::EM_ATRASO)] + $status,
+                bindings: [$hoje]),
+            CampoFiltro::data('recebida_em', 'Recebida em', 'r.recebida_em'),
+            CampoFiltro::simNao('documentacao', 'Documentação completa', 'r.documentacao_completa OR r.documentacao_completa_em IS NOT NULL'),
+            CampoFiltro::data('documentacao_em', 'Documentação completa em', 'r.documentacao_completa_em'),
+            CampoFiltro::data('prazo', 'Prazo', 'r.prazo'),
+            CampoFiltro::data('concluida_em', 'Concluída em', 'r.concluida_em'),
+            CampoFiltro::listaIds('responsavel', 'Responsável', 'r.responsavel_id',
+                $this->responsaveis()->mapWithKeys(fn ($u) => [$u->id => $u->nome])->all(), 'Sem responsável'),
+            CampoFiltro::numero('etapas', 'Etapas concluídas', self::ETAPAS_OK_SQL),
+        ]);
+    }
+
+    protected function ordenacao(): Ordenacao
+    {
+        $status = collect(Situacao::ROTULOS)->all();
+
+        return $this->ordenacaoCache ??= new Ordenacao([
+            'id' => 'r.id',
+            'tipo' => Ordenacao::porRotulo('r.tipo', Catalogo::TIPOS),
+            'empresa' => 'e.razao_social',
+            'funcionario' => 'r.funcionario_nome',
+            'recebida_em' => 'r.recebida_em',
+            'documentacao' => 'CASE WHEN r.documentacao_completa THEN r.recebida_em ELSE r.documentacao_completa_em END',
+            'prazo' => 'r.prazo',
+            'responsavel' => 'u.nome',
+            'etapas' => self::ETAPAS_OK_SQL,
+            'situacao' => [Ordenacao::porRotulo(self::situacaoSql(), $status)[0],
+                [now()->toDateString(), ...Ordenacao::porRotulo('x', $status)[1]]],
+        ], ['r.id']);
     }
 
     /** @return array<string, mixed> */

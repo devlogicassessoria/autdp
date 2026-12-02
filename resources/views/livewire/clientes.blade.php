@@ -71,6 +71,7 @@
         </select>
         <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
     </div>
+    @include('partes.filtros-avancados')
 
     <section class="cartao tabela">
         <div class="contagem">
@@ -89,8 +90,14 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Cód.</th><th>Cliente</th>@if ($verDocumento)<th>CNPJ/CPF</th>@endif<th>Tipo de folha</th><th class="num">Func.</th>
-                            <th>Analista</th><th>Recebe / envia</th><th>Situação</th>
+                            @include('partes.th-ordenavel', ['coluna' => 'codigo', 'rotulo' => 'Cód.'])
+                            @include('partes.th-ordenavel', ['coluna' => 'razao_social', 'rotulo' => 'Cliente'])
+                            @if ($verDocumento)@include('partes.th-ordenavel', ['coluna' => 'documento', 'rotulo' => 'CNPJ/CPF'])@endif
+                            @include('partes.th-ordenavel', ['coluna' => 'tipo_folha', 'rotulo' => 'Tipo de folha'])
+                            @include('partes.th-ordenavel', ['coluna' => 'funcionarios', 'rotulo' => 'Func.', 'classe' => 'num'])
+                            @include('partes.th-ordenavel', ['coluna' => 'analista', 'rotulo' => 'Analista'])
+                            @include('partes.th-ordenavel', ['coluna' => 'canais', 'rotulo' => 'Recebe / envia'])
+                            @include('partes.th-ordenavel', ['coluna' => 'situacao', 'rotulo' => 'Situação'])
                         </tr>
                     </thead>
                     <tbody>

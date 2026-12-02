@@ -42,6 +42,7 @@
         </select>
         <button type="button" class="secundario" wire:click="limparFiltros">Limpar filtros</button>
     </div>
+    @include('partes.filtros-avancados')
 
     <section class="cartao tabela">
         <div class="contagem"><span>{{ $total }} solicitação(ões){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</span></div>
@@ -51,7 +52,17 @@
             <div class="rolagem alta">
                 <table>
                     <thead>
-                        <tr><th>Tipo</th><th>Empresa</th><th>Funcionário</th><th>Recebida</th><th>Documentação</th><th>Prazo</th><th>Responsável</th><th class="num">Etapas</th><th>Situação</th></tr>
+                        <tr>
+                            @include('partes.th-ordenavel', ['coluna' => 'tipo', 'rotulo' => 'Tipo'])
+                            @include('partes.th-ordenavel', ['coluna' => 'empresa', 'rotulo' => 'Empresa'])
+                            @include('partes.th-ordenavel', ['coluna' => 'funcionario', 'rotulo' => 'Funcionário'])
+                            @include('partes.th-ordenavel', ['coluna' => 'recebida_em', 'rotulo' => 'Recebida'])
+                            @include('partes.th-ordenavel', ['coluna' => 'documentacao', 'rotulo' => 'Documentação'])
+                            @include('partes.th-ordenavel', ['coluna' => 'prazo', 'rotulo' => 'Prazo'])
+                            @include('partes.th-ordenavel', ['coluna' => 'responsavel', 'rotulo' => 'Responsável'])
+                            @include('partes.th-ordenavel', ['coluna' => 'etapas', 'rotulo' => 'Etapas', 'classe' => 'num'])
+                            @include('partes.th-ordenavel', ['coluna' => 'situacao', 'rotulo' => 'Situação'])
+                        </tr>
                     </thead>
                     <tbody>
                         @foreach ($lista as $s)

@@ -12,11 +12,15 @@ use App\Domain\Rotinas\Indicadores;
 use App\Domain\Rotinas\MarcarEtapa;
 use App\Domain\Rotinas\RotinaException;
 use App\Domain\Rotinas\Visibilidade;
+use App\Livewire\Concerns\FiltrosEOrdenacao;
 use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\Registro;
 use App\Models\User;
+use App\Support\CampoFiltro;
+use App\Support\FiltrosAvancados;
+use App\Support\Ordenacao;
 use App\Support\SelecaoSituacoes;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -34,11 +38,26 @@ use Livewire\Component;
  * Permissões: RegistroPolicy + regras de AtualizarRegistro/MarcarEtapa; o banco recusa competência fechada.
  * Colaborador vê só a sua carteira (Visibilidade): quadro, totais, filtros e o link ?atividade= respeitam isso.
  * Alteração em massa (30/11/2026): modo próprio na tela, aplicado por AplicarEmMassa.
+ * Filtros avançados e ordenação (02/12/2026): campos da empresa filtram a linha; campos da atividade valem como os
+ * filtros de célula (com serviço escolhido, para aquele serviço; senão, a empresa aparece se alguma atividade atender
+ * a todas as condições da atividade, e as demais células ficam esmaecidas). Sempre dentro de Visibilidade::filtrar.
  */
 #[Title('Rotinas — Logic DP')]
 class Rotinas extends Component
 {
+    use FiltrosEOrdenacao;
+
     private const POR_PAGINA = 30;
+
+    private ?FiltrosAvancados $catalogo = null;
+
+    private ?Ordenacao $ordenacaoCache = null;
+
+    private ?Collection $servicosCache = null;
+
+    private ?Collection $responsaveisCache = null;
+
+    private ?Competencia $competenciaCache = null;
 
     #[Locked]
     public int $competenciaId;
@@ -209,9 +228,19 @@ class Rotinas extends Component
         return SelecaoSituacoes::ler($this->situacao, self::SITUACOES);
     }
 
+    /** Filtro avançado ou ordem mudou: página 1 e, no modo de massa, a seleção é refeita com os filtros novos. */
+    protected function filtrosMudaram(): void
+    {
+        $this->pagina = 1;
+        if ($this->massaPasso === 'selecao') {
+            $this->montarSelecaoMassa();
+        }
+    }
+
     public function limparFiltros(): void
     {
         $this->reset(['busca', 'servico', 'situacao', 'responsavel', 'tipoFolha', 'pagina']);
+        $this->limparTodosOsAvancados();
         if ($this->massaPasso === 'selecao') {
             $this->montarSelecaoMassa();
         }
@@ -358,6 +387,7 @@ class Rotinas extends Component
             ->where('r.servico_codigo', $this->massaServico)
             ->tap(fn (Builder $q) => Visibilidade::filtrar($q, auth()->user()))
             ->when(trim($this->busca) !== '', fn (Builder $q) => $this->filtrarBusca($q))
+            ->tap(fn (Builder $q) => $this->catalogoFiltros()->aplicar($q, $this->condicoesAplicadas(), 'empresa'))
             ->orderBy('e.razao_social')->orderBy('r.id')
             ->get(['r.id', 'e.codigo', 'e.razao_social', 'r.tipo_folha', 'r.status', DB::raw('r.updated_at::text AS versao')]);
 
@@ -518,7 +548,8 @@ class Rotinas extends Component
             ->when($comServico && $this->servico !== '', fn (Builder $q) => $q->where('r.servico_codigo', $this->servico))
             ->when($this->tipoFolha !== '', fn (Builder $q) => $q->where('r.tipo_folha', $this->tipoFolha))
             ->when($this->situacoes() !== [], fn (Builder $q) => $this->filtrarSituacoes($q, $this->situacoes()))
-            ->tap(fn (Builder $q) => Indicadores::filtrarResponsavel($q, $this->responsavel === 'eu' ? (string) auth()->id() : $this->responsavel));
+            ->tap(fn (Builder $q) => Indicadores::filtrarResponsavel($q, $this->responsavel === 'eu' ? (string) auth()->id() : $this->responsavel))
+            ->tap(fn (Builder $q) => $this->catalogoFiltros()->aplicar($q, $this->condicoesAplicadas(), 'atividade'));
     }
 
     /**
@@ -553,32 +584,39 @@ class Rotinas extends Component
 
     private function temFiltroDeCelula(): bool
     {
-        return $this->servico !== '' || $this->situacao !== '' || $this->responsavel !== '' || $this->tipoFolha !== '';
+        return $this->servico !== '' || $this->situacao !== '' || $this->responsavel !== '' || $this->tipoFolha !== ''
+            || $this->catalogoFiltros()->temEscopo($this->condicoesAplicadas(), 'atividade');
+    }
+
+    /** A competência da tela, lida uma vez por requisição (render e catálogo dos filtros). */
+    private function competencia(): Competencia
+    {
+        return $this->competenciaCache ??= Competencia::query()->findOrFail($this->competenciaId);
     }
 
     public function render()
     {
-        $competencia = Competencia::query()->findOrFail($this->competenciaId);
+        $competencia = $this->competencia();
         $hoje = $this->hoje();
         $this->sanearFiltros();
+        $this->prepararFiltrosEOrdenacao();
 
-        $servicos = DB::table('servicos as s')
-            ->whereExists(fn (Builder $q) => $q->from('registros as r')
-                ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $competencia->id))
-            ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
+        $servicos = $this->servicos();
 
         $usuario = auth()->user();
         $empresas = DB::table('empresas as e')
             ->whereExists(fn (Builder $q) => Visibilidade::filtrar($this->filtrarCelulas($q->from('registros as r')
                 ->whereColumn('r.empresa_id', 'e.id')->where('r.competencia_id', $competencia->id)), $usuario))
-            ->when(trim($this->busca) !== '', fn (Builder $q) => $this->filtrarBusca($q));
+            ->when(trim($this->busca) !== '', fn (Builder $q) => $this->filtrarBusca($q))
+            ->tap(fn (Builder $q) => $this->catalogoFiltros()->aplicar($q, $this->condicoesAplicadas(), 'empresa'));
 
         $totalEmpresas = (clone $empresas)->count();
         $paginas = max(1, (int) ceil($totalEmpresas / self::POR_PAGINA));
         $pagina = min($this->pagina, $paginas);
-        $empresas = $empresas->orderBy('e.razao_social')->orderBy('e.id')
+        $empresas = $empresas->leftJoin('usuarios as an', 'an.id', '=', 'e.analista_id')
+            ->tap(fn (Builder $q) => $this->ordenacao()->aplicar($q, $this->ordem, fn (Builder $q) => $q->orderBy('e.razao_social')->orderBy('e.id')))
             ->offset(($pagina - 1) * self::POR_PAGINA)->limit(self::POR_PAGINA)
-            ->get(['e.id', 'e.codigo', 'e.razao_social']);
+            ->get(['e.id', 'e.codigo', 'e.razao_social', 'an.nome as analista_nome']);
 
         $celulas = $this->celulas($competencia, $empresas->pluck('id')->all(), $hoje);
         $podeMassa = Gate::allows('alterarEmMassa', [Registro::class, $competencia]);
@@ -601,7 +639,86 @@ class Rotinas extends Component
             'podeMassa' => $podeMassa,
             'massa' => $this->massaPasso !== '' ? $this->dadosMassa($servicos) : null,
             'situacoesEscolhidas' => $this->situacoes(),
+            ...$this->dadosFiltrosEOrdenacao(),
         ]);
+    }
+
+    // ---------------------------------------------------------------- filtros avançados e ordenação
+
+    /** @return Collection<int, object> serviços com atividades nesta competência, na ordem do quadro */
+    private function servicos(): Collection
+    {
+        return $this->servicosCache ??= DB::table('servicos as s')
+            ->whereExists(fn (Builder $q) => $q->from('registros as r')
+                ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $this->competenciaId))
+            ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);
+    }
+
+    private const ETAPAS_OK_SQL = '(SELECT count(*) FILTER (WHERE re.concluida) FROM registro_etapas re WHERE re.registro_id = r.id)';
+
+    /**
+     * Campos (whitelist): "empresa" (e = empresas) filtra a linha; "atividade" (r = registros) vale para as células.
+     * Opções de responsável: só quem aparece nas atividades que o usuário vê.
+     */
+    protected function catalogoFiltros(): FiltrosAvancados
+    {
+        if ($this->catalogo !== null) {
+            return $this->catalogo;
+        }
+        $status = collect(Situacao::STATUS)->mapWithKeys(fn ($s) => [$s => Situacao::rotulo($s)])->all();
+        $competencia = $this->competencia();
+        // Só analistas de empresas com alguma atividade que o usuário vê nesta competência (não revela outras carteiras).
+        $analistas = DB::table('usuarios as u')
+            ->whereExists(fn (Builder $q) => $q->from('empresas as ea')->whereColumn('ea.analista_id', 'u.id')
+                ->whereExists(fn (Builder $r) => Visibilidade::filtrar($r->from('registros as r')
+                    ->whereColumn('r.empresa_id', 'ea.id')->where('r.competencia_id', $competencia->id), auth()->user())))
+            ->orderBy('u.nome')->pluck('u.nome', 'u.id')->all();
+
+        return $this->catalogo = new FiltrosAvancados([
+            CampoFiltro::texto('codigo', 'Código', 'e.codigo', 'empresa'),
+            CampoFiltro::texto('razao_social', 'Razão social', 'e.razao_social', 'empresa'),
+            CampoFiltro::texto('grupo', 'Grupo', 'e.grupo', 'empresa'),
+            CampoFiltro::numero('funcionarios', 'Funcionários', 'e.qtd_funcionarios', escopo: 'empresa'),
+            CampoFiltro::listaIds('analista', 'Analista', 'e.analista_id', $analistas, 'Sem analista', escopo: 'empresa'),
+            CampoFiltro::lista('servico', 'Serviço', 'r.servico_codigo', $this->servicos()->pluck('nome', 'codigo')->all(), escopo: 'atividade'),
+            CampoFiltro::lista('tipo_folha', 'Tipo de folha', 'r.tipo_folha', array_combine(Empresa::TIPOS_FOLHA, Empresa::TIPOS_FOLHA), escopo: 'atividade'),
+            CampoFiltro::lista('status', 'Status gravado', 'r.status', $status, escopo: 'atividade'),
+            CampoFiltro::lista('situacao', 'Situação (com em atraso)', Indicadores::situacaoSql(),
+                [Situacao::EM_ATRASO => Situacao::rotulo(Situacao::EM_ATRASO)] + $status, bindings: [$this->hoje()], escopo: 'atividade'),
+            CampoFiltro::data('prazo', 'Prazo', 'r.prazo', 'atividade'),
+            CampoFiltro::data('data_conclusao', 'Data de conclusão', 'r.data_conclusao', 'atividade'),
+            CampoFiltro::listaIds('responsavel', 'Responsável', 'r.responsavel_id',
+                $this->responsaveis($competencia)->pluck('nome', 'id')->all(), 'Sem responsável', escopo: 'atividade'),
+            CampoFiltro::numero('etapas', 'Etapas concluídas', self::ETAPAS_OK_SQL, escopo: 'atividade'),
+        ]);
+    }
+
+    /**
+     * Colunas da empresa (código, razão social, tipo de folha da competência, analista) e, por serviço, o prazo da
+     * célula daquela coluna ("prazo_<serviço>"; só da atividade que o usuário vê; sem atividade/prazo = por último).
+     */
+    protected function ordenacao(): Ordenacao
+    {
+        if ($this->ordenacaoCache !== null) {
+            return $this->ordenacaoCache;
+        }
+        // Tipo de folha da competência, só das atividades que o usuário vê (como o prazo por serviço).
+        $tipo = Visibilidade::filtrar(DB::table('registros as rt')->selectRaw('min(rt.tipo_folha::text)')
+            ->whereColumn('rt.empresa_id', 'e.id')->where('rt.competencia_id', $this->competenciaId), auth()->user(), 'rt');
+        $colunas = [
+            'codigo' => 'e.codigo',
+            'razao_social' => 'e.razao_social',
+            'tipo_folha' => [$tipo->toSql(), $tipo->getBindings()],
+            'analista' => 'an.nome',
+        ];
+        foreach ($this->servicos() as $s) {
+            $sub = Visibilidade::filtrar(DB::table('registros as ro')->select('ro.prazo')
+                ->whereColumn('ro.empresa_id', 'e.id')->where('ro.competencia_id', $this->competenciaId)
+                ->where('ro.servico_codigo', $s->codigo)->limit(1), auth()->user(), 'ro');
+            $colunas['prazo_'.$s->codigo] = [$sub->toSql(), $sub->getBindings()];
+        }
+
+        return $this->ordenacaoCache = new Ordenacao($colunas, ['e.id']);
     }
 
     /**
@@ -695,7 +812,7 @@ class Rotinas extends Component
     /** @return Collection<int, object> responsáveis das atividades que o usuário vê na competência (inclui analistas ainda inativos) */
     private function responsaveis(Competencia $competencia): Collection
     {
-        return DB::table('usuarios as u')
+        return $this->responsaveisCache ??= DB::table('usuarios as u')
             ->whereExists(fn (Builder $q) => Visibilidade::filtrar($q->from('registros as r')
                 ->whereColumn('r.responsavel_id', 'u.id')->where('r.competencia_id', $competencia->id), auth()->user()))
             ->orderBy('u.nome')->get(['u.id', 'u.nome']);

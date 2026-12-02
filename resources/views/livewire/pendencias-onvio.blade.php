@@ -37,6 +37,7 @@
             @foreach ($responsaveis as $u)<option value="{{ $u->id }}">{{ $u->nome }}</option>@endforeach
         </select>
     </div>
+    @include('partes.filtros-avancados')
 
     <section class="cartao tabela">
         <div class="contagem"><span>{{ $total }} aviso(s){{ $paginas > 1 ? " · página {$paginaAtual} de {$paginas}" : '' }}</span></div>
@@ -45,7 +46,14 @@
         @else
             <div class="rolagem">
                 <table>
-                    <thead><tr><th>Último evento</th><th>Tipo</th><th>Cliente</th><th>Responsável</th><th>Status no Onvio</th><th>No DP</th><th></th></tr></thead>
+                    <thead><tr>
+                        @include('partes.th-ordenavel', ['coluna' => 'ultimo_evento_em', 'rotulo' => 'Último evento'])
+                        @include('partes.th-ordenavel', ['coluna' => 'tipo', 'rotulo' => 'Tipo'])
+                        @include('partes.th-ordenavel', ['coluna' => 'cliente', 'rotulo' => 'Cliente'])
+                        @include('partes.th-ordenavel', ['coluna' => 'responsavel', 'rotulo' => 'Responsável'])
+                        @include('partes.th-ordenavel', ['coluna' => 'status', 'rotulo' => 'Status no Onvio'])
+                        @include('partes.th-ordenavel', ['coluna' => 'no_dp', 'rotulo' => 'No DP'])
+                        <th></th></tr></thead>
                     <tbody>
                         @foreach ($avisos as $a)
                             <tr wire:key="aviso-{{ $a->onvio_id }}" class="{{ $a->atrasado ? 'linha-atraso' : '' }}">

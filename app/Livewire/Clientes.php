@@ -4,12 +4,16 @@ namespace App\Livewire;
 
 use App\Domain\Clientes\ClienteException;
 use App\Domain\Clientes\SalvarCliente;
+use App\Livewire\Concerns\FiltrosEOrdenacao;
 use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\User;
 use App\Services\Carteira\ImportadorCarteira;
+use App\Support\CampoFiltro;
 use App\Support\Documento;
+use App\Support\FiltrosAvancados;
+use App\Support\Ordenacao;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -25,7 +29,13 @@ use Livewire\Component;
 #[Title('Clientes — Logic DP')]
 class Clientes extends Component
 {
+    use FiltrosEOrdenacao;
+
     private const POR_PAGINA = 50;
+
+    private ?FiltrosAvancados $catalogo = null;
+
+    private ?Ordenacao $ordenacaoCache = null;
 
     #[Url(except: '')]
     public string $busca = '';
@@ -89,6 +99,7 @@ class Clientes extends Component
     public function limparFiltros(): void
     {
         $this->reset(['busca', 'analista', 'tipoFolha', 'situacao', 'pagina']);
+        $this->limparTodosOsAvancados();
     }
 
     public function filtrarAnalista(string $valor): void
@@ -172,6 +183,7 @@ class Clientes extends Component
 
     public function render()
     {
+        $this->prepararFiltrosEOrdenacao();
         if (! in_array($this->situacao, ['ativas', 'inativas', 'revisar', 'todas'], true)) {
             $this->situacao = 'ativas';
         }
@@ -189,7 +201,7 @@ class Clientes extends Component
 
         $lista = $consulta
             ->leftJoin('usuarios as a', 'a.id', '=', 'e.analista_id')
-            ->orderBy('e.razao_social')
+            ->tap(fn (Builder $q) => $this->ordenacao()->aplicar($q, $this->ordem, fn (Builder $q) => $q->orderBy('e.razao_social')->orderBy('e.id')))
             ->offset(($this->pagina - 1) * self::POR_PAGINA)
             ->limit(self::POR_PAGINA)
             ->get(['e.*', 'a.nome as analista_nome', 'a.ativo as analista_ativo']);
@@ -204,8 +216,9 @@ class Clientes extends Component
             'equipe' => User::query()->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
                 ->orderByDesc('ativo')->orderBy('nome')->get(['id', 'nome', 'ativo', 'analista']),
             'podeEditar' => Gate::allows('gerenciar'),
-            'verDocumento' => Gate::allows('editar'),
+            'verDocumento' => $this->verDocumento(),
             'historico' => $this->modo === 'editar' ? $this->historico() : collect(),
+            ...$this->dadosFiltrosEOrdenacao(),
         ]);
     }
 
@@ -236,7 +249,58 @@ class Clientes extends Component
             $q->where('e.analista_id', (int) $this->analista);
         }
 
-        return $q;
+        return $this->catalogoFiltros()->aplicar($q, $this->condicoesAplicadas());
+    }
+
+    // ---------------------------------------------------------------- filtros avançados e ordenação
+
+    /** Quem vê o CNPJ/CPF (o visualizador não vê, regras §6b): só para essa pessoa o campo existe no filtro e na ordem. */
+    private function verDocumento(): bool
+    {
+        return Gate::allows('editar');
+    }
+
+    /** Campos da lista (whitelist). CNPJ/CPF só para quem vê o documento, e nunca na URL: forjado nela, é descartado. */
+    protected function catalogoFiltros(): FiltrosAvancados
+    {
+        if ($this->catalogo !== null) {
+            return $this->catalogo;
+        }
+        $equipe = User::query()->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
+            ->orderBy('nome')->get(['id', 'nome', 'ativo'])
+            ->mapWithKeys(fn ($u) => [$u->id => $u->nome.($u->ativo ? '' : ' (inativo)')])->all();
+
+        return $this->catalogo = new FiltrosAvancados(array_filter([
+            CampoFiltro::texto('codigo', 'Código', 'e.codigo'),
+            CampoFiltro::texto('razao_social', 'Razão social', 'e.razao_social'),
+            // LGPD: o CNPJ/CPF filtrado não vai para a URL (histórico do navegador, links compartilhados, logs).
+            $this->verDocumento() ? CampoFiltro::texto('documento', 'CNPJ/CPF', 'e.documento', apenasDigitos: true, naUrl: false) : null,
+            CampoFiltro::texto('grupo', 'Grupo', 'e.grupo'),
+            CampoFiltro::numero('funcionarios', 'Funcionários', 'e.qtd_funcionarios'),
+            CampoFiltro::lista('tipo_folha', 'Tipo de folha', 'e.tipo_folha', SalvarCliente::ROTULOS_TIPO),
+            CampoFiltro::listaIds('analista', 'Analista', 'e.analista_id', $equipe, 'Sem analista'),
+            CampoFiltro::texto('terceirizado', 'Terceirizado', 'e.terceirizado'),
+            CampoFiltro::texto('canal_recebimento', 'Recebe informações por', 'e.canal_recebimento'),
+            CampoFiltro::texto('canal_envio', 'Envia documentos por', 'e.canal_envio'),
+            CampoFiltro::mes('inicio', '1ª competência atendida', 'e.inicio_competencia'),
+            CampoFiltro::mes('saida', 'Última competência (saída)', 'e.saida_competencia'),
+            CampoFiltro::simNao('ativo', 'Ativo', 'e.ativo'),
+            CampoFiltro::simNao('revisar', 'Marcado para revisar', 'e.revisar IS NOT NULL'),
+        ]));
+    }
+
+    protected function ordenacao(): Ordenacao
+    {
+        return $this->ordenacaoCache ??= new Ordenacao(array_filter([
+            'codigo' => 'e.codigo',
+            'razao_social' => 'e.razao_social',
+            'documento' => $this->verDocumento() ? 'e.documento' : null,
+            'tipo_folha' => Ordenacao::porRotulo('e.tipo_folha', SalvarCliente::ROTULOS_TIPO),
+            'funcionarios' => 'e.qtd_funcionarios',
+            'analista' => 'a.nome',
+            'canais' => 'e.canal_recebimento',
+            'situacao' => 'e.ativo',
+        ]), ['e.id']);
     }
 
     /** @return array<string, int> */
