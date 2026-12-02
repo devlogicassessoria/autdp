@@ -25,6 +25,19 @@ Implemente `php artisan dp:importar-carteira {arquivo} {--simular}`:
 
 Resultado esperado na carga inicial: 175 empresas (91 variáveis, 35 fixas, 20 domésticas, 13 pró-labore, 16 sem folha) e 4 analistas (EDUARDA, GISELE, JOÃO, KELEN).
 
+## Empresas que faltam na carteira, sem obrigações
+
+`php artisan dp:importar-empresas-sem-folha {arquivo} --por=<e-mail do gerente ativo> [--inicio=AAAA-MM] [--simular]`
+
+Use quando o DP mandar uma lista de empresas que faltam cadastrar e que **não têm folha**. Não use o `dp:importar-carteira` para isso: ele faz upsert e sobrescreveria cadastros existentes com os campos vazios do arquivo.
+- CSV `;` UTF-8, cabeçalho `codigo;razao_social;documento` (documento só dígitos, zeros à esquerda completados; vazio é aceito).
+- **Só cria.** Código já cadastrado (sem diferença de maiúsculas, inclusive empresa inativa) é **pulado** e listado — o cadastro existente nunca é alterado.
+- CNPJ/CPF repetido (com empresa já cadastrada ou dentro do arquivo) **não** impede o cadastro: produtor rural/pessoa física pode ter vários códigos. Só aparece como informação ("compartilham CNPJ/CPF com outra"). O relatório nunca mostra o número.
+- Empresa nova: `tipo_folha = sem_folha`, sem analista (sem marcação de revisão), ativa, `codigo_dominio` S (N quando o código é `D01..Dnn`), início = `--inicio` ou a competência aberta mais antiga (sem competência aberta, `--inicio` é obrigatório).
+- Grava por `SalvarCliente::criar` (mesma validação da tela, histórico `criacao` com o autor do `--por`) e gera os registros das competências abertas a partir do início — todos `nao_aplicavel` (o comando desfaz tudo se algum vier aplicável).
+- Uma transação: qualquer linha com erro (código inválido/repetido, razão social vazia, CNPJ/CPF inválido) → nada é gravado; o relatório lista linha e motivo.
+- `--simular`: não grava; mostra novas, puladas por código, as que compartilham CNPJ/CPF (informação) e erros.
+
 ## Nunca importar
 Senhas, logins de portais (gov.br, Conectividade Social, Empregador Web) ou observações com credenciais. Se a origem tiver essas colunas, ignore e avise no relatório. A planilha antiga do DP tinha senhas em texto aberto — elas não podem entrar no sistema.
 

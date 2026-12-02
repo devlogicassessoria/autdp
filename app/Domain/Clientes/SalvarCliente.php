@@ -41,6 +41,9 @@ class SalvarCliente
         'revisar', 'inicio_competencia', 'saida_competencia', 'ativo',
     ];
 
+    /** Formato do código do cliente (também usado pela importação de empresas sem folha). */
+    public const PADRAO_CODIGO = '/^[A-Z0-9][A-Z0-9.\-\/]{0,19}$/';
+
     private const TAMANHOS = ['grupo' => 80, 'terceirizado' => 80, 'canal_recebimento' => 60, 'canal_envio' => 60];
 
     public function __construct(private GeradorRegistros $gerador) {}
@@ -136,7 +139,7 @@ class SalvarCliente
         $texto = fn (string $c) => TextoLivre::normalizar(preg_replace('/\s+/u', ' ', (string) ($d[$c] ?? '')));
 
         $codigo = mb_strtoupper((string) $texto('codigo'));
-        if ($codigo === '' || ! preg_match('/^[A-Z0-9][A-Z0-9.\-\/]{0,19}$/', $codigo)) {
+        if ($codigo === '' || ! preg_match(self::PADRAO_CODIGO, $codigo)) {
             throw new ClienteException('Código: informe até 20 letras, números, ponto, hífen ou barra (ex.: 1234 ou D01).');
         }
         if (Empresa::query()->whereRaw('upper(codigo) = ?', [$codigo])->when($atual, fn ($q) => $q->whereKeyNot($atual->id))->exists()) {
