@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Domain\Onvio\Avisos;
+use App\Domain\Onvio\NotificacoesOnvio;
 use App\Domain\Onvio\OnvioException;
 use App\Models\Empresa;
 use Illuminate\Database\Query\Builder;
@@ -150,8 +151,10 @@ class PendenciasOnvio extends Component
         return $q;
     }
 
-    public function render()
+    public function render(NotificacoesOnvio $notificacoes)
     {
+        // Estar na tela (abrir ou cada atualização automática) conta como visualizar: zera o sino só deste usuário.
+        $notificacoes->marcarVisto(auth()->user());
         $this->sanearFiltros();
         $hoje = now()->toDateString();
         $calendario = Avisos::calendario();

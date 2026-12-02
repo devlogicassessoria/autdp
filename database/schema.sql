@@ -26,7 +26,8 @@ CREATE TABLE usuarios (
     remember_token varchar(100),
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),
-    deve_trocar_senha boolean NOT NULL DEFAULT false   -- senha provisória: troca obrigatória no próximo acesso
+    deve_trocar_senha boolean NOT NULL DEFAULT false,  -- senha provisória: troca obrigatória no próximo acesso
+    onvio_visto_em timestamptz                         -- sino do Onvio: avisos com evento até aqui já vistos; null = começa no 1º acesso
 );
 
 -- ---------------------------------------------------------------- cadastro
@@ -292,6 +293,8 @@ CREATE TABLE onvio_solicitacoes (
     lida_em           timestamptz,
     updated_at        timestamptz NOT NULL DEFAULT now()
 );
+-- sino do Onvio: não vistos (ultimo_evento_em > usuarios.onvio_visto_em) e max() ao marcar como visto (02/12/2026)
+CREATE INDEX onvio_solicitacoes_ultimo_evento_em_idx ON onvio_solicitacoes (ultimo_evento_em);
 
 CREATE TABLE onvio_eventos (
     id             bigserial PRIMARY KEY,

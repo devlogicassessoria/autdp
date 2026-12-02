@@ -48,6 +48,21 @@
     .usuario-nome small { display:block; opacity:.7; font-size:11px; }
     .sino .icone { font-size:17px; line-height:1; }
     .contador { display:inline-block; min-width:18px; padding:1px 5px; border-radius:999px; background:var(--vermelho); color:#fff; font-size:11px; font-weight:700; text-align:center; }
+    /* Pop-up de alerta do Onvio (canto inferior direito, todas as telas) */
+    .alerta-onvio { position:fixed; right:20px; bottom:20px; width:min(380px, calc(100vw - 32px)); z-index:60; background:var(--cartao); color:var(--texto);
+        border:1px solid var(--borda); border-left:5px solid var(--dourado); border-radius:var(--raio); box-shadow:0 18px 44px rgba(15,27,53,.28); padding:14px 16px;
+        animation:alerta-onvio-entra .25s ease-out; }
+    .alerta-onvio-topo { color:var(--marinho); font-size:15px; padding-right:28px; }
+    .alerta-onvio > button.fechar { position:absolute; top:10px; right:10px; }
+    .alerta-onvio ul { list-style:none; margin:10px 0 12px; padding:0; }
+    .alerta-onvio li { padding:6px 0; border-top:1px solid var(--linha); font-size:13px; }
+    .alerta-onvio li a { font-weight:600; text-decoration:none; }
+    .alerta-onvio li small { display:block; }
+    .alerta-onvio .evento { font-weight:600; color:var(--amarelo); }
+    .alerta-onvio-acoes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .alerta-onvio-acoes button.link { font-size:12px; margin-left:auto; }
+    @keyframes alerta-onvio-entra { from { transform:translateY(12px); opacity:0; } to { transform:none; opacity:1; } }
+    @media (prefers-reduced-motion: reduce) { .alerta-onvio { animation:none; } }
 
     /* ---------- Página ---------- */
     main { padding-top:20px; padding-bottom:40px; }

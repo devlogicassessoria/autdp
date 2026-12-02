@@ -33,7 +33,7 @@ feriados (calendário de dias úteis)
 
 | Tabela | Para que serve | Pontos de atenção |
 |---|---|---|
-| `usuarios` | Login, papel (gerente/colaborador/visualizador) e quem aparece como analista | Autenticação do Laravel aponta para cá |
+| `usuarios` | Login, papel (gerente/colaborador/visualizador) e quem aparece como analista | Autenticação do Laravel aponta para cá. `onvio_visto_em` (30/11/2026): até que evento do Onvio a pessoa já viu (abrir a tela do Onvio ou clicar no sino); o número do sino conta só `onvio_solicitacoes.ultimo_evento_em` depois disso. Por usuário, independente da conferência (`lida`). Null = começa no 1º acesso |
 | `empresas` | Carteira do DP | `codigo` = código Domínio, ou D01..Dnn para domésticas (`codigo_dominio = false`). `tipo_folha` define prazos e serviços. `revisar` vazio = cadastro conferido |
 | `servicos` | Catálogo de obrigações | `regra_prazo` em JSON; `mes_competencia` preenchido = anual; `tipos_aplicaveis` |
 | `servico_etapas` | Checklist de cada serviço | `tipo_folha` preenchido = etapa específica (ex. doméstica no eSocial); `indica_entrega` marca a etapa de entrega |
@@ -46,7 +46,7 @@ feriados (calendário de dias úteis)
 | `solicitacao_etapas` | Checklist da solicitação | Copiado do modelo do tipo na criação; `indica_entrega` marca a etapa de entrega |
 | `solicitacao_modelo_etapas` | Modelo de checklist por tipo de solicitação | Carga em `database/seeds/solicitacao_etapas.sql` |
 | `historico` | Auditoria | Toda mudança de status, responsável, etapa, cadastro e competência. Alteração em massa nas Rotinas: `valor_novo` leva `em_massa: true` e `lote` (uuid do lote) em cada linha |
-| `onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP |
+| `onvio_solicitacoes` | Situação atual de cada solicitação no Onvio | Upsert por `onvio_id` pelo n8n; `lida*` preenchidos pelo DP. Índice em `ultimo_evento_em` (02/12/2026) para o sino (não vistos e `max` ao marcar como visto) |
 | `onvio_eventos` | Cada aviso recebido | `message_id` único (idempotência) |
 | `acessorias_sincronizacoes` | Cada execução da leitura do Acessórias (agendada ou manual) | `competencia` dia 1, sem FK (pode conferir mês que não existe no sistema). Manual exige `disparada_por`; `concluida`/`falhou` exigem `concluida_em`. No máximo uma `em_andamento` por competência (índice único parcial). `mensagem_erro` só técnica |
 | `acessorias_consultas` | Resultado da consulta de cada empresa na competência: `ok`, `sem_dados` ou `erro` | Único por (competência, empresa), upsert a cada sincronização. Sem linha = não consultada. `documento` só CPF/CNPJ sem máscara |

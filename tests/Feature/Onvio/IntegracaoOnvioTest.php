@@ -202,9 +202,9 @@ it('sino mostra os não conferidos', function () {
     app(Avisos::class)->conferir(FERIAS, $this->ana);
 
     Livewire::actingAs($this->ana)->test(SinoOnvio::class)
-        ->assertViewHas('total', 1)->assertSee('Admissão / Cadastro — KAPPA ALFA LTDA');
+        ->assertViewHas('naoConferidos', 1)->assertSee('Admissão / Cadastro — KAPPA ALFA LTDA');
     $this->actingAs($this->ana)->get(route('rotinas.atual'))->assertRedirect();   // layout renderiza com o sino
-    $this->actingAs($this->ana)->get(route('solicitacoes'))->assertOk()->assertSee('Avisos do Onvio não conferidos: 1');
+    $this->actingAs($this->ana)->get(route('solicitacoes'))->assertOk()->assertSee('Avisos do Onvio não conferidos (1)');
 });
 
 it('importa as Data tables do n8n reprocessando os eventos; mantém a conferência; rodar de novo não duplica', function () {
@@ -300,7 +300,7 @@ it('conferir na tela atualiza o sino do topo sem recarregar', function () {
     registrarOnvio(fixtureOnvio('ferias-cadastrada'));
     registrarOnvio(fixtureOnvio('cadastro-ambiguo'));
 
-    $sino = Livewire::actingAs($this->ana)->test(SinoOnvio::class)->assertViewHas('total', 2);
+    $sino = Livewire::actingAs($this->ana)->test(SinoOnvio::class)->assertViewHas('naoConferidos', 2);
 
     Livewire::actingAs($this->ana)->test(PendenciasOnvio::class)
         ->call('conferir', FERIAS)->assertDispatched('onvio-atualizado')
@@ -308,7 +308,7 @@ it('conferir na tela atualiza o sino do topo sem recarregar', function () {
         ->call('confirmarCliente')->assertDispatched('onvio-atualizado');
 
     // O evento chega ao sino (mesma página no navegador) e ele recalcula na hora.
-    $sino->dispatch('onvio-atualizado')->assertViewHas('total', 1)->assertDontSee('Férias');
+    $sino->dispatch('onvio-atualizado')->assertViewHas('naoConferidos', 1)->assertDontSee('Férias');
 });
 
 it('conferir com erro não avisa o sino', function () {
