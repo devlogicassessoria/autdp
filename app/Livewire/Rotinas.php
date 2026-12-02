@@ -10,6 +10,7 @@ use App\Domain\Rotinas\AplicarEmMassa;
 use App\Domain\Rotinas\AtualizarRegistro;
 use App\Domain\Rotinas\Indicadores;
 use App\Domain\Rotinas\MarcarEtapa;
+use App\Domain\Rotinas\MarcarRevisado;
 use App\Domain\Rotinas\RotinaException;
 use App\Domain\Rotinas\Visibilidade;
 use App\Livewire\Concerns\FiltrosEOrdenacao;
@@ -17,6 +18,7 @@ use App\Models\Competencia;
 use App\Models\Empresa;
 use App\Models\Historico;
 use App\Models\Registro;
+use App\Models\Servico;
 use App\Models\User;
 use App\Support\CampoFiltro;
 use App\Support\FiltrosAvancados;
@@ -126,6 +128,10 @@ class Rotinas extends Component
     #[Locked]
     public int $rodadaEtapas = 0;
 
+    /** Igual a $rodadaEtapas, para a caixa "Revisado" (02/12/2026). */
+    #[Locked]
+    public int $rodadaRevisado = 0;
+
     // ---- alteração em massa
     /** '' fora do modo · selecao · confirmacao · resultado */
     #[Locked]
@@ -170,9 +176,9 @@ class Rotinas extends Component
 
     public bool $massaSemEtapaEntrega = false;
 
-    /** @var array{empresas: list<array<string, mixed>>, semEntrega: list<array<string, mixed>>} */
+    /** @var array{empresas: list<array<string, mixed>>, semEntrega: list<array<string, mixed>>, semRevisado: list<array<string, mixed>>} */
     #[Locked]
-    public array $massaConfirmacao = ['empresas' => [], 'semEntrega' => []];
+    public array $massaConfirmacao = ['empresas' => [], 'semEntrega' => [], 'semRevisado' => []];
 
     /** @var array<string, mixed>|null */
     #[Locked]
@@ -315,6 +321,10 @@ class Rotinas extends Component
                 ->sortBy('razao_social')->values()->all(),
             'semEntrega' => $alteracao->status === 'concluida'
                 ? $aplicar->semEtapaEntrega(auth()->user(), $this->competenciaId, $alteracao->servico, array_keys($alteracao->versoes), $alteracao->etapas)
+                : [],
+            // Em revisão sem "Revisado" (02/12/2026): concluir recusa — avisa antes de aplicar.
+            'semRevisado' => $alteracao->status === 'concluida'
+                ? $aplicar->semRevisado(auth()->user(), $this->competenciaId, $alteracao->servico, array_keys($alteracao->versoes))
                 : [],
         ];
         $this->massaAssinatura = $alteracao->assinatura();
@@ -488,13 +498,34 @@ class Rotinas extends Component
         }
     }
 
+    /**
+     * Check "Revisado" da revisão interna (02/12/2026). Não recarrega o formulário (o que foi digitado continua).
+     * A versão não muda: marcar "Revisado" não altera updated_at (como as etapas).
+     */
+    public function marcarRevisado(bool $revisado, MarcarRevisado $marcar): void
+    {
+        $registro = $this->registro($this->registroId);
+        Gate::authorize('update', $registro);
+
+        try {
+            $mudou = $marcar->executar($registro->id, $revisado, auth()->user());
+            $this->erro = null;
+            $this->mensagem = $mudou ? ($revisado ? 'Marcada como revisada.' : '“Revisado” desmarcado.') : '“Revisado” já estava assim.';
+        } catch (RotinaException $e) {
+            $this->mensagem = null;
+            $this->erro = $e->getMessage();
+        } finally {
+            $this->rodadaRevisado++;
+        }
+    }
+
     /** Registro desta competência (nunca de outra, mesmo que o id venha do navegador). */
     private function registro(?int $id): Registro
     {
         abort_if($id === null, 404);
 
         return Registro::query()->where('competencia_id', $this->competenciaId)
-            ->with(['competencia', 'empresa', 'servico', 'responsavel'])
+            ->with(['competencia', 'empresa', 'servico', 'responsavel', 'revisadoPor'])
             ->findOrFail($id);
     }
 
@@ -769,6 +800,7 @@ class Rotinas extends Component
         return $base()
             ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->select('r.id', 'r.empresa_id', 'r.servico_codigo', 'r.status', 'r.prazo', 'r.tipo_folha', 'u.nome as responsavel')
+            ->selectRaw("(r.status = 'revisao_interna' AND r.revisado_em IS NOT NULL) AS revisado")
             ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
             ->selectRaw('(SELECT count(*) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
             ->selectRaw(Indicadores::aguardandoValidacaoSql().' AS aguardando_validacao', Indicadores::aguardandoValidacaoBindings())
@@ -866,6 +898,9 @@ class Rotinas extends Component
             'situacao' => Situacao::de($registro->prazo, $registro->status, $hoje),
             'etapas' => $etapas,
             'entregaPendente' => $etapas->first(fn ($e) => $e->indica_entrega && ! $e->concluida)?->descricao,
+            'entregaMarcada' => $etapas->first(fn ($e) => $e->indica_entrega && $e->concluida)?->descricao,
+            // Folha (02/12/2026): a revisão interna vem antes de "Enviada ao cliente".
+            'folha' => $registro->servico_codigo === Servico::FOLHA,
             'historico' => $historico,
             'podeEditar' => $podeEditar,
             'gerente' => $gerente,
@@ -875,6 +910,10 @@ class Rotinas extends Component
             'pedeMotivo' => $mudouStatus && ($this->status === 'suspensa' || $this->status === 'nao_aplicavel'
                 || in_array($this->statusOriginal, ['concluida', 'nao_aplicavel'], true)),
             'pedeConclusao' => $mudouStatus && $this->status === 'concluida',
+            // Check "Revisado" (02/12/2026): só com o status gravado em revisão; na concluída, só o registro de quem revisou.
+            'mostraRevisado' => $registro->status === Situacao::REVISAO_INTERNA,
+            'faltaRevisado' => $mudouStatus && $this->status === 'concluida'
+                && $registro->status === Situacao::REVISAO_INTERNA && $registro->revisado_em === null,
             'opcoesResponsavel' => $opcoesResponsavel,
         ];
     }
@@ -893,8 +932,10 @@ class Rotinas extends Component
             'status' => 'Status: '.Situacao::rotulo($anterior['status'] ?? '?').' → '.Situacao::rotulo($novo['status'] ?? '?')
                 .(isset($novo['data_conclusao']) ? ' (conclusão '.$data($novo['data_conclusao']).')' : '')
                 .(isset($novo['sem_etapa_entrega']) ? " — concluída sem a etapa “{$novo['sem_etapa_entrega']}”" : '')
-                .(isset($novo['motivo']) ? " — motivo: {$novo['motivo']}" : ''),
+                .(isset($novo['motivo']) ? " — motivo: {$novo['motivo']}" : '')
+                .(($novo['revisado'] ?? null) === false ? ' — “Revisado” desmarcado' : ''),
             'etapa' => 'Etapa “'.($novo['descricao'] ?? '?').'” '.(($novo['concluida'] ?? false) ? 'marcada' : 'desmarcada'),
+            'revisado' => ($novo['revisado'] ?? false) ? 'Revisão interna: marcada como revisada' : 'Revisão interna: “Revisado” desmarcado',
             'responsavel' => 'Responsável: '.($anterior['nome'] ?? 'ninguém').' → '.($novo['nome'] ?? 'ninguém'),
             'anotacoes' => implode(' e ', array_map(fn ($c) => $c === 'pendencias' ? 'Pendências' : 'Observações', $novo['campos'] ?? [])).' atualizadas',
             default => ucfirst(str_replace('_', ' ', $acao)),

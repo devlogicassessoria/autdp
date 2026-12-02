@@ -260,6 +260,11 @@
     .etapas label input { margin-top:2px; }
     .etapas small { display:block; margin-left:22px; font-size:11px; }
     .etapas.gravando { opacity:.6; cursor:progress; }
+    .revisado label.opcao { margin:0; font-size:13px; align-items:center; }
+    .revisado small { display:block; margin:2px 0 0 22px; font-size:11px; }
+    .revisado.gravando { opacity:.6; cursor:progress; }
+    .revisado-info { font-size:12px; margin:12px 0 0; }
+    .marca-revisado { color:#0e7490; font-weight:600; white-space:nowrap; }
     .gravando-aviso { font-size:11px; font-weight:400; color:var(--suave); margin-left:6px; }
     .historico li { padding:8px 0 8px 12px; border-left:2px solid var(--borda); margin-left:2px; font-size:13px; }
     .historico small { font-size:11px; }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Rotinas;
 
+use App\Domain\Prazos\Situacao;
 use App\Models\Competencia;
 use App\Models\Registro;
 use App\Models\User;
@@ -133,6 +134,30 @@ class AplicarEmMassa
             ->orderBy('e.razao_social')->orderBy('r.id')
             ->get(['r.id', 'e.codigo', 'e.razao_social', 'se.descricao as etapa'])
             ->map(fn ($l) => ['id' => (int) $l->id, 'codigo' => (string) $l->codigo, 'razao_social' => (string) $l->razao_social, 'etapa' => (string) $l->etapa])
+            ->all();
+    }
+
+    /**
+     * Atividades selecionadas (e visíveis ao usuário) em revisão interna sem "Revisado" (02/12/2026): concluir em massa
+     * as recusa. A tela lista na confirmação, antes de aplicar.
+     *
+     * @param  list<int>  $ids
+     * @return list<array{id: int, codigo: string, razao_social: string}>
+     */
+    public function semRevisado(User $usuario, int $competenciaId, string $servico, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Visibilidade::filtrar(DB::table('registros as r'), $usuario)
+            ->join('empresas as e', 'e.id', '=', 'r.empresa_id')
+            ->where('r.competencia_id', $competenciaId)->where('r.servico_codigo', $servico)
+            ->whereIn('r.id', $ids)
+            ->where('r.status', Situacao::REVISAO_INTERNA)->whereNull('r.revisado_em')
+            ->orderBy('e.razao_social')->orderBy('r.id')
+            ->get(['r.id', 'e.codigo', 'e.razao_social'])
+            ->map(fn ($l) => ['id' => (int) $l->id, 'codigo' => (string) $l->codigo, 'razao_social' => (string) $l->razao_social])
             ->all();
     }
 

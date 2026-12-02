@@ -3,6 +3,7 @@
 namespace App\Domain\Solicitacoes;
 
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Revisado;
 use App\Models\Historico;
 use App\Models\Solicitacao;
 use App\Models\User;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Gate;
  * Edita uma solicitação, com histórico (regras §3, §5 e decisões de 23/11/2026):
  * - documentação completa em X → prazo = 1º dia útil após X; enquanto incompleta, sem prazo e "aguardando documentação";
  * - revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026);
+ * - concluir a partir da revisão exige "Revisado" marcado, para todos; mudar de status limpa o "Revisado",
+ *   menos ao concluir (02/12/2026, ver Revisado);
  * - concluir exige confirmação de entrega e data; sem a etapa de entrega marcada, só gerente (2ª confirmação);
  * - desfazer conclusão: só gerente, com motivo; suspensa (inclusive "lançada por engano"): motivo. Nunca se exclui;
  * - responsável, empresa e data de recebimento: só gerente troca depois de criada; tipo não muda (etapas copiadas).
@@ -222,6 +225,20 @@ class AtualizarSolicitacao
             if ($pendente !== null) {
                 throw new SolicitacaoException("Marque a etapa “{$pendente->descricao}” antes de pôr em revisão interna.");
             }
+        }
+
+        if (($problema = Revisado::problemaAoConcluir($de, $para, $s->revisado_em)) !== null) {
+            throw new SolicitacaoException($problema);
+        }
+        if ($s->revisado_em !== null && ! Revisado::mantemAoMudar($para)) {
+            $campos['revisado_em'] = null;
+            $campos['revisado_por_id'] = null;
+            $anterior += [
+                'revisado' => true,
+                'revisado_por_id' => $s->revisado_por_id,
+                'revisado_em' => $s->revisado_em->toIso8601String(),
+            ];
+            $novo['revisado'] = false;
         }
 
         if ($para === 'concluida') {

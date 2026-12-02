@@ -24,6 +24,7 @@ class Registro extends Model
             'data_inicio' => 'date',
             'data_conclusao' => 'date',
             'entrega_confirmada' => 'boolean',
+            'revisado_em' => 'datetime',
         ];
     }
 
@@ -49,6 +50,16 @@ class Registro extends Model
     public function responsavel(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responsavel_id');
+    }
+
+    /**
+     * Quem marcou "Revisado" na revisão interna (02/12/2026).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function revisadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revisado_por_id');
     }
 
     /**

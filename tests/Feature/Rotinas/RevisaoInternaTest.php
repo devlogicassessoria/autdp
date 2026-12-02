@@ -7,6 +7,7 @@ use App\Domain\Rotinas\AlteracaoRegistro;
 use App\Domain\Rotinas\AplicarEmMassa;
 use App\Domain\Rotinas\AtualizarRegistro;
 use App\Domain\Rotinas\MarcarEtapa;
+use App\Domain\Rotinas\MarcarRevisado;
 use App\Domain\Rotinas\RotinaException;
 use App\Livewire\Painel;
 use App\Livewire\Rotinas;
@@ -119,6 +120,7 @@ it('data sugerida nunca antes do 1º dia da competência', function () {
     // Etapa marcada antes do início da competência (ex.: guia adiantada): a sugestão vai para 01/11.
     DB::table('registro_etapas')->where('registro_id', $r->id)->where('etapa_id', rvEtapaEntrega($r))
         ->update(['concluida_em' => '2026-10-28 15:00:00-03']);
+    app(MarcarRevisado::class)->executar($r->id, true, $this->ana);      // concluir da revisão exige "Revisado" (02/12/2026)
 
     Livewire::actingAs($this->ana)->test(Rotinas::class, ['competencia' => Competencia::sole()])
         ->call('abrir', $r->id)->assertSet('dataConclusao', '2026-11-01')
@@ -132,6 +134,7 @@ it('concluir a partir da revisão sugere a data da etapa de entrega e segue as r
     $this->travelTo('2026-11-24 15:00:00');
     rvMarcarEntrega($r, $this->ana);
     rvSalvar($r, $this->ana, ['status' => 'revisao_interna'], '2026-11-24');
+    app(MarcarRevisado::class)->executar($r->id, true, $this->gerente);  // concluir da revisão exige "Revisado" (02/12/2026)
     $this->travelTo('2026-11-26 09:00:00');
 
     Livewire::actingAs($this->ana)->test(Rotinas::class, ['competencia' => Competencia::sole()])

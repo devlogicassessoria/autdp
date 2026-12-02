@@ -24,6 +24,7 @@ class Solicitacao extends Model
             'prazo' => 'date',
             'entrega_confirmada' => 'boolean',
             'concluida_em' => 'date',
+            'revisado_em' => 'datetime',
         ];
     }
 
@@ -37,6 +38,16 @@ class Solicitacao extends Model
     public function responsavel(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responsavel_id');
+    }
+
+    /**
+     * Quem marcou "Revisado" na revisão interna (02/12/2026).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function revisadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revisado_por_id');
     }
 
     /** Documentação ainda incompleta: sem prazo (regras §5). */

@@ -10,6 +10,7 @@ use App\Domain\Solicitacoes\AtualizarSolicitacao;
 use App\Domain\Solicitacoes\Catalogo;
 use App\Domain\Solicitacoes\CriarSolicitacao;
 use App\Domain\Solicitacoes\MarcarEtapaSolicitacao;
+use App\Domain\Solicitacoes\MarcarRevisadoSolicitacao;
 use App\Domain\Solicitacoes\NovaSolicitacao;
 use App\Domain\Solicitacoes\Regras;
 use App\Domain\Solicitacoes\SolicitacaoException;
@@ -102,6 +103,10 @@ class Solicitacoes extends Component
     /** Muda a cada clique numa etapa (wire:key das caixas): a caixa sempre mostra o que está gravado. */
     #[Locked]
     public int $rodadaEtapas = 0;
+
+    /** Igual a $rodadaEtapas, para a caixa "Revisado" (02/12/2026). */
+    #[Locked]
+    public int $rodadaRevisado = 0;
 
     public function mount(): void
     {
@@ -298,6 +303,27 @@ class Solicitacoes extends Component
         }
     }
 
+    /**
+     * Check "Revisado" da revisão interna (02/12/2026). Não recarrega o formulário (o que foi digitado continua).
+     * A versão não muda: marcar "Revisado" não altera updated_at (como as etapas).
+     */
+    public function marcarRevisado(bool $revisado, MarcarRevisadoSolicitacao $marcar): void
+    {
+        abort_unless($this->modo === 'editar' && $this->solicitacaoId !== null, 400);
+        $s = Solicitacao::query()->findOrFail($this->solicitacaoId);
+        Gate::authorize('update', $s);
+        try {
+            $mudou = $marcar->executar($s->id, $revisado, auth()->user());
+            $this->erro = null;
+            $this->mensagem = $mudou ? ($revisado ? 'Marcada como revisada.' : '“Revisado” desmarcado.') : '“Revisado” já estava assim.';
+        } catch (SolicitacaoException $e) {
+            $this->mensagem = null;
+            $this->erro = $e->getMessage();
+        } finally {
+            $this->rodadaRevisado++;
+        }
+    }
+
     public function fecharPainel(): void
     {
         $this->reset(['modo', 'solicitacaoId', 'versao', 'statusOriginal', 'form', 'mensagem', 'erro', 'onvioOrigem']);
@@ -414,6 +440,7 @@ class Solicitacoes extends Component
             ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->select('r.id', 'r.tipo', 'r.funcionario_nome', 'r.titulo', 'r.canal', 'r.recebida_em', 'r.documentacao_completa',
                 'r.documentacao_completa_em', 'r.prazo', 'r.status', 'e.codigo', 'e.razao_social', 'u.nome as responsavel')
+            ->selectRaw("(r.status = 'revisao_interna' AND r.revisado_em IS NOT NULL) AS revisado")
             ->selectRaw('(SELECT count(*) FILTER (WHERE se.concluida) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_ok')
             ->selectRaw('(SELECT count(*) FROM solicitacao_etapas se WHERE se.solicitacao_id = r.id) AS etapas_total')
             ->tap(fn (Builder $q) => $this->ordenacao()->aplicar($q, $this->ordem,
@@ -549,7 +576,7 @@ class Solicitacoes extends Component
             ];
         }
 
-        $s = Solicitacao::query()->with(['empresa', 'responsavel'])->findOrFail($this->solicitacaoId);
+        $s = Solicitacao::query()->with(['empresa', 'responsavel', 'revisadoPor'])->findOrFail($this->solicitacaoId);
         $etapas = DB::table('solicitacao_etapas as se')->leftJoin('usuarios as u', 'u.id', '=', 'se.concluida_por')
             ->where('se.solicitacao_id', $s->id)->orderBy('se.ordem')
             ->get(['se.ordem', 'se.descricao', 'se.indica_entrega', 'se.concluida', 'se.concluida_em', 'u.nome as concluida_por']);
@@ -567,6 +594,10 @@ class Solicitacoes extends Component
             'etapasTravadas' => ! $podeEditar || ($s->status === 'concluida' && ! $gerente),
             'pedeMotivo' => $mudouStatus && (($this->form['status'] ?? '') === 'suspensa' || $this->statusOriginal === 'concluida'),
             'pedeConclusao' => $mudouStatus && ($this->form['status'] ?? '') === 'concluida',
+            // Check "Revisado" (02/12/2026): só com o status gravado em revisão; na concluída, só o registro de quem revisou.
+            'mostraRevisado' => $s->status === Situacao::REVISAO_INTERNA,
+            'faltaRevisado' => $mudouStatus && ($this->form['status'] ?? '') === 'concluida'
+                && $s->status === Situacao::REVISAO_INTERNA && $s->revisado_em === null,
             'recebeuIncompleta' => ! $s->documentacao_completa,
             // Empresa atual sempre entre as opções (mesmo inativa): sem ela o select mostraria outra como escolhida.
             'empresas' => $gerente ? $empresas->when($s->empresa_id && ! $empresas->contains('id', $s->empresa_id),
@@ -599,8 +630,10 @@ class Solicitacoes extends Component
             'status' => 'Status: '.Situacao::rotulo($anterior['status'] ?? '?').' → '.Situacao::rotulo($novo['status'] ?? '?')
                 .(isset($novo['concluida_em']) ? ' (conclusão '.$data($novo['concluida_em']).')' : '')
                 .(isset($novo['sem_etapa_entrega']) ? " — concluída sem a etapa “{$novo['sem_etapa_entrega']}”" : '')
-                .(isset($novo['motivo']) ? " — motivo: {$novo['motivo']}" : ''),
+                .(isset($novo['motivo']) ? " — motivo: {$novo['motivo']}" : '')
+                .(($novo['revisado'] ?? null) === false ? ' — “Revisado” desmarcado' : ''),
             'etapa' => 'Etapa “'.($novo['descricao'] ?? '?').'” '.(($novo['concluida'] ?? false) ? 'marcada' : 'desmarcada'),
+            'revisado' => ($novo['revisado'] ?? false) ? 'Revisão interna: marcada como revisada' : 'Revisão interna: “Revisado” desmarcado',
             'responsavel' => 'Responsável: '.($anterior['nome'] ?? 'ninguém').' → '.($novo['nome'] ?? 'ninguém'),
             'documentacao' => 'Documentação completa em '.$data($novo['documentacao_completa_em'] ?? null).' — prazo '.$data($novo['prazo'] ?? null),
             'cadastro' => 'Alterado: '.implode(', ', array_map(fn ($c) => $rotulos[$c] ?? $c, $novo['campos'] ?? [])),

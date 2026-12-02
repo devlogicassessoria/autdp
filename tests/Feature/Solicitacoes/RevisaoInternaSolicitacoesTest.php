@@ -4,6 +4,7 @@ use App\Domain\Solicitacoes\AlteracaoSolicitacao;
 use App\Domain\Solicitacoes\AtualizarSolicitacao;
 use App\Domain\Solicitacoes\CriarSolicitacao;
 use App\Domain\Solicitacoes\MarcarEtapaSolicitacao;
+use App\Domain\Solicitacoes\MarcarRevisadoSolicitacao;
 use App\Domain\Solicitacoes\NovaSolicitacao;
 use App\Domain\Solicitacoes\SolicitacaoException;
 use App\Livewire\Solicitacoes;
@@ -88,6 +89,7 @@ it('concluir a partir da revisão: data sugerida = data da etapa de entrega; reg
     $this->travelTo('2026-11-24 16:00:00');
     rsMarcarEntrega($s, $this->ana);
     rsEditar($s, $this->ana, ['status' => 'revisao_interna'], '2026-11-24');
+    app(MarcarRevisadoSolicitacao::class)->executar($s->id, true, $this->gerente);  // exige "Revisado" (02/12/2026)
     $this->travelTo('2026-11-26 09:00:00');
 
     Livewire::actingAs($this->ana)->test(Solicitacoes::class)
@@ -108,6 +110,7 @@ it('data sugerida nunca antes da documentação completa (nem do recebimento)', 
     rsMarcarEntrega($s, $this->ana);                                            // etapa em 23/11
     $this->travelTo('2026-11-26 09:00:00');
     rsEditar($s, $this->ana, ['status' => 'revisao_interna', 'documentacaoCompletaEm' => '2026-11-25'], '2026-11-26');
+    app(MarcarRevisadoSolicitacao::class)->executar($s->id, true, $this->ana);  // exige "Revisado" (02/12/2026)
 
     Livewire::actingAs($this->ana)->test(Solicitacoes::class)
         ->call('abrir', $s->id)

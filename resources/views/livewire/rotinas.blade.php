@@ -117,13 +117,14 @@
                                         @if ($c)
                                             <button type="button" wire:click="abrir({{ $c->id }})"
                                                 class="celula s-{{ $c->situacao }} {{ $c->destaque ? '' : 'apagada' }} {{ $registroId === $c->id ? 'selecionada' : '' }}"
-                                                title="{{ $s->nome }} — {{ Situacao::rotulo($c->situacao) }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
-                                                <span>{{ $curto[$c->situacao] ?? $c->situacao }}</span>
+                                                title="{{ $s->nome }} — {{ Situacao::rotulo($c->situacao) }}{{ $c->revisado ? ' (revisado)' : '' }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
+                                                <span>{{ $curto[$c->situacao] ?? $c->situacao }}@if ($c->revisado && $c->situacao === 'revisao_interna') @include('partes.marca-revisado', ['texto' => '✓'])@endif</span>
                                                 @if ($c->status !== 'nao_aplicavel')
                                                     <small>
                                                         {{ $c->prazo ? \Illuminate\Support\Carbon::parse($c->prazo)->format('d/m') : '' }}
                                                         @if ($c->etapas_total > 0) · {{ $c->etapas_ok }}/{{ $c->etapas_total }}@endif
                                                         @if ($c->aguardando_validacao) · <abbr title="Aguardando validação do cliente">val.</abbr>@endif
+                                                        @if ($c->revisado && $c->situacao !== 'revisao_interna') · @include('partes.marca-revisado', ['texto' => 'Revisão ✓'])@endif
                                                     </small>
                                                 @endif
                                             </button>
@@ -197,6 +198,13 @@
                 </ul>
             @endif
 
+            @if ($painel['mostraRevisado'])
+                @include('partes.check-revisado', ['item' => $r, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado,
+                    'dica' => $painel['folha'] && $painel['entregaPendente'] ? 'Na folha, marque “Revisado” antes de “'.$painel['entregaPendente'].'”.' : null])
+            @elseif ($r->status === 'concluida' && $r->revisado_em)
+                <p class="suave revisado-info">Revisão interna: revisado por {{ $r->revisadoPor?->nome ?? '—' }} em {{ $r->revisado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+            @endif
+
             <form wire:submit="salvar">
                 <fieldset @disabled($bloqueado)>
                     <h2>Situação</h2>
@@ -209,10 +217,17 @@
                     @if ($painel['statusTravado'])
                         <small class="suave">Só a gerência altera atividade {{ $statusOriginal === 'concluida' ? 'concluída' : 'não aplicável' }}.</small>
                     @endif
-                    @if ($status === 'revisao_interna' && $statusOriginal !== 'revisao_interna' && $painel['entregaPendente'])
-                        <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
+                    @if ($status === 'revisao_interna' && $statusOriginal !== 'revisao_interna')
+                        @if ($painel['folha'] && $painel['entregaMarcada'])
+                            <div class="aviso atencao">Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “{{ $painel['entregaMarcada'] }}” ou conclua direto.</div>
+                        @elseif (! $painel['folha'] && $painel['entregaPendente'])
+                            <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
+                        @endif
                     @endif
 
+                    @if ($painel['faltaRevisado'])
+                        <div class="aviso atencao">Marque “Revisado” antes de concluir.</div>
+                    @endif
                     @if ($painel['pedeConclusao'])
                         <div class="bloco">
                             <label for="dataConclusao">Data de conclusão</label>

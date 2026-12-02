@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Servico extends Model
 {
+    /** Fechamento da folha: na folha, a revisão interna vem antes de "Enviada ao cliente" (02/12/2026). */
+    public const FOLHA = 'folha';
+
     protected $table = 'servicos';
 
     protected $primaryKey = 'codigo';

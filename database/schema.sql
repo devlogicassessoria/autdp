@@ -126,9 +126,13 @@ CREATE TABLE registros (
     created_at           timestamptz NOT NULL DEFAULT now(),
     updated_at           timestamptz NOT NULL DEFAULT now(),
     tipo_folha           tipo_folha NOT NULL,             -- da empresa na abertura (congela prazo e etapas)
+    revisado_em          timestamptz,                     -- check "Revisado" da revisão interna (02/12/2026)
+    revisado_por_id      bigint REFERENCES usuarios(id),
     UNIQUE (competencia_id, empresa_id, servico_codigo),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND data_conclusao IS NOT NULL)),
-    CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(pendencias), '') <> '')
+    CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(pendencias), '') <> ''),
+    CONSTRAINT registros_revisado_completo CHECK ((revisado_em IS NULL) = (revisado_por_id IS NULL)),
+    CONSTRAINT registros_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida'))
 );
 CREATE INDEX ON registros (competencia_id, servico_codigo, status);
 CREATE INDEX ON registros (responsavel_id) WHERE status NOT IN ('concluida', 'nao_aplicavel', 'suspensa');
@@ -136,6 +140,7 @@ CREATE INDEX ON registros (prazo) WHERE status NOT IN ('concluida', 'nao_aplicav
 CREATE INDEX ON registros (empresa_id);
 CREATE INDEX ON registros (servico_codigo);
 CREATE INDEX ON registros (atualizado_por);
+CREATE INDEX registros_revisado_por_id_idx ON registros (revisado_por_id);
 
 CREATE TABLE registro_etapas (
     registro_id   bigint NOT NULL REFERENCES registros(id) ON DELETE CASCADE,
@@ -223,6 +228,8 @@ CREATE TABLE solicitacoes (
     criada_por                 bigint REFERENCES usuarios(id),
     created_at                 timestamptz NOT NULL DEFAULT now(),
     updated_at                 timestamptz NOT NULL DEFAULT now(),
+    revisado_em                timestamptz,                         -- check "Revisado" da revisão interna (02/12/2026)
+    revisado_por_id            bigint REFERENCES usuarios(id),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND concluida_em IS NOT NULL)),
     CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(documentacao_pendente), '') <> ''),
     CHECK (documentacao_completa OR documentacao_completa_em IS NOT NULL OR prazo IS NULL),  -- incompleta = sem prazo
@@ -231,12 +238,15 @@ CREATE TABLE solicitacoes (
     CONSTRAINT solicitacoes_sem_nao_aplicavel CHECK (status <> 'nao_aplicavel'),
     CONSTRAINT solicitacoes_conclusao_so_concluida CHECK (concluida_em IS NULL OR status = 'concluida'),
     CONSTRAINT solicitacoes_completa_sem_data CHECK (NOT (documentacao_completa AND documentacao_completa_em IS NOT NULL)),
-    CONSTRAINT solicitacoes_concluida_documentacao_completa CHECK (status <> 'concluida' OR documentacao_completa OR documentacao_completa_em IS NOT NULL)
+    CONSTRAINT solicitacoes_concluida_documentacao_completa CHECK (status <> 'concluida' OR documentacao_completa OR documentacao_completa_em IS NOT NULL),
+    CONSTRAINT solicitacoes_revisado_completo CHECK ((revisado_em IS NULL) = (revisado_por_id IS NULL)),
+    CONSTRAINT solicitacoes_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida'))
 );
 CREATE INDEX ON solicitacoes (status, prazo);
 CREATE INDEX ON solicitacoes (empresa_id);
 CREATE INDEX ON solicitacoes (responsavel_id);
 CREATE INDEX ON solicitacoes (criada_por);
+CREATE INDEX solicitacoes_revisado_por_id_idx ON solicitacoes (revisado_por_id);
 
 CREATE TABLE solicitacao_etapas (
     solicitacao_id bigint NOT NULL REFERENCES solicitacoes(id) ON DELETE CASCADE,

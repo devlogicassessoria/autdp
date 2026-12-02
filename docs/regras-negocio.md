@@ -11,6 +11,7 @@ Histórico de decisões:
 - 24/11/2026 — competência pode ser aberta **antes de o mês começar**: a do mês seguinte libera no **início da última semana do mês** (últimos 7 dias: em novembro, a partir de 24/11; em dezembro, a partir de 25/12), sempre a seguinte à última. Substitui o limite "até o mês corrente" de 23/11. A 2ª parcela do 13º (`d13b`, `i13b`, `f13b`) continua na competência 12.
 - 30/11/2026 — **visibilidade nas Rotinas**: colaborador vê e abre só as atividades de que é responsável ou de empresa de que é o analista; gerente e visualizador veem tudo. **Alteração em massa nas Rotinas** para gerente e colaborador (só no que vê), por serviço, com as mesmas regras da edição individual. Detalhes no §3.
 - 30/11/2026 — novo status **revisão interna** (`revisao_interna`), nas rotinas e nas solicitações: não é final, entrar nele exige a etapa de entrega marcada. **Filtro de situação com várias escolhas** nas Rotinas e nas Solicitações. Detalhes no §3.
+- 02/12/2026 — **check "Revisado" e revisão antes do envio na folha**: na revisão interna (rotinas e solicitações), concluir a partir dela exige "Revisado" marcado (quem e quando), para todos; na **folha**, a revisão interna vem **antes** de "Enviada ao cliente" (entrar em revisão não exige a etapa de entrega e é recusado com ela marcada; marcar a entrega em revisão exige "Revisado"). Demais serviços como antes. Prazos não mudam. Detalhes no §3, "Revisão interna", e no §5.
 - 02/12/2026 — **filtros avançados por condição** (igual, exceto, entre, em) e **ordenação por coluna** em Clientes, Solicitações, Pendências do Onvio e Rotinas. Detalhes no §3, "Filtros avançados e ordenação".
 
 ## 1. Serviços recorrentes (por empresa e competência)
@@ -52,7 +53,7 @@ A gerência pode excluir um serviço de uma empresa específica (`empresa_servic
 | `pendente` | Não iniciada |
 | `aguardando_documentacao` | Depende de documento/informação do cliente — exige texto em "pendências" |
 | `em_andamento` | Execução iniciada (grava data de início automaticamente) |
-| `revisao_interna` | Revisão interna antes de concluir — exige a etapa de entrega marcada. **Não é final** (conta como aberta/não concluída) |
+| `revisao_interna` | Revisão interna antes de concluir — exige a etapa de entrega marcada (na folha, ao contrário: é feita **antes** do envio ao cliente, 02/12/2026). Concluir a partir dela exige "Revisado" marcado. **Não é final** (conta como aberta/não concluída) |
 | `concluida` | **Entregue/transmitida** — exige confirmação e data de conclusão |
 | `suspensa` | Interrompida por motivo registrado |
 | `nao_aplicavel` | Serviço não se aplica à empresa |
@@ -73,10 +74,29 @@ Revisão interna (decisão de 30/11/2026):
 - Status `revisao_interna` ("Revisão interna"; no quadro, "Revisão"), nas atividades (Rotinas) e nas solicitações. Ordem: pendente, em andamento, aguardando documentação, revisão interna, concluída, suspensa, não aplicável.
 - **Não é status final:** com prazo < hoje conta como *em atraso*; fica nas contagens de abertas/não concluídas.
 - É opcional: concluir direto continua permitido.
-- Entrar em revisão **exige a etapa de entrega marcada** (`indica_entrega`) — para todos, inclusive gerente (não há segunda confirmação). Nas solicitações também exige a documentação completa. A mensagem diz o nome da etapa.
-- Concluir a partir da revisão segue as regras de conclusão (data + confirmação de entrega). Ao escolher "concluída" estando em revisão, a tela sugere como data de conclusão a data em que a etapa de entrega foi marcada (editável); nos outros casos, o padrão continua (hoje).
+- Entrar em revisão **exige a etapa de entrega marcada** (`indica_entrega`) — para todos, inclusive gerente (não há segunda confirmação). Nas solicitações também exige a documentação completa. A mensagem diz o nome da etapa. **Exceção da folha** (02/12/2026, abaixo).
+- Concluir a partir da revisão segue as regras de conclusão (data + confirmação de entrega) **e exige "Revisado" marcado** (02/12/2026, abaixo). Ao escolher "concluída" estando em revisão, a tela sugere como data de conclusão a data em que a etapa de entrega foi marcada (editável); nos outros casos, o padrão continua (hoje).
 - Vale também na alteração em massa, com as mesmas regras por atividade (sem a etapa de entrega, depois das etapas do lote → atividade recusada).
-- Nada mais muda: visibilidade, demais regras, sem bloqueio de mesmo usuário, sem motivo obrigatório ao devolver, sem marcador extra; no Excel só aparece o rótulo.
+- Nada mais muda: visibilidade, demais regras, sem bloqueio de mesmo usuário, sem motivo obrigatório ao devolver; no Excel só aparece o rótulo.
+
+Check "Revisado" (decisão de 02/12/2026), nas atividades (Rotinas) e nas solicitações:
+- Caixa "Revisado" no painel de edição, só quando o **status gravado** é revisão interna. Grava quem marcou e quando (`revisado_por_id`, `revisado_em`); desmarcar limpa. Marcar e desmarcar geram linha no histórico.
+- Quem: quem pode editar a atividade/solicitação (gerente e colaborador; colaborador só na carteira dele nas Rotinas; visualizador não; competência fechada não). Sem restrição de "outra pessoa" (quem fez pode revisar).
+- **Concluir a partir da revisão exige "Revisado" marcado** — todos os serviços e solicitações, inclusive a gerência (que pode ela mesma marcar). Mensagem: "Marque “Revisado” antes de concluir." Concluir direto de outro status (sem passar pela revisão) continua permitido.
+- Ao **entrar** em revisão (vindo de outro status) o "Revisado" começa desmarcado (revisão nova). Ao **sair** da revisão para outro status (devolver, suspender etc.) é limpo. Ao **concluir**, fica gravado (o painel da concluída mostra quem revisou e quando); desfazer a conclusão limpa.
+- **Devolver** (revisão → outro status não final: pendente, em andamento, aguardando documentação) limpa o "Revisado" (o histórico guarda quem tinha revisado e quando). Depois de devolvida, a atividade/solicitação pode ser **concluída direto**, sem voltar à revisão (a revisão é opcional); se voltar à revisão, é uma revisão nova e precisa de "Revisado" de novo.
+- Marcar/desmarcar "Revisado" não conta como edição concorrente: não invalida o formulário aberto por outra pessoa (como as etapas); a conclusão confere o "Revisado" gravado na hora de salvar.
+- Alteração em massa com status "concluída": a confirmação lista as atividades em revisão sem "Revisado", que serão recusadas.
+- Na tela: "Revisado por Fulano em dd/mm/aaaa hh:mm" ao lado da caixa; no quadro das Rotinas e na lista das Solicitações, marca discreta "✓" ("Revisão ✓" quando a célula mostra *em atraso*), com a dica "Revisão interna — revisado". Atualiza sem recarregar.
+- Atividades e solicitações que já estavam em revisão em 02/12/2026 ficam sem "Revisado": é preciso marcar antes de concluir.
+- Alteração em massa: não marca "Revisado"; concluir em massa uma atividade em revisão sem "Revisado" → atividade recusada.
+
+Folha — revisão antes do envio ao cliente (decisão de 02/12/2026; só o serviço `folha`, nas Rotinas):
+- Entrar em revisão interna **não exige** a etapa de entrega ("Enviada ao cliente"); ao contrário, **é recusado se ela já estiver marcada**: "Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “Enviada ao cliente” ou conclua direto."
+- Em revisão sem "Revisado", **marcar a etapa de entrega é recusado**: "Marque “Revisado” antes de “Enviada ao cliente”." Com "Revisado" marcado, marca a etapa e conclui (regras de conclusão normais: confirmação + data; sem a etapa de entrega, só a gerência, com segunda confirmação).
+- Sugestão de data de conclusão vinda da revisão: igual (data em que a etapa de entrega foi marcada).
+- Os demais serviços (FGTS, INSS, DCTFWeb, 13º…) continuam exigindo a etapa de entrega para entrar em revisão.
+- Na alteração em massa, por atividade: folha entrando em revisão com a entrega marcada (depois das etapas do lote) → recusada; marcar a entrega em folha em revisão sem "Revisado" → recusada.
 
 Filtro de situação (decisão de 30/11/2026), nas Rotinas e nas Solicitações:
 - Várias escolhas: **OU** entre as situações marcadas, **E** com os outros filtros. Nenhuma marcada = todas (nas Solicitações o padrão continua "em aberto").
@@ -155,7 +175,7 @@ Etapas:
 A etapa de entrega de cada tipo é a que tem "enviado(s) ao cliente" (`indica_entrega` em `solicitacao_modelo_etapas`).
 
 Acompanhamento (decisões de 23/11/2026):
-- Status como §3, sem `nao_aplicavel`; revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026). Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
+- Status como §3, sem `nao_aplicavel`; revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026); concluir a partir da revisão exige "Revisado" marcado (02/12/2026, §3). Concluir exige confirmar a entrega e a data (não antes do recebimento, não futura); sem a etapa de entrega marcada, só gerente conclui, com segunda confirmação. Desfazer conclusão: só gerente, com motivo.
 - Nunca excluir: lançamento errado ou desistência do cliente → `suspensa` com motivo (sai das contagens de atraso).
 - Documentação incompleta: sem prazo e `aguardando_documentacao` (com o que falta). Ao informar a data em que ficou completa, o prazo passa a ser o 1º dia útil seguinte. Não conclui com documentação incompleta.
 - Responsável: o padrão acima, ou outro escolhido por quem lança; depois de criada, só gerente troca. Empresa e data de recebimento também só gerente altera depois de criada; o tipo não muda.

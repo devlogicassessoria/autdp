@@ -1,6 +1,7 @@
 @php
     use App\Domain\Prazos\Situacao;
     use App\Domain\Rotinas\AlteracaoEmMassa;
+    use App\Models\Servico;
     $modos = [AlteracaoEmMassa::NAO_ALTERAR => 'Não alterar', AlteracaoEmMassa::ACRESCENTAR => 'Acrescentar ao texto atual', AlteracaoEmMassa::SUBSTITUIR => 'Substituir o texto atual (vazio apaga)'];
     $acoesEtapa = collect($massaEtapas)->filter(fn ($a) => in_array($a, ['marcar', 'desmarcar'], true));
     $descricaoEtapa = $massa['grupos']->flatten(1)->keyBy('id');
@@ -66,6 +67,7 @@
                             <label for="massaDataConclusao">Data de conclusão (vale para todas)</label>
                             <input id="massaDataConclusao" type="date" wire:model="massaDataConclusao" max="{{ now()->toDateString() }}">
                             <label class="opcao"><input type="checkbox" wire:model="massaEntregaConfirmada"> Confirmo que a entrega/transmissão foi feita em todas as empresas marcadas</label>
+                            <small class="suave">Atividade em revisão interna sem “Revisado” marcado é recusada.</small>
                         </div>
                     @endif
                     @if ($massaStatus === 'suspensa')
@@ -73,7 +75,9 @@
                         <input id="massaMotivo" type="text" wire:model="massaMotivo" maxlength="2000">
                     @endif
                     @if ($massaStatus === 'revisao_interna')
-                        <small class="suave">Atividade sem a etapa de entrega marcada (depois das etapas do lote) é recusada.</small>
+                        <small class="suave">{{ $massaServico === Servico::FOLHA
+                            ? 'Na folha, a revisão vem antes do envio: atividade com a etapa de entrega marcada (depois das etapas do lote) é recusada.'
+                            : 'Atividade sem a etapa de entrega marcada (depois das etapas do lote) é recusada.' }}</small>
                     @endif
                     @if ($massaStatus === 'aguardando_documentacao')
                         <small class="suave">Atividade que ficar sem pendências é recusada: preencha Pendências abaixo, se precisar.</small>
@@ -122,7 +126,7 @@
         @endif
 
     @elseif ($massaPasso === 'confirmacao')
-        @php $empresasLote = $massaConfirmacao['empresas']; $semEntrega = $massaConfirmacao['semEntrega']; @endphp
+        @php $empresasLote = $massaConfirmacao['empresas']; $semEntrega = $massaConfirmacao['semEntrega']; $semRevisado = $massaConfirmacao['semRevisado'] ?? []; @endphp
         <p><strong>{{ count($empresasLote) }} atividade(s)</strong> de <strong>{{ $massa['nomeServico'] }}</strong> — competência {{ $competencia->rotulo() }}.</p>
         <ul class="resumo-massa">
             @if ($massaStatus !== '')
@@ -156,6 +160,13 @@
                     @foreach ($semEntrega as $l){{ $l['codigo'] }} ({{ $l['etapa'] }}){{ $loop->last ? '.' : ', ' }}@endforeach
                 </div>
             @endif
+        @endif
+
+        @if ($semRevisado !== [])
+            <div class="aviso atencao">
+                {{ count($semRevisado) }} atividade(s) em revisão interna sem “Revisado” marcado serão recusadas (marque “Revisado” antes de concluir):
+                @foreach ($semRevisado as $l){{ $l['codigo'] }}{{ $loop->last ? '.' : ', ' }}@endforeach
+            </div>
         @endif
 
         <h3>Empresas</h3>

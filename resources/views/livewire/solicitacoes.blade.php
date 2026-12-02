@@ -83,7 +83,7 @@
                                 <td class="{{ $s->situacao === 'em_atraso' ? 'atraso' : '' }}">{{ $data($s->prazo) }}</td>
                                 <td>{{ $s->responsavel ?? 'Sem responsável' }}</td>
                                 <td class="num">{{ $s->etapas_ok }}/{{ $s->etapas_total }}</td>
-                                <td><span class="selo s-{{ $s->situacao }}">{{ Situacao::rotulo($s->situacao) }}</span></td>
+                                <td><span class="selo s-{{ $s->situacao }}">{{ Situacao::rotulo($s->situacao) }}</span>@if ($s->revisado) @include('partes.marca-revisado', ['texto' => $s->situacao === 'revisao_interna' ? '✓' : 'Revisão ✓'])@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -200,6 +200,12 @@
                 @endforeach
             </ul>
 
+            @if ($painel['mostraRevisado'])
+                @include('partes.check-revisado', ['item' => $s, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado, 'dica' => null])
+            @elseif ($s->status === 'concluida' && $s->revisado_em)
+                <p class="suave revisado-info">Revisão interna: revisado por {{ $s->revisadoPor?->nome ?? '—' }} em {{ $s->revisado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+            @endif
+
             <form wire:submit="salvar">
                 <fieldset @disabled($bloqueado)>
                     <h2>Situação</h2>
@@ -212,6 +218,9 @@
                         <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
                     @endif
 
+                    @if ($painel['faltaRevisado'])
+                        <div class="aviso atencao">Marque “Revisado” antes de concluir.</div>
+                    @endif
                     @if ($painel['pedeConclusao'])
                         <div class="bloco">
                             <label for="e-conc">Data de conclusão</label>

@@ -2,9 +2,11 @@
 
 namespace App\Domain\Rotinas;
 
+use App\Domain\Prazos\Situacao;
 use App\Models\Competencia;
 use App\Models\Historico;
 use App\Models\Registro;
+use App\Models\Servico;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
  * Marca ou desmarca uma etapa do checklist de uma atividade, com quem/quando e histórico.
  * Recebe o valor desejado (não "inverte"), para clique repetido ou tela desatualizada não desfazer o que outra pessoa fez.
  * Atividade concluída: só a gerência mexe nas etapas (desfazer conclusão também é só dela).
+ * Folha em revisão interna sem "Revisado": a etapa de entrega não pode ser marcada (02/12/2026; a revisão vem antes do envio).
  */
 class MarcarEtapa
 {
@@ -41,12 +44,16 @@ class MarcarEtapa
                 ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
                 ->where('re.registro_id', $registroId)
                 ->where('re.etapa_id', $etapaId)
-                ->first(['re.concluida', 'se.descricao']);
+                ->first(['re.concluida', 'se.descricao', 'se.indica_entrega']);
             if ($etapa === null) {
                 throw new RotinaException('Etapa não encontrada nesta atividade.');
             }
             if ((bool) $etapa->concluida === $concluida) {
                 return false;
+            }
+            if ($concluida && $etapa->indica_entrega && $registro->servico_codigo === Servico::FOLHA
+                && $registro->status === Situacao::REVISAO_INTERNA && $registro->revisado_em === null) {
+                throw new RotinaException("Marque “Revisado” antes de “{$etapa->descricao}”.");
             }
 
             DB::table('registro_etapas')

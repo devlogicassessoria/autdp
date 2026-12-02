@@ -7,10 +7,12 @@ use App\Domain\Prazos\CalculadoraPrazo;
 use App\Domain\Prazos\CalendarioUtil;
 use App\Domain\Prazos\Data;
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Revisado;
 use App\Models\Competencia;
 use App\Models\Feriado;
 use App\Models\Historico;
 use App\Models\Registro;
+use App\Models\Servico;
 use App\Models\User;
 use App\Support\TextoLivre;
 use Illuminate\Support\Carbon;
@@ -23,7 +25,10 @@ use InvalidArgumentException;
  *
  * Regras (docs/regras-negocio.md §3 e decisões de 23/11/2026):
  * - em andamento grava a data de início; aguardando documentação exige pendências; suspensa exige motivo;
- * - revisão interna exige a etapa de entrega marcada, para todos (30/11/2026);
+ * - revisão interna exige a etapa de entrega marcada, para todos (30/11/2026) — menos na folha, em que a revisão vem
+ *   antes de "Enviada ao cliente" e é recusada com a entrega já marcada (02/12/2026);
+ * - concluir a partir da revisão exige "Revisado" marcado, para todos; mudar de status limpa o "Revisado",
+ *   menos ao concluir (02/12/2026, ver Revisado);
  * - concluída exige confirmação de entrega/transmissão e data; sem a etapa de entrega marcada,
  *   só o gerente conclui, com segunda confirmação;
  * - "não aplicável" (marcar ou desfazer), desfazer conclusão e trocar responsável: só gerente;
@@ -150,7 +155,23 @@ class AtualizarRegistro
         }
 
         if ($para === Situacao::REVISAO_INTERNA) {
-            $this->exigirEntregaParaRevisao($registro);
+            $registro->servico_codigo === Servico::FOLHA
+                ? $this->recusarFolhaJaEnviada($registro)
+                : $this->exigirEntregaParaRevisao($registro);
+        }
+
+        if (($problema = Revisado::problemaAoConcluir($de, $para, $registro->revisado_em)) !== null) {
+            throw new RotinaException($problema);
+        }
+        if ($registro->revisado_em !== null && ! Revisado::mantemAoMudar($para)) {
+            $campos['revisado_em'] = null;
+            $campos['revisado_por_id'] = null;
+            $anterior += [
+                'revisado' => true,
+                'revisado_por_id' => $registro->revisado_por_id,
+                'revisado_em' => $registro->revisado_em->toIso8601String(),
+            ];
+            $novo['revisado'] = false;
         }
 
         if ($para === 'concluida') {
@@ -217,6 +238,25 @@ class AtualizarRegistro
         $pendente = $entregas->first(fn ($e) => ! $e->concluida);
         if ($pendente !== null) {
             throw new RotinaException("Marque a etapa “{$pendente->descricao}” antes de pôr em revisão interna.");
+        }
+    }
+
+    /**
+     * Folha (02/12/2026): a revisão interna é feita antes do envio ao cliente — com a etapa de entrega já marcada,
+     * não entra em revisão (desmarca a etapa ou conclui direto).
+     */
+    private function recusarFolhaJaEnviada(Registro $registro): void
+    {
+        $enviada = DB::table('registro_etapas as re')
+            ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
+            ->where('re.registro_id', $registro->id)
+            ->where('se.indica_entrega', true)
+            ->where('re.concluida', true)
+            ->orderBy('se.ordem')
+            ->value('se.descricao');
+
+        if ($enviada !== null) {
+            throw new RotinaException("Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “{$enviada}” ou conclua direto.");
         }
     }
 
