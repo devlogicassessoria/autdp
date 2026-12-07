@@ -66,8 +66,20 @@ CREATE TABLE servicos (
     mes_competencia  smallint CHECK (mes_competencia BETWEEN 1 AND 12), -- null = mensal
     regra_prazo      jsonb NOT NULL,                    -- interpretada por App\Domain\Prazos
     ordem            smallint NOT NULL,
-    tipos_aplicaveis tipo_folha[] NOT NULL
+    tipos_aplicaveis tipo_folha[] NOT NULL,
+    grupo            varchar(40) NOT NULL DEFAULT 'Outros' -- agrupa na tela de visibilidade: Folha, Guias, 13º salário
 );
+
+-- Visibilidade por usuário × serviço nas Rotinas (07/12/2026, regras §3). Sem linha = padrão do papel
+-- (gerente e visualizador: todas; colaborador: carteira). Gerente sempre vê tudo.
+CREATE TABLE usuario_visibilidade (
+    usuario_id      bigint NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    servico_codigo  varchar(10) NOT NULL REFERENCES servicos(codigo),
+    escopo          varchar(10) NOT NULL CHECK (escopo IN ('todas', 'carteira', 'nenhuma')),
+    atualizado_em   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (usuario_id, servico_codigo)
+);
+CREATE INDEX ON usuario_visibilidade (servico_codigo);
 
 CREATE TABLE servico_etapas (
     id              bigserial PRIMARY KEY,
@@ -272,7 +284,7 @@ CREATE TABLE solicitacao_modelo_etapas (
 -- ---------------------------------------------------------------- auditoria
 CREATE TABLE historico (
     id              bigserial PRIMARY KEY,
-    entidade        varchar(40) NOT NULL,    -- registro, solicitacao, empresa, competencia, feriado
+    entidade        varchar(40) NOT NULL,    -- registro, solicitacao, empresa, competencia, feriado, usuario
     entidade_id     bigint NOT NULL,
     acao            varchar(40) NOT NULL,    -- status, responsavel, etapa, cadastro, abertura, fechamento...
     valor_anterior  jsonb,

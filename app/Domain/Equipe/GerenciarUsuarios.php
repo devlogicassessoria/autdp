@@ -2,6 +2,7 @@
 
 namespace App\Domain\Equipe;
 
+use App\Domain\Rotinas\Visibilidade;
 use App\Models\Historico;
 use App\Models\User;
 use DomainException;
@@ -78,6 +79,7 @@ class GerenciarUsuarios
             Historico::registrar('usuario', $u->id, 'cadastro',
                 array_map(fn ($m) => $m[0], $mudou), array_map(fn ($m) => $m[1], $mudou), $autor?->id);
         });
+        Visibilidade::esquecer($u);   // o padrão de visibilidade depende do papel
 
         return $mudou;
     }

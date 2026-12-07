@@ -134,6 +134,8 @@
                                                     </small>
                                                 @endif
                                             </button>
+                                        @elseif (isset($ocultas[$chave]))
+                                            <span class="celula s-nao_aplicavel sem-registro" title="Atividade fora da sua carteira">Fora da carteira</span>
                                         @else
                                             <span class="celula s-nao_aplicavel sem-registro" title="Sem atividade nesta competência">Não aplicável</span>
                                         @endif

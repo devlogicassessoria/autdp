@@ -33,7 +33,7 @@ function feriadosDaCarga(): array
 function catalogoDaCarga(): array
 {
     $sql = file_get_contents(__DIR__.'/../database/seeds/servicos.sql');
-    preg_match_all("/^\('(\w+)','[^']*','[^']*',\s*(NULL|\d+)\s*,\s*'(\{.*?\})'\s*,\s*\d+\s*,\s*'\{([a-z_,]+)\}'\)/ms", $sql, $m, PREG_SET_ORDER);
+    preg_match_all("/^\('(\w+)','[^']*','[^']*',\s*(NULL|\d+)\s*,\s*'(\{.*?\})'\s*,\s*\d+\s*,\s*'\{([a-z_,]+)\}'(?:\s*,\s*'[^']*')?\)/ms", $sql, $m, PREG_SET_ORDER);
 
     $catalogo = [];
     foreach ($m as [, $codigo, $mes, $json, $tipos]) {

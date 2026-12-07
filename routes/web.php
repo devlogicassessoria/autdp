@@ -10,6 +10,7 @@ use App\Livewire\Clientes;
 use App\Livewire\Competencias;
 use App\Livewire\ConferenciaAcessorias;
 use App\Livewire\Cronograma;
+use App\Livewire\Equipe;
 use App\Livewire\Painel;
 use App\Livewire\PendenciasOnvio;
 use App\Livewire\Rotinas;
@@ -31,6 +32,7 @@ Route::middleware(['auth', UsuarioAtivo::class, ExigirTrocaDeSenha::class])->gro
     Route::livewire('/onvio', PendenciasOnvio::class)->name('onvio');
     Route::livewire('/acessorias', ConferenciaAcessorias::class)->name('acessorias');
     Route::livewire('/clientes', Clientes::class)->name('clientes');
+    Route::livewire('/equipe', Equipe::class)->name('equipe');
     Route::livewire('/competencias/{competencia}/rotinas', Rotinas::class)->whereNumber('competencia')->name('rotinas');
 
     Route::livewire('/competencias/{competencia}/painel', Painel::class)->whereNumber('competencia')->name('painel');

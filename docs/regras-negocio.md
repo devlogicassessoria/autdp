@@ -128,6 +128,14 @@ Visibilidade nas Rotinas (decisão de 30/11/2026):
 - Painel, Cronograma e Conferência com o Acessórias continuam mostrando tudo; o link "abrir em Rotinas" de atividade fora da carteira do colaborador aparece como texto, sem link, com a dica "fora da sua carteira". *A confirmar pela coordenação.*
 - Exportação Excel do colaborador continua com a competência inteira (§6). *A confirmar pela coordenação.*
 
+Visibilidade por usuário e serviço (decisão de 07/12/2026, pedida pela coordenação):
+- A gerência define, na tela **Equipe**, o que cada pessoa vê de **cada serviço** nas Rotinas, **independente do cargo**: **Todas as rotinas**, **Só as da carteira dele** (a regra de 30/11 acima: responsável ou analista da empresa) ou **Não vê** (a coluna do serviço some do quadro). Os serviços aparecem agrupados (Folha; Guias: FGTS, INSS, DCTFWeb; 13º salário), com atalho para aplicar a mesma opção ao grupo inteiro.
+- Sem configuração vale o **padrão do cargo**: colaborador "carteira"; visualizador "todas". O **gerente vê sempre tudo** e não pode ser restringido.
+- Ver não dá permissão de alterar: quem edita continua sendo definido pelo cargo (visualizador só lê, mesmo vendo todas).
+- A mesma condição vale no servidor nas Rotinas: abrir, salvar, marcar etapa, alteração em massa, totais e filtros; e nos links "abrir em Rotinas" das outras telas. Painel, Cronograma, Conferência com o Acessórias e exportação Excel continuam mostrando tudo, inclusive o serviço marcado como "Não vê". *A confirmar pela coordenação.*
+- No quadro, célula de atividade que existe mas a pessoa não vê aparece como "Fora da carteira"; "Não aplicável" só quando não há atividade daquele serviço na competência (ou o status gravado é não aplicável).
+- Cada alteração gera linha no histórico (entidade `usuario`, ação `visibilidade`), com o antes e o depois por serviço.
+
 Alteração em massa nas Rotinas (decisão de 30/11/2026):
 - **Quem:** gerente e colaborador, só nas atividades que vê; visualizador não. Só em competência aberta (o botão nem aparece em competência fechada).
 - **Fluxo:** modo "Alterar em massa" → escolher o **serviço** (obrigatório) → marcar as empresas (atividades visíveis daquele serviço, respeitando os filtros da tela; "marcar todas do filtro") → formulário: status (opcional), etapas a marcar/desmarcar (opcional; agrupadas por tipo de folha quando o serviço tem etapas específicas por tipo, §4), pendências e observações (cada uma: **não alterar** [padrão], **acrescentar** ou **substituir**) e, se o status for concluída, uma data de conclusão e um "confirmo a entrega" únicos para o lote. Antes de aplicar, tela de confirmação com código e razão social das empresas e a quantidade. *Opções acrescentar/substituir: a confirmar pela coordenação.*

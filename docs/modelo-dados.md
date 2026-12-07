@@ -13,6 +13,7 @@ O código **não** qualifica nomes com schema: a conexão usa `search_path = <DB
 ## Visão geral
 
 ```
+usuarios ──< usuario_visibilidade >── servicos
 usuarios ──< empresas (analista_id — o analista faz todas as obrigações, inclusive rescisões; desde 24/11/2026 não há responsável separado)
 servicos ──< servico_etapas
 empresas ──< empresa_servico_excecoes >── servicos
@@ -35,7 +36,8 @@ feriados (calendário de dias úteis)
 |---|---|---|
 | `usuarios` | Login, papel (gerente/colaborador/visualizador) e quem aparece como analista | Autenticação do Laravel aponta para cá. `onvio_visto_em` (30/11/2026): até que evento do Onvio a pessoa já viu (abrir a tela do Onvio ou clicar no sino); o número do sino conta só `onvio_solicitacoes.ultimo_evento_em` depois disso. Por usuário, independente da conferência (`lida`). Null = começa no 1º acesso |
 | `empresas` | Carteira do DP | `codigo` = código Domínio, ou D01..Dnn para domésticas (`codigo_dominio = false`). `tipo_folha` define prazos e serviços. `revisar` vazio = cadastro conferido |
-| `servicos` | Catálogo de obrigações | `regra_prazo` em JSON; `mes_competencia` preenchido = anual; `tipos_aplicaveis` |
+| `servicos` | Catálogo de obrigações | `regra_prazo` em JSON; `mes_competencia` preenchido = anual; `tipos_aplicaveis`; `grupo` (07/12/2026): Folha, Guias ou 13º salário, para agrupar a tela de visibilidade |
+| `usuario_visibilidade` | O que cada usuário vê de cada serviço nas Rotinas (07/12/2026) | `escopo`: `todas`, `carteira` (responsável ou analista da empresa) ou `nenhuma`. Sem linha = padrão do papel (gerente e visualizador: todas; colaborador: carteira). Gerente sempre vê tudo. Definido pela gerência na tela Equipe; cada alteração gera linha em `historico` (entidade `usuario`, ação `visibilidade`) |
 | `servico_etapas` | Checklist de cada serviço | `tipo_folha` preenchido = etapa específica (ex. doméstica no eSocial); `indica_entrega` marca a etapa de entrega |
 | `empresa_servico_excecoes` | Serviço que não se aplica a uma empresa específica | Decisão da gerência, com motivo |
 | `feriados` | Dias não úteis | Mantida pela gerência; base de todo cálculo de prazo |

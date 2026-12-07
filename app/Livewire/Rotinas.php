@@ -650,6 +650,13 @@ class Rotinas extends Component
             ->get(['e.id', 'e.codigo', 'e.razao_social', 'an.nome as analista_nome']);
 
         $celulas = $this->celulas($competencia, $empresas->pluck('id')->all(), $hoje);
+        // Atividades que existem mas o usuário não vê: a célula diz "fora da sua carteira", nunca "Não aplicável".
+        $ocultas = $empresas->isEmpty() ? [] : DB::table('registros as r')
+            ->where('r.competencia_id', $competencia->id)->whereIn('r.empresa_id', $empresas->pluck('id'))
+            ->whereIn('r.servico_codigo', $servicos->pluck('codigo'))
+            ->get(['r.empresa_id', 'r.servico_codigo'])
+            ->map(fn ($r) => "{$r->empresa_id}|{$r->servico_codigo}")
+            ->reject(fn ($k) => $celulas->has($k))->flip()->all();
         $podeMassa = Gate::allows('alterarEmMassa', [Registro::class, $competencia]);
         if ($this->massaPasso !== '' && ! $podeMassa) {
             $this->sairMassa();   // competência fechada por outra pessoa enquanto a tela estava aberta
@@ -661,6 +668,7 @@ class Rotinas extends Component
             'servicos' => $servicos,
             'empresas' => $empresas,
             'celulas' => $celulas,
+            'ocultas' => $ocultas,
             'totalEmpresas' => $totalEmpresas,
             'paginaAtual' => $pagina,
             'paginas' => $paginas,
@@ -676,10 +684,11 @@ class Rotinas extends Component
 
     // ---------------------------------------------------------------- filtros avançados e ordenação
 
-    /** @return Collection<int, object> serviços com atividades nesta competência, na ordem do quadro */
+    /** @return Collection<int, object> serviços com atividades nesta competência que o usuário vê, na ordem do quadro */
     private function servicos(): Collection
     {
         return $this->servicosCache ??= DB::table('servicos as s')
+            ->whereIn('s.codigo', Visibilidade::servicosVisiveis(auth()->user()))
             ->whereExists(fn (Builder $q) => $q->from('registros as r')
                 ->whereColumn('r.servico_codigo', 's.codigo')->where('r.competencia_id', $this->competenciaId))
             ->orderBy('s.ordem')->get(['s.codigo', 's.nome', 's.nome_curto']);

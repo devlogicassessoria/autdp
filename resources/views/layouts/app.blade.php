@@ -11,6 +11,9 @@
         ['Clientes', 'clientes', 'clientes'],
         ['Competências', 'competencias', 'competencias'],
     ];
+    if ($usuario?->ativo && $usuario->isGerente()) {
+        $abas[] = ['Equipe', 'equipe', 'equipe'];
+    }
     $papeis = ['gerente' => 'Gerente', 'colaborador' => 'Colaborador', 'visualizador' => 'Visualizador'];
 @endphp
 <!DOCTYPE html>

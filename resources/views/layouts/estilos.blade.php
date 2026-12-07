@@ -239,6 +239,14 @@
     .celula .alerta-atraso { position:absolute; top:4px; right:5px; }
     .resumo .alerta-atraso { margin-left:auto; align-self:flex-start; }
     .celula.sem-registro { cursor:default; color:var(--mudo); }
+
+    /* ---------- Equipe (visibilidade por serviço) ---------- */
+    .grupo-visibilidade { border:1px solid var(--linha); border-radius:8px; padding:10px 12px; margin:0 0 12px; }
+    .grupo-visibilidade h2 { margin:0 0 6px; }
+    .aplicar-grupo { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; margin-bottom:8px; }
+    .linha-visibilidade { display:grid; grid-template-columns:1fr 210px; gap:8px; align-items:center; padding:4px 0; }
+    .linha-visibilidade label { margin:0; font-size:13px; }
+    tr.inativo td { color:var(--mudo); }
     .celula.selecionada, .celula.selecionada:hover { border-color:var(--marinho2); box-shadow:0 0 0 2px var(--marinho2); opacity:1; }
 
     /* ---------- Painel lateral (atividade / solicitação) ---------- */
