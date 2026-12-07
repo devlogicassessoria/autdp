@@ -807,6 +807,9 @@ class Rotinas extends Component
             ->get()
             ->map(function ($c) use ($hoje, $destacados) {
                 $c->situacao = Situacao::de($c->prazo, $c->status, $hoje);
+                // Em atraso não substitui o status na tela: mostra o status gravado e um selo "Atrasada" no canto.
+                $c->atrasada = $c->situacao === Situacao::EM_ATRASO;
+                $c->exibida = $c->atrasada ? $c->status : $c->situacao;
                 $c->destaque = $destacados === null || isset($destacados[$c->id]);
 
                 return $c;
@@ -895,7 +898,9 @@ class Rotinas extends Component
 
         return [
             'registro' => $registro,
-            'situacao' => Situacao::de($registro->prazo, $registro->status, $hoje),
+            'situacao' => $situacao = Situacao::de($registro->prazo, $registro->status, $hoje),
+            'atrasada' => $situacao === Situacao::EM_ATRASO,
+            'exibida' => $situacao === Situacao::EM_ATRASO ? $registro->status : $situacao,
             'etapas' => $etapas,
             'entregaPendente' => $etapas->first(fn ($e) => $e->indica_entrega && ! $e->concluida)?->descricao,
             'entregaMarcada' => $etapas->first(fn ($e) => $e->indica_entrega && $e->concluida)?->descricao,

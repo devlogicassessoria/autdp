@@ -234,6 +234,11 @@
     .celula small { display:block; color:var(--suave); font-size:11px; font-weight:400; }
     .celula.s-nao_aplicavel { text-align:center; font-weight:400; }
     .celula.apagada { opacity:.3; }
+    .celula.atrasada { position:relative; }
+    .alerta-atraso { padding:1px 6px; border-radius:999px; background:var(--vermelho); color:#fff; font-size:10px; font-weight:700; line-height:1.4; white-space:nowrap; }
+    .celula .alerta-atraso { position:absolute; top:4px; right:5px; }
+    .resumo .alerta-atraso { margin-left:auto; align-self:flex-start; }
+    .celula.sem-registro { cursor:default; color:var(--mudo); }
     .celula.selecionada, .celula.selecionada:hover { border-color:var(--marinho2); box-shadow:0 0 0 2px var(--marinho2); opacity:1; }
 
     /* ---------- Painel lateral (atividade / solicitação) ---------- */

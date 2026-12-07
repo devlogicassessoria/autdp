@@ -2,7 +2,7 @@
     use App\Domain\Prazos\Situacao;
     use App\Domain\Rotinas\Indicadores;
     $curto = ['pendente' => 'Pendente', 'em_andamento' => 'Andamento', 'aguardando_documentacao' => 'Aguard. doc.',
-        'revisao_interna' => 'Revisão', 'concluida' => 'Concluída', 'suspensa' => 'Suspensa', 'nao_aplicavel' => '—', 'em_atraso' => 'Em atraso'];
+        'revisao_interna' => 'Revisão', 'concluida' => 'Concluída', 'suspensa' => 'Suspensa', 'nao_aplicavel' => 'Não aplicável', 'em_atraso' => 'Em atraso'];
 @endphp
 <div>
     <div class="cabecalho">
@@ -112,22 +112,30 @@
                                     <span class="suave">{{ $celulas->first(fn ($c) => $c->empresa_id === $e->id)?->tipo_folha }}{{ $e->analista_nome ? ' · '.$e->analista_nome : '' }}</span>
                                 </td>
                                 @foreach ($servicos as $s)
-                                    @php $c = $celulas["{$e->id}|{$s->codigo}"] ?? null; @endphp
+                                    @php
+                                        $chave = "{$e->id}|{$s->codigo}";
+                                        $c = $celulas[$chave] ?? null;
+                                        $atrasada = $c?->atrasada;
+                                        $exibida = $c?->exibida;
+                                    @endphp
                                     <td>
                                         @if ($c)
                                             <button type="button" wire:click="abrir({{ $c->id }})"
-                                                class="celula s-{{ $c->situacao }} {{ $c->destaque ? '' : 'apagada' }} {{ $registroId === $c->id ? 'selecionada' : '' }}"
-                                                title="{{ $s->nome }} — {{ Situacao::rotulo($c->situacao) }}{{ $c->revisado ? ' (revisado)' : '' }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
-                                                <span>{{ $curto[$c->situacao] ?? $c->situacao }}@if ($c->revisado && $c->situacao === 'revisao_interna') @include('partes.marca-revisado', ['texto' => '✓'])@endif</span>
+                                                class="celula s-{{ $exibida }} {{ $atrasada ? 'atrasada' : '' }} {{ $c->destaque ? '' : 'apagada' }} {{ $registroId === $c->id ? 'selecionada' : '' }}"
+                                                title="{{ $s->nome }} — {{ Situacao::rotulo($exibida) }}{{ $atrasada ? ' — em atraso' : '' }}{{ $c->revisado ? ' (revisado)' : '' }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
+                                                @if ($atrasada)<span class="alerta-atraso" aria-label="Em atraso">Atrasada</span>@endif
+                                                <span>{{ $curto[$exibida] ?? $exibida }}@if ($c->revisado && $exibida === 'revisao_interna') @include('partes.marca-revisado', ['texto' => '✓'])@endif</span>
                                                 @if ($c->status !== 'nao_aplicavel')
                                                     <small>
                                                         {{ $c->prazo ? \Illuminate\Support\Carbon::parse($c->prazo)->format('d/m') : '' }}
                                                         @if ($c->etapas_total > 0) · {{ $c->etapas_ok }}/{{ $c->etapas_total }}@endif
                                                         @if ($c->aguardando_validacao) · <abbr title="Aguardando validação do cliente">val.</abbr>@endif
-                                                        @if ($c->revisado && $c->situacao !== 'revisao_interna') · @include('partes.marca-revisado', ['texto' => 'Revisão ✓'])@endif
+                                                        @if ($c->revisado && $exibida !== 'revisao_interna') · @include('partes.marca-revisado', ['texto' => 'Revisão ✓'])@endif
                                                     </small>
                                                 @endif
                                             </button>
+                                        @else
+                                            <span class="celula s-nao_aplicavel sem-registro" title="Sem atividade nesta competência">Não aplicável</span>
                                         @endif
                                     </td>
                                 @endforeach
@@ -163,12 +171,13 @@
             <div class="painel-corpo">
 
             <p class="resumo">
-                <span class="selo s-{{ $painel['situacao'] }}">{{ Situacao::rotulo($painel['situacao']) }}</span>
+                <span class="selo s-{{ $painel['exibida'] }}">{{ Situacao::rotulo($painel['exibida']) }}</span>
                 @if ($r->prazo)<span>Prazo <strong>{{ $r->prazo->format('d/m/Y') }}</strong>
                     @if ($r->prazo_base && ! $r->prazo_base->equalTo($r->prazo))<span class="suave">(base {{ $r->prazo_base->format('d/m') }})</span>@endif</span>
                 @endif
                 @if ($r->data_inicio)<span class="suave">Início {{ $r->data_inicio->format('d/m/Y') }}</span>@endif
                 @if ($r->data_conclusao)<span class="suave">Concluída em {{ $r->data_conclusao->format('d/m/Y') }}{{ $r->entrega_confirmada ? ' · entrega confirmada' : '' }}</span>@endif
+                @if ($painel['atrasada'])<span class="alerta-atraso" aria-label="Em atraso">Atrasada</span>@endif
             </p>
 
             @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
