@@ -30,6 +30,7 @@ php artisan serve
 - `docs/modelo-dados.md` e `database/schema.sql` — modelo de dados de referência. As migrations Laravel são a forma executável; mantenha os dois em sincronia.
 - `docs/integracao-onvio-n8n.md` — contrato com o n8n (tabelas, campos, regras de leitura dos e-mails do Onvio).
 - `docs/roadmap.md` — fases e o que já está decidido.
+- `docs/manual-usuario.md` — instruções de uso de cada tela. **As telas não têm legendas fixas** (08/12/2026): instrução vai para o botão "?" (`<x-ajuda>`) e para este manual; na tela só ficam avisos que respondem ao que a pessoa fez ou ao estado do item.
 - `database/seeds/private/` — carteira real de clientes. **Fora do git** (contém CNPJ/CPF).
 
 ## Regras que nunca podem ser quebradas

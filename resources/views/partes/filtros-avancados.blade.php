@@ -79,7 +79,7 @@
                 @unless ($valida)<small class="suave">incompleta — não aplicada</small>@endunless
             </div>
         @empty
-            <p class="suave">Nenhuma condição. Use “Adicionar condição” para filtrar por qualquer campo.</p>
+            <p class="suave">Nenhuma condição.</p>
         @endforelse
 
         <div class="acoes">
@@ -87,7 +87,5 @@
             <button type="button" class="pequeno-btn" wire:click="aplicarFiltros">Aplicar</button>
             <button type="button" class="secundario pequeno-btn" wire:click="limparFiltrosAvancados">Limpar</button>
         </div>
-        <small class="suave">Todas as condições precisam ser atendidas (E) e se somam aos filtros acima. “Exceto” também aceita lista e mostra os vazios;
-            “entre” inclui as pontas e um lado vazio fica sem limite. Texto sem diferença de maiúsculas e acentos. Até {{ $limite }} condições.</small>
     </div>
 </details>

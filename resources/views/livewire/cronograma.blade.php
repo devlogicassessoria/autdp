@@ -7,6 +7,13 @@
 <div>
     <div class="cabecalho">
         <h1>Cronograma de prazos</h1>
+        <x-ajuda titulo="Cronograma de prazos">
+            <p>Cada prazo mostra as atividades <strong>concluídas / previstas</strong>:
+                <span class="ev ev-ok">verde</span> tudo concluído · <span class="ev">azul</span> em aberto · <span class="ev ev-atraso">vermelho</span> vencido com pendências.
+                Dias em cinza não são úteis.</p>
+            <p>Fechamento da folha por tipo: <strong>doméstica</strong> no 2º dia útil · <strong>com variáveis</strong> no 3º dia útil ·
+                <strong>fixa</strong> e <strong>pró-labore</strong> no dia 30. Prazo em dia não útil passa para o próximo dia útil.</p>
+        </x-ajuda>
         <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('cronograma', $c->id) }}" @selected($c->id === $competencia->id)>
@@ -24,11 +31,6 @@
             <form method="POST" action="{{ route('competencias.excel', $competencia->id) }}" class="inline">@csrf<button type="submit" class="secundario">Exportar Excel</button></form>
         </div>
     </div>
-    <p class="descricao">Competência {{ $competencia->rotulo() }}. Cada prazo mostra atividades <strong>concluídas / previstas</strong>:
-        <span class="ev ev-ok">verde</span> tudo concluído · <span class="ev">azul</span> em aberto · <span class="ev ev-atraso">vermelho</span> vencido com pendências.
-        Dias em cinza não são úteis.<br>
-        Fechamento da folha por tipo: <strong>doméstica</strong> no 2º dia útil · <strong>com variáveis</strong> no 3º dia útil ·
-        <strong>fixa</strong> e <strong>pró-labore</strong> no dia 30 (dia não útil passa para o próximo dia útil).</p>
 
     <div class="meses">
         @foreach ($meses as $mes)

@@ -8,10 +8,15 @@
 <div @if (! $confirmando) wire:poll.{{ \App\Livewire\PendenciasOnvio::INTERVALO_POLL }}s @endif>
     <div class="cabecalho">
         <h1>Pendências do Onvio</h1>
+        <x-ajuda titulo="Pendências do Onvio">
+            <ul>
+                <li>Avisos lidos pelo n8n na caixa do agente.</li>
+                <li>O aviso de trâmite não diz se foi o cliente ou o analista: “Nova movimentação” precisa ser conferida.</li>
+                <li>Em destaque: passou do 1º dia útil após o último evento sem conclusão.</li>
+                <li>A lista se atualiza sozinha a cada {{ \App\Livewire\PendenciasOnvio::INTERVALO_POLL }} segundos.</li>
+            </ul>
+        </x-ajuda>
     </div>
-    <p class="descricao">Avisos lidos pelo n8n na caixa do agente. O aviso de trâmite não diz se foi o cliente ou o analista:
-        "Nova movimentação" precisa ser conferida. Em destaque: passou do 1º dia útil após o último evento sem conclusão.
-        A lista se atualiza sozinha a cada {{ \App\Livewire\PendenciasOnvio::INTERVALO_POLL }} segundos.</p>
 
     @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
     @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif

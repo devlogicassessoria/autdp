@@ -21,6 +21,5 @@
                 <span class="s-{{ $valor }} marcador"></span>{{ $rotulo }}
             </label>
         @endforeach
-        <small class="suave">Mostra o que estiver em qualquer uma das marcadas.</small>
     </div>
 </details>

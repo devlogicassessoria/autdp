@@ -34,6 +34,15 @@
 <div @if ($acompanhar) wire:poll.{{ \App\Livewire\ConferenciaAcessorias::INTERVALO_POLL }}s @endif>
     <div class="cabecalho">
         <h1>Conferência com o Acessórias</h1>
+        <x-ajuda titulo="Conferência com o Acessórias">
+            <ul>
+                <li>Compara o que está no Acessórias com as rotinas do DP (folha, FGTS e INSS).</li>
+                <li>Somente leitura nos dois lados: a conferência não conclui nem altera nada. Quem corrige é a pessoa, em Rotinas.</li>
+                <li>O prazo de referência é sempre o interno; o do Acessórias aparece só como informação.</li>
+                <li>Durante a atualização, a tela se atualiza sozinha.</li>
+                <li>“Fora da sua carteira”: só o responsável, o analista da empresa ou a gerência abrem a atividade.</li>
+            </ul>
+        </x-ajuda>
         <select aria-label="Competência" wire:model.live="competencia">
             @if (! $emEntregaNaLista && $competencia !== $emEntrega)
                 <option value="{{ $emEntrega }}">Competência {{ \Illuminate\Support\Carbon::parse($emEntrega.'-01')->format('m/Y') }} (em entrega)</option>
@@ -54,9 +63,6 @@
             @endif
         </div>
     </div>
-    <p class="descricao">Compara o que está no Acessórias com as rotinas do DP (folha, FGTS e INSS). Somente leitura: a conferência
-        não conclui nem altera nada — quem corrige é a pessoa, em Rotinas. O prazo de referência é sempre o interno; o prazo do
-        Acessórias aparece só como informação.</p>
 
     @if ($mensagem)<div class="aviso ok" role="status">{{ $mensagem }}</div>@endif
     @if ($erro)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
@@ -78,8 +84,6 @@
             @if ($sinc['concluida'])· terminou {{ $sinc['concluida'] }}@endif
             @if ($sinc['situacao'] !== 'em_andamento')
                 · {{ $sinc['empresas'] }} empresa(s) consultada(s), {{ $sinc['entregas'] }} entrega(s) lida(s){{ $sinc['erros'] > 0 ? ", {$sinc['erros']} erro(s)" : '' }}
-            @else
-                — a tela se atualiza sozinha enquanto isso.
             @endif
             @if ($sinc['interrompida'])
                 <small>Está em andamento há mais de {{ \App\Domain\Acessorias\SincronizarConferencia::LIMITE_EM_ANDAMENTO_MINUTOS / 60 }} horas: parece interrompida; a próxima atualização a encerra.</small>

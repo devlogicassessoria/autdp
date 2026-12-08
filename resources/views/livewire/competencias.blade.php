@@ -1,14 +1,20 @@
 <div>
     <div class="cabecalho">
         <h1>Competências</h1>
+        <x-ajuda titulo="Competências">
+            <ul>
+                <li>Abrir uma competência gera as atividades de todas as empresas ativas (aplicável → pendente com prazo; senão, não aplicável).</li>
+                <li>A do mês seguinte pode ser aberta a partir do início da última semana do mês (últimos 7 dias).</li>
+                <li>A abertura fica bloqueada enquanto houver empresa sem tipo de folha: sem o tipo, todos os serviços dela ficariam “não aplicável”.</li>
+                <li>Fechada, a competência fica somente leitura e uma planilha Excel é salva como cópia de segurança. Só a gerência reabre, com justificativa (fica no histórico).</li>
+            </ul>
+        </x-ajuda>
         @if ($podeAbrir && $acao === null && $proxima->lessThanOrEqualTo($limite))
             <div class="direita">
                 <button type="button" wire:click="prepararAbertura">Abrir competência {{ $proxima->format('m/Y') }}</button>
             </div>
         @endif
     </div>
-    <p class="descricao">Cada competência gera as atividades de todas as empresas ativas. A do mês seguinte pode ser aberta a partir
-        do início da última semana do mês (últimos 7 dias — ex.: a 12 a partir de 24/11); depois de fechada fica somente leitura e só a gerência reabre.</p>
 
     @if ($mensagem)
         <div class="aviso ok" role="status">{{ $mensagem }}</div>
@@ -37,7 +43,6 @@
             @if ($previa->bloqueada())
                 <div class="aviso erro">
                     <strong>Abertura bloqueada:</strong> {{ count($previa->semTipoFolha) }} empresa(s) sem tipo de folha.
-                    Sem o tipo, todos os serviços dela ficariam "não aplicável". Corrija o cadastro (ou reimporte a carteira) e tente de novo.
                     <ul class="lista">@foreach ($previa->semTipoFolha as $item)<li>{{ $item }}</li>@endforeach</ul>
                 </div>
             @endif
@@ -60,8 +65,6 @@
     @if ($acao === 'fechar' && $selecionada)
         <section class="cartao">
             <h2>Fechar competência {{ $selecionada->rotulo() }}</h2>
-            <p>Depois de fechada, a competência fica <strong>somente leitura</strong>. Só a gerência reabre, com justificativa.
-                Uma planilha Excel da competência é salva como cópia de segurança.</p>
             @if ($naoConcluidas > 0)
                 <div class="aviso atencao">Há <strong>{{ $naoConcluidas }}</strong> atividade(s) não concluída(s).</div>
                 <label><input type="checkbox" wire:model.live="confirmarNaoConcluidas"> Fechar mesmo assim</label>
@@ -78,7 +81,7 @@
     @if ($acao === 'reabrir' && $selecionada)
         <section class="cartao">
             <h2>Reabrir competência {{ $selecionada->rotulo() }}</h2>
-            <label for="justificativa">Justificativa (fica no histórico)</label>
+            <label for="justificativa">Justificativa</label>
             <textarea id="justificativa" rows="3" wire:model="justificativa"></textarea>
             <div class="acoes">
                 <button type="button" wire:click="reabrir" wire:loading.attr="disabled">Reabrir</button>

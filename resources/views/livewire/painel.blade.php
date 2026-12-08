@@ -14,6 +14,14 @@
 <div>
     <div class="cabecalho">
         <h1>Painel</h1>
+        <x-ajuda titulo="Painel">
+            <ul>
+                <li>Analista × obrigação: <strong>concluídas / aplicáveis</strong>; em vermelho, as em atraso.</li>
+                <li>Listas de atenção (atrasos, vencimentos nos próximos 7 dias, aguardando documentação) cobrem todas as competências abertas.</li>
+                <li>Competência fechada: números congelados no fechamento; atrasos calculados para hoje.</li>
+                <li>“Fora da sua carteira”: a atividade aparece sem link.</li>
+            </ul>
+        </x-ajuda>
         <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('painel', $c->id) }}" @selected($c->id === $competencia->id)>
@@ -33,7 +41,7 @@
     </div>
 
     @if (! $competencia->isAberta())
-        <div class="aviso atencao">Competência {{ $competencia->rotulo() }} fechada: números congelados no fechamento (atrasos calculados para hoje).</div>
+        <div class="aviso atencao">Competência {{ $competencia->rotulo() }} fechada.</div>
     @endif
 
     {{-- Totais da competência --}}
@@ -161,7 +169,6 @@
         <section class="cartao tabela">
             <div class="cartao-topo">
                 <h2>Analista × obrigação</h2>
-                <small class="suave">concluídas / aplicáveis · <span class="atraso">· em atraso</span></small>
             </div>
             @if ($analistas === [])
                 <div class="vazio">Nenhuma atividade aplicável.</div>

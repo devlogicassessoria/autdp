@@ -15,9 +15,8 @@
                 @error('senha_atual')<div class="erro-campo">{{ $message }}</div>@enderror
             </div>
             <div class="campo">
-                <label for="senha">Nova senha</label>
+                <label for="senha">Nova senha <x-ajuda titulo="Nova senha">Pelo menos {{ \App\Domain\Equipe\Senha::MINIMO }} caracteres, com letras e números.</x-ajuda></label>
                 <input id="senha" type="password" name="senha" required autocomplete="new-password" minlength="{{ \App\Domain\Equipe\Senha::MINIMO }}">
-                <small class="suave">Pelo menos {{ \App\Domain\Equipe\Senha::MINIMO }} caracteres, com letras e números.</small>
                 @error('senha')<div class="erro-campo">{{ $message }}</div>@enderror
             </div>
             <div class="campo">
