@@ -148,7 +148,7 @@ it('analista vê atividade concluída travada', function () {
     DB::table('registros')->where('id', $r->id)->update(['status' => 'concluida', 'entrega_confirmada' => true, 'data_conclusao' => '2026-11-20']);
 
     tela($this->ana)->call('abrir', $r->id)
-        ->assertSee('Só a gerência altera atividade concluída')
+        ->assertSeeHtml('id="status" wire:model.live="status" disabled')
         ->assertViewHas('painel', fn ($p) => $p['statusTravado'] && $p['etapasTravadas']);
 });
 

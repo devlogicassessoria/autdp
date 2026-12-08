@@ -7,6 +7,7 @@ use App\Domain\Prazos\CalculadoraPrazo;
 use App\Domain\Prazos\CalendarioUtil;
 use App\Domain\Prazos\Data;
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Auditoria;
 use App\Domain\Revisao\Revisado;
 use App\Models\Competencia;
 use App\Models\Feriado;
@@ -29,6 +30,8 @@ use InvalidArgumentException;
  *   antes de "Enviada ao cliente" e é recusada com a entrega já marcada (02/12/2026);
  * - concluir a partir da revisão exige "Revisado" marcado, para todos; mudar de status limpa o "Revisado",
  *   menos ao concluir (02/12/2026, ver Revisado);
+ * - empresa com auditor: concluir só a partir da revisão com "Revisado" e "Auditado", para todos; o "Auditado" segue
+ *   o "Revisado" ao mudar de status (08/12/2026, ver Auditoria);
  * - concluída exige confirmação de entrega/transmissão e data; sem a etapa de entrega marcada,
  *   só o gerente conclui, com segunda confirmação;
  * - "não aplicável" (marcar ou desfazer), desfazer conclusão e trocar responsável: só gerente;
@@ -154,14 +157,29 @@ class AtualizarRegistro
             $novo['data_inicio'] = $hoje;
         }
 
+        $auditada = Auditoria::auditorDaEmpresa($registro->empresa_id) !== null;
+
         if ($para === Situacao::REVISAO_INTERNA) {
             $registro->servico_codigo === Servico::FOLHA
-                ? $this->recusarFolhaJaEnviada($registro)
+                ? $this->recusarFolhaJaEnviada($registro, $auditada)
                 : $this->exigirEntregaParaRevisao($registro);
         }
 
         if (($problema = Revisado::problemaAoConcluir($de, $para, $registro->revisado_em)) !== null) {
             throw new RotinaException($problema);
+        }
+        if (($problema = Auditoria::problemaAoConcluir($de, $para, $auditada, $registro->revisado_em, $registro->auditado_em)) !== null) {
+            throw new RotinaException($problema);
+        }
+        if ($registro->auditado_em !== null && ! Auditoria::mantemAoMudar($para)) {
+            $campos['auditado_em'] = null;
+            $campos['auditado_por_id'] = null;
+            $anterior += [
+                'auditado' => true,
+                'auditado_por_id' => $registro->auditado_por_id,
+                'auditado_em' => $registro->auditado_em->toIso8601String(),
+            ];
+            $novo['auditado'] = false;
         }
         if ($registro->revisado_em !== null && ! Revisado::mantemAoMudar($para)) {
             $campos['revisado_em'] = null;
@@ -245,7 +263,7 @@ class AtualizarRegistro
      * Folha (02/12/2026): a revisão interna é feita antes do envio ao cliente — com a etapa de entrega já marcada,
      * não entra em revisão (desmarca a etapa ou conclui direto).
      */
-    private function recusarFolhaJaEnviada(Registro $registro): void
+    private function recusarFolhaJaEnviada(Registro $registro, bool $auditada): void
     {
         $enviada = DB::table('registro_etapas as re')
             ->join('servico_etapas as se', 'se.id', '=', 're.etapa_id')
@@ -256,7 +274,9 @@ class AtualizarRegistro
             ->value('se.descricao');
 
         if ($enviada !== null) {
-            throw new RotinaException("Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “{$enviada}” ou conclua direto.");
+            throw new RotinaException($auditada
+                ? "Na folha, a revisão interna é feita antes do envio ao cliente. Empresa com auditoria: desmarque “{$enviada}” para pôr em revisão."
+                : "Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “{$enviada}” ou conclua direto.");
         }
     }
 

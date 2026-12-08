@@ -14,7 +14,7 @@
     if ($usuario?->ativo && $usuario->isGerente()) {
         $abas[] = ['Equipe', 'equipe', 'equipe'];
     }
-    $papeis = ['gerente' => 'Gerente', 'colaborador' => 'Colaborador', 'visualizador' => 'Visualizador'];
+    $papeis = \App\Models\User::ROTULOS_PAPEL;
 @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">

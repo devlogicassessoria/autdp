@@ -69,7 +69,20 @@
     .cabecalho { display:flex; gap:10px 12px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
     .cabecalho h1 { margin-right:8px; }
     .cabecalho .direita { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-    .descricao { margin:-8px 0 16px; color:var(--suave); font-size:13px; max-width:900px; }
+    /* Ajuda "?" (instruções fora da tela; texto completo em docs/manual-usuario.md). */
+    .ajuda { position:relative; display:inline-flex; vertical-align:middle; }
+    .ajuda-botao { list-style:none; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
+        border-radius:50%; border:1px solid var(--borda); background:var(--cartao); color:var(--suave); font-size:13px;
+        font-weight:700; line-height:1; cursor:pointer; user-select:none; }
+    .ajuda-botao::-webkit-details-marker { display:none; }
+    .ajuda-botao:hover, .ajuda[open] > .ajuda-botao { color:var(--marinho); border-color:var(--marinho2); }
+    .ajuda-janela { position:absolute; top:28px; left:0; z-index:40; width:min(440px, 86vw); background:var(--cartao);
+        border:1px solid var(--borda); border-radius:var(--raio); box-shadow:0 8px 24px rgba(15,27,53,.14); padding:12px 14px;
+        font-size:13px; font-weight:400; color:var(--texto); text-align:left; }
+    .ajuda-topo { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; color:var(--marinho); }
+    .ajuda-texto p { margin:0 0 8px; }
+    .ajuda-texto ul { margin:0 0 8px; padding-left:18px; }
+    .ajuda-texto li { margin-bottom:4px; }
     .cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:var(--raio); padding:16px 18px; margin-bottom:16px; box-shadow:var(--sombra); }
     .cartao-topo { display:flex; align-items:baseline; gap:8px 12px; flex-wrap:wrap; margin-bottom:12px; }
     .cartao-topo h2 { margin:0; }

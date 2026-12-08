@@ -43,11 +43,16 @@ class MarcarRevisado
                 'revisado_em' => $registro->revisado_em->toIso8601String(),
             ];
 
-            DB::table('registros')->where('id', $registro->id)->update([
-                'revisado_em' => $revisado ? now() : null,
-                'revisado_por_id' => $revisado ? $usuario->id : null,
-            ]);
-            Historico::registrar('registro', $registro->id, 'revisado', $anterior, ['revisado' => $revisado], $usuario->id);
+            $campos = ['revisado_em' => $revisado ? now() : null, 'revisado_por_id' => $revisado ? $usuario->id : null];
+            $novo = ['revisado' => $revisado];
+            // Auditoria (08/12/2026): desmarcar "Revisado" desmarca "Auditado" (a auditoria foi do que estava revisado).
+            if (! $revisado && $registro->auditado_em !== null) {
+                $campos += ['auditado_em' => null, 'auditado_por_id' => null];
+                $anterior += ['auditado' => true, 'auditado_por_id' => $registro->auditado_por_id, 'auditado_em' => $registro->auditado_em->toIso8601String()];
+                $novo['auditado'] = false;
+            }
+            DB::table('registros')->where('id', $registro->id)->update($campos);
+            Historico::registrar('registro', $registro->id, 'revisado', $anterior, $novo, $usuario->id);
 
             return true;
         });

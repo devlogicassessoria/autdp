@@ -25,6 +25,7 @@ class Registro extends Model
             'data_conclusao' => 'date',
             'entrega_confirmada' => 'boolean',
             'revisado_em' => 'datetime',
+            'auditado_em' => 'datetime',
         ];
     }
 
@@ -60,6 +61,16 @@ class Registro extends Model
     public function revisadoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'revisado_por_id');
+    }
+
+    /**
+     * Quem marcou "Auditado" na auditoria (08/12/2026).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function auditadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'auditado_por_id');
     }
 
     /**

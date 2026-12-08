@@ -1,5 +1,6 @@
 @php
     use App\Domain\Prazos\Situacao;
+    use App\Domain\Revisao\Auditoria;
     use App\Domain\Rotinas\Indicadores;
     $curto = ['pendente' => 'Pendente', 'em_andamento' => 'Andamento', 'aguardando_documentacao' => 'Aguard. doc.',
         'revisao_interna' => 'Revisão', 'concluida' => 'Concluída', 'suspensa' => 'Suspensa', 'nao_aplicavel' => 'Não aplicável', 'em_atraso' => 'Em atraso'];
@@ -7,6 +8,18 @@
 <div>
     <div class="cabecalho">
         <h1>Rotinas da competência</h1>
+        <x-ajuda titulo="Rotinas da competência">
+            <ul>
+                <li>Cada célula é uma atividade (empresa × serviço). “Em atraso” é calculado: prazo vencido e status não final.</li>
+                <li>Filtro de situação: mostra o que estiver em qualquer uma das marcadas. Os totais do topo também filtram.</li>
+                <li>Filtros avançados: todas as condições precisam ser atendidas e se somam aos filtros rápidos. “Exceto” aceita lista e mostra os vazios; “entre” inclui as pontas.</li>
+                <li>Revisão interna: entrar exige a etapa de entrega marcada; na folha é ao contrário, a revisão vem antes do envio ao cliente. Concluir a partir da revisão exige “Revisado”.</li>
+                <li>Empresa com auditor: só conclui pela revisão interna, com “Revisado” e “Auditado”. Na folha, a etapa de entrega só depois dos dois. “Aguardando auditoria” é a fila do auditor.</li>
+                <li>Colaborador não altera atividade concluída nem não aplicável; sem a etapa de entrega, só a gerência conclui.</li>
+                <li>A 2ª parcela do 13º (e o INSS e o FGTS dela) fica na competência 12.</li>
+                <li>Motivos ficam no histórico: sem nome de funcionário nem dado de saúde. Não registre senhas, logins de portais nem dados de saúde.</li>
+            </ul>
+        </x-ajuda>
         <select aria-label="Competência" autocomplete="off" onchange="window.location = this.value">
             @foreach ($competencias as $c)
                 <option value="{{ route('rotinas', $c->id) }}" @selected($c->id === $competencia->id)>
@@ -22,22 +35,19 @@
         </div>
     </div>
 
-    @if ((int) $competencia->referencia->format('n') === 11)
-        <div class="aviso info">A 2ª parcela do 13º (e o INSS e o FGTS dela) fica na competência <strong>12/{{ $competencia->referencia->format('Y') }}</strong>, aberta em Competências a partir de 24/11.</div>
-    @endif
-
     @if (! $competencia->isAberta())
         <div class="aviso atencao">Competência {{ $competencia->rotulo() }} fechada: somente leitura. Só a gerência reabre.</div>
     @endif
 
     {{-- Totais da competência inteira (colaborador: só a carteira dele); clicar acrescenta/retira a situação do filtro. --}}
     <div class="totais">
-        @foreach (['em_atraso', 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO, 'suspensa', Situacao::REVISAO_INTERNA, 'concluida'] as $s)
+        @php $rotulosIndicadores = [Indicadores::AGUARDANDO_VALIDACAO => 'Aguardando validação', Indicadores::AGUARDANDO_AUDITORIA => 'Aguardando auditoria']; @endphp
+        @foreach (['em_atraso', 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO, 'suspensa', Situacao::REVISAO_INTERNA, Indicadores::AGUARDANDO_AUDITORIA, 'concluida'] as $s)
             @php $ativo = in_array($s, $situacoesEscolhidas, true); @endphp
             <button type="button" class="total s-{{ $s }} {{ $ativo ? 'ativo' : '' }}" aria-pressed="{{ $ativo ? 'true' : 'false' }}"
                 wire:click="alternarSituacao('{{ $s }}')">
                 <b>{{ $totais[$s] ?? 0 }}</b>
-                {{ $s === Indicadores::AGUARDANDO_VALIDACAO ? 'Aguardando validação' : Situacao::rotulo($s) }}
+                {{ $rotulosIndicadores[$s] ?? Situacao::rotulo($s) }}
             </button>
         @endforeach
     </div>
@@ -50,7 +60,11 @@
         </select>
         @include('partes.filtro-situacoes', [
             'opcoes' => collect(\App\Livewire\Rotinas::SITUACOES)->mapWithKeys(fn ($v) => [
-                $v => $v === Indicadores::AGUARDANDO_VALIDACAO ? 'Aguardando validação do cliente' : Situacao::rotulo($v)])->all(),
+                $v => match ($v) {
+                    Indicadores::AGUARDANDO_VALIDACAO => 'Aguardando validação do cliente',
+                    Indicadores::AGUARDANDO_AUDITORIA => 'Aguardando auditoria',
+                    default => Situacao::rotulo($v),
+                }])->all(),
             'escolhidas' => $situacoesEscolhidas,
             'nenhuma' => 'todas',
         ])
@@ -122,15 +136,15 @@
                                         @if ($c)
                                             <button type="button" wire:click="abrir({{ $c->id }})"
                                                 class="celula s-{{ $exibida }} {{ $atrasada ? 'atrasada' : '' }} {{ $c->destaque ? '' : 'apagada' }} {{ $registroId === $c->id ? 'selecionada' : '' }}"
-                                                title="{{ $s->nome }} — {{ Situacao::rotulo($exibida) }}{{ $atrasada ? ' — em atraso' : '' }}{{ $c->revisado ? ' (revisado)' : '' }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
+                                                title="{{ $s->nome }} — {{ Situacao::rotulo($exibida) }}{{ $atrasada ? ' — em atraso' : '' }}{{ $c->revisado ? ($c->auditado ? ' (revisado e auditado)' : ' (revisado)') : '' }}{{ $c->responsavel ? ' — '.$c->responsavel : '' }}">
                                                 @if ($atrasada)<span class="alerta-atraso" aria-label="Em atraso">Atrasada</span>@endif
-                                                <span>{{ $curto[$exibida] ?? $exibida }}@if ($c->revisado && $exibida === 'revisao_interna') @include('partes.marca-revisado', ['texto' => '✓'])@endif</span>
+                                                <span>{{ $curto[$exibida] ?? $exibida }}@if ($c->revisado && $exibida === 'revisao_interna') @include('partes.marca-revisado', ['texto' => $c->auditado ? '✓✓' : '✓', 'auditado' => $c->auditado])@endif</span>
                                                 @if ($c->status !== 'nao_aplicavel')
                                                     <small>
                                                         {{ $c->prazo ? \Illuminate\Support\Carbon::parse($c->prazo)->format('d/m') : '' }}
                                                         @if ($c->etapas_total > 0) · {{ $c->etapas_ok }}/{{ $c->etapas_total }}@endif
                                                         @if ($c->aguardando_validacao) · <abbr title="Aguardando validação do cliente">val.</abbr>@endif
-                                                        @if ($c->revisado && $exibida !== 'revisao_interna') · @include('partes.marca-revisado', ['texto' => 'Revisão ✓'])@endif
+                                                        @if ($c->revisado && $exibida !== 'revisao_interna') · @include('partes.marca-revisado', ['texto' => $c->auditado ? 'Revisão ✓✓' : 'Revisão ✓', 'auditado' => $c->auditado])@endif
                                                     </small>
                                                 @endif
                                             </button>
@@ -210,10 +224,14 @@
             @endif
 
             @if ($painel['mostraRevisado'])
-                @include('partes.check-revisado', ['item' => $r, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado,
-                    'dica' => $painel['folha'] && $painel['entregaPendente'] ? 'Na folha, marque “Revisado” antes de “'.$painel['entregaPendente'].'”.' : null])
+                @include('partes.check-revisado', ['item' => $r, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado])
             @elseif ($r->status === 'concluida' && $r->revisado_em)
                 <p class="suave revisado-info">Revisão interna: revisado por {{ $r->revisadoPor?->nome ?? '—' }} em {{ $r->revisado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+            @endif
+            @if ($painel['mostraAuditado'])
+                @include('partes.check-auditado', ['item' => $r, 'podeAuditar' => $painel['podeAuditar'], 'rodada' => $rodadaAuditado])
+            @elseif ($r->status === 'concluida' && $r->auditado_em)
+                <p class="suave revisado-info">Auditoria: auditado por {{ $r->auditadoPor?->nome ?? '—' }} em {{ $r->auditado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
             @endif
 
             <form wire:submit="salvar">
@@ -225,12 +243,9 @@
                             <option value="{{ $s }}" @disabled($s === 'nao_aplicavel' && ! $painel['gerente'] && $statusOriginal !== 'nao_aplicavel')>{{ Situacao::rotulo($s) }}</option>
                         @endforeach
                     </select>
-                    @if ($painel['statusTravado'])
-                        <small class="suave">Só a gerência altera atividade {{ $statusOriginal === 'concluida' ? 'concluída' : 'não aplicável' }}.</small>
-                    @endif
                     @if ($status === 'revisao_interna' && $statusOriginal !== 'revisao_interna')
                         @if ($painel['folha'] && $painel['entregaMarcada'])
-                            <div class="aviso atencao">Na folha, a revisão interna é feita antes do envio ao cliente. Desmarque “{{ $painel['entregaMarcada'] }}” ou conclua direto.</div>
+                            <div class="aviso atencao">Na folha, a revisão interna é feita antes do envio ao cliente. {{ $painel['auditada'] ? 'Empresa com auditoria: desmarque “'.$painel['entregaMarcada'].'” para pôr em revisão.' : 'Desmarque “'.$painel['entregaMarcada'].'” ou conclua direto.' }}</div>
                         @elseif (! $painel['folha'] && $painel['entregaPendente'])
                             <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
                         @endif
@@ -238,6 +253,8 @@
 
                     @if ($painel['faltaRevisado'])
                         <div class="aviso atencao">Marque “Revisado” antes de concluir.</div>
+                    @elseif ($painel['faltaAuditoria'])
+                        <div class="aviso atencao">{{ Auditoria::MSG_CONCLUIR }}</div>
                     @endif
                     @if ($painel['pedeConclusao'])
                         <div class="bloco">
@@ -256,17 +273,16 @@
                     @endif
 
                     @if ($painel['pedeMotivo'])
-                        <label for="motivo">Motivo (fica no histórico — sem nome de funcionário nem dado de saúde)</label>
+                        <label for="motivo">Motivo</label>
                         <input id="motivo" type="text" wire:model="motivo" maxlength="2000">
                     @endif
 
                     <h2>Anotações</h2>
-                    <label for="pendencias" style="margin-top:0">Pendências {{ $status === 'aguardando_documentacao' ? '(obrigatório: o que falta do cliente)' : '' }}</label>
+                    <label for="pendencias" style="margin-top:0">Pendências {{ $status === 'aguardando_documentacao' ? '(obrigatório)' : '' }}</label>
                     <textarea id="pendencias" rows="2" wire:model="pendencias" maxlength="2000"></textarea>
 
                     <label for="observacoes">Observações</label>
                     <textarea id="observacoes" rows="2" wire:model="observacoes" maxlength="2000"></textarea>
-                    <small class="suave">Não registre senhas, logins de portais nem dados de saúde.</small>
 
                     <h2>Responsável</h2>
                     @if ($painel['gerente'])

@@ -47,6 +47,7 @@ php artisan serve
 
 - **gerente** (coordenação de DP): abre/fecha/reabre competência, edita cadastro, feriados e equipe, confirma entregas sem etapa.
 - **colaborador** (analistas): preenche status, etapas e solicitações.
+- **auditor** (08/12/2026): vê as empresas de que é auditor; marca "Auditado" e devolve com motivo. Empresa com auditor só conclui pela revisão interna com "Revisado" e "Auditado" (`docs/regras-negocio.md` §3, "Auditoria").
 - **visualizador**: somente leitura.
 Permissões verificadas no servidor (Policies/Gates), não só escondendo botões.
 

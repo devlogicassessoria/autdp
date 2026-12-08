@@ -9,7 +9,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Usuário do sistema (usuarios). Papel: gerente, colaborador ou visualizador.
+ * Usuário do sistema (usuarios). Papel: gerente, colaborador, auditor (08/12/2026) ou visualizador.
  *
  * @property int $id
  * @property string $nome
@@ -27,7 +27,20 @@ class User extends Authenticatable
 
     public const PAPEL_COLABORADOR = 'colaborador';
 
+    /** Confere o que foi revisado nas empresas de que é auditor: marca "Auditado" e devolve; não edita (08/12/2026). */
+    public const PAPEL_AUDITOR = 'auditor';
+
     public const PAPEL_VISUALIZADOR = 'visualizador';
+
+    public const PAPEIS = [self::PAPEL_GERENTE, self::PAPEL_COLABORADOR, self::PAPEL_AUDITOR, self::PAPEL_VISUALIZADOR];
+
+    /** Nomes dos cargos na tela. */
+    public const ROTULOS_PAPEL = [
+        self::PAPEL_GERENTE => 'Gerente',
+        self::PAPEL_COLABORADOR => 'Colaborador',
+        self::PAPEL_AUDITOR => 'Auditor',
+        self::PAPEL_VISUALIZADOR => 'Visualizador',
+    ];
 
     protected $table = 'usuarios';
 
@@ -56,6 +69,11 @@ class User extends Authenticatable
     public function isGerente(): bool
     {
         return $this->papel === self::PAPEL_GERENTE;
+    }
+
+    public function isAuditor(): bool
+    {
+        return $this->papel === self::PAPEL_AUDITOR;
     }
 
     public function podeEditar(): bool

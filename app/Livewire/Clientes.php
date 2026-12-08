@@ -119,8 +119,8 @@ class Clientes extends Component
         $ultimaAberta = Competencia::query()->where('status', Competencia::ABERTA)->min('referencia');
         $this->modo = 'nova';
         $this->form = [
-            'codigo' => '', 'codigo_dominio' => true, 'razao_social' => '', 'documento' => '', 'grupo' => '',
-            'qtd_funcionarios' => '', 'tipo_folha' => '', 'analista_id' => '',
+            'codigo' => '', 'codigo_dominio' => true, 'razao_social' => '', 'documento' => '', 'grupo' => '', 'segmento' => '',
+            'qtd_funcionarios' => '', 'tipo_folha' => '', 'analista_id' => '', 'auditor_id' => '',
             'terceirizado' => '', 'canal_recebimento' => '', 'canal_envio' => '', 'observacao_fixa' => '', 'revisar' => '',
             'inicio_competencia' => substr((string) ($ultimaAberta ?? now()->toDateString()), 0, 7),
             'saida_competencia' => '', 'ativo' => true,
@@ -141,6 +141,7 @@ class Clientes extends Component
             'documento' => Gate::allows('editar') ? Documento::formatar($e->documento) : '',
             'grupo' => (string) $e->grupo, 'qtd_funcionarios' => (string) $e->qtd_funcionarios, 'tipo_folha' => $e->tipo_folha,
             'analista_id' => (string) $e->analista_id,
+            'segmento' => (string) $e->segmento, 'auditor_id' => (string) $e->auditor_id,
             'terceirizado' => (string) $e->terceirizado, 'canal_recebimento' => (string) $e->canal_recebimento,
             'canal_envio' => (string) $e->canal_envio, 'observacao_fixa' => (string) $e->observacao_fixa,
             // Tipo vazio na importação: gravado como "sem folha"; a gerência precisa escolher de fato.
@@ -201,10 +202,11 @@ class Clientes extends Component
 
         $lista = $consulta
             ->leftJoin('usuarios as a', 'a.id', '=', 'e.analista_id')
+            ->leftJoin('usuarios as au', 'au.id', '=', 'e.auditor_id')
             ->tap(fn (Builder $q) => $this->ordenacao()->aplicar($q, $this->ordem, fn (Builder $q) => $q->orderBy('e.razao_social')->orderBy('e.id')))
             ->offset(($this->pagina - 1) * self::POR_PAGINA)
             ->limit(self::POR_PAGINA)
-            ->get(['e.*', 'a.nome as analista_nome', 'a.ativo as analista_ativo']);
+            ->get(['e.*', 'a.nome as analista_nome', 'a.ativo as analista_ativo', 'au.nome as auditor_nome']);
 
         return view('livewire.clientes', [
             'lista' => $lista,
@@ -215,6 +217,10 @@ class Clientes extends Component
             'carteiras' => $this->carteiras(),
             'equipe' => User::query()->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
                 ->orderByDesc('ativo')->orderBy('nome')->get(['id', 'nome', 'ativo', 'analista']),
+            // Auditoria (08/12/2026): só o cargo auditor; segmentos já usados viram sugestões (texto livre).
+            'auditores' => User::query()->where('papel', User::PAPEL_AUDITOR)
+                ->orderByDesc('ativo')->orderBy('nome')->get(['id', 'nome', 'ativo']),
+            'segmentos' => DB::table('empresas')->whereNotNull('segmento')->distinct()->orderBy('segmento')->pluck('segmento'),
             'podeEditar' => Gate::allows('gerenciar'),
             'verDocumento' => $this->verDocumento(),
             'historico' => $this->modo === 'editar' ? $this->historico() : collect(),
@@ -232,6 +238,7 @@ class Clientes extends Component
             $q->where(fn (Builder $w) => $w->whereRaw('lower(e.codigo) like ?', [$termo])
                 ->orWhereRaw('lower(e.razao_social) like ?', [$termo])
                 ->orWhereRaw('lower(e.grupo) like ?', [$termo])
+                ->orWhereRaw('lower(e.segmento) like ?', [$termo])
                 ->when(strlen($digitos) >= 4 && Gate::allows('editar'), fn ($w) => $w->orWhere('e.documento', 'like', "%{$digitos}%")));
         }
         match ($this->situacao) {
@@ -269,6 +276,9 @@ class Clientes extends Component
         $equipe = User::query()->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
             ->orderBy('nome')->get(['id', 'nome', 'ativo'])
             ->mapWithKeys(fn ($u) => [$u->id => $u->nome.($u->ativo ? '' : ' (inativo)')])->all();
+        $auditores = User::query()->where('papel', User::PAPEL_AUDITOR)
+            ->orderBy('nome')->get(['id', 'nome', 'ativo'])
+            ->mapWithKeys(fn ($u) => [$u->id => $u->nome.($u->ativo ? '' : ' (inativo)')])->all();
 
         return $this->catalogo = new FiltrosAvancados(array_filter([
             CampoFiltro::texto('codigo', 'Código', 'e.codigo'),
@@ -276,9 +286,11 @@ class Clientes extends Component
             // LGPD: o CNPJ/CPF filtrado não vai para a URL (histórico do navegador, links compartilhados, logs).
             $this->verDocumento() ? CampoFiltro::texto('documento', 'CNPJ/CPF', 'e.documento', apenasDigitos: true, naUrl: false) : null,
             CampoFiltro::texto('grupo', 'Grupo', 'e.grupo'),
+            CampoFiltro::texto('segmento', 'Segmento', 'e.segmento'),
             CampoFiltro::numero('funcionarios', 'Funcionários', 'e.qtd_funcionarios'),
             CampoFiltro::lista('tipo_folha', 'Tipo de folha', 'e.tipo_folha', SalvarCliente::ROTULOS_TIPO),
             CampoFiltro::listaIds('analista', 'Analista', 'e.analista_id', $equipe, 'Sem analista'),
+            CampoFiltro::listaIds('auditor', 'Auditor', 'e.auditor_id', $auditores, 'Sem auditor'),
             CampoFiltro::texto('terceirizado', 'Terceirizado', 'e.terceirizado'),
             CampoFiltro::texto('canal_recebimento', 'Recebe informações por', 'e.canal_recebimento'),
             CampoFiltro::texto('canal_envio', 'Envia documentos por', 'e.canal_envio'),
@@ -343,6 +355,7 @@ class Clientes extends Component
     {
         $rotulos = ['codigo' => 'código', 'codigo_dominio' => 'código Domínio', 'razao_social' => 'razão social', 'documento' => 'CNPJ/CPF',
             'grupo' => 'grupo', 'qtd_funcionarios' => 'funcionários', 'tipo_folha' => 'tipo de folha', 'analista_id' => 'analista',
+            'segmento' => 'segmento', 'auditor_id' => 'auditor',
             // Campo extinto em 24/11/2026; o rótulo fica para ler o histórico antigo (histórico nunca é apagado).
             'resp_rescisao_id' => 'resp. rescisões (campo extinto)', 'terceirizado' => 'terceirizado', 'canal_recebimento' => 'canal de recebimento',
             'canal_envio' => 'canal de envio', 'observacao_fixa' => 'observação fixa', 'revisar' => 'revisar',

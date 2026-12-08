@@ -434,7 +434,8 @@ it('tela da folha: avisos de revisão antes do envio', function () {
     rdoSalvar($r, $this->ana, ['status' => 'revisao_interna']);
     $tela = Livewire::actingAs($this->ana)->test(Rotinas::class, ['competencia' => Competencia::sole()])
         ->call('abrir', $r->id)
-        ->assertSee('Na folha, marque “Revisado” antes de “Enviada ao cliente”.')
+        // Sem legenda fixa (08/12/2026): a orientação vem como recusa, ao tentar marcar a entrega.
+        ->assertDontSee('Na folha, marque “Revisado” antes de')
         ->call('marcarEtapa', rdoEtapaEntrega($r), true)
         ->assertSet('erro', 'Marque “Revisado” antes de “Enviada ao cliente”.');
     expect(caixaDeEtapa($tela->html(), 'marcarEtapa('.rdoEtapaEntrega($r).',')['marcada'])->toBeFalse();
@@ -444,10 +445,10 @@ it('tela da folha: avisos de revisão antes do envio', function () {
         ->assertSet('erro', null);
     expect(caixaDeEtapa($tela->html(), 'marcarEtapa('.rdoEtapaEntrega($r).',')['marcada'])->toBeTrue();
 
-    // Com a entrega já marcada, desmarcar "Revisado" mostra o texto padrão (não a dica da folha).
+    // Sem legendas fixas na caixa "Revisado" (instruções no "?" da tela).
     $tela->call('marcarRevisado', false)
         ->assertDontSee('Na folha, marque “Revisado” antes de')
-        ->assertSee('Para concluir a partir da revisão, “Revisado” precisa estar marcado.');
+        ->assertDontSee('Para concluir a partir da revisão, “Revisado” precisa estar marcado.');
 });
 
 /**

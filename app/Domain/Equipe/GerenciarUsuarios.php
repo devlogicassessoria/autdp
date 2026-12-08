@@ -22,6 +22,7 @@ class GerenciarUsuarios
         $nome = trim($nome);
         $email = mb_strtolower(trim($email));
         $this->validar($nome, $email, $papel);
+        $analista = $analista && $papel !== User::PAPEL_AUDITOR;   // auditor nunca é analista (08/12/2026)
         if (User::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
             throw new DomainException("Já existe usuário com o e-mail {$email}.");
         }
@@ -52,6 +53,9 @@ class GerenciarUsuarios
             'ativo' => $dados['ativo'] ?? $u->ativo,
         ];
         $this->validar($novo['nome'], $novo['email'], $novo['papel']);
+        if ($novo['papel'] === User::PAPEL_AUDITOR) {
+            $novo['analista'] = false;   // auditor nunca é analista (08/12/2026)
+        }
         if ($novo['email'] !== $u->email && User::query()->whereRaw('lower(email) = ?', [$novo['email']])->whereKeyNot($u->id)->exists()) {
             throw new DomainException("Já existe usuário com o e-mail {$novo['email']}.");
         }
@@ -59,6 +63,23 @@ class GerenciarUsuarios
         if ($u->isGerente() && $u->ativo && ($novo['papel'] !== User::PAPEL_GERENTE || ! $novo['ativo'])
             && User::query()->where('papel', User::PAPEL_GERENTE)->where('ativo', true)->whereKeyNot($u->id)->doesntExist()) {
             throw new DomainException('Este é o único gerente ativo: crie ou ative outro gerente antes.');
+        }
+
+        // Auditoria (08/12/2026): quem é auditor de empresas só muda de cargo ou é inativado depois de trocado no cadastro dos clientes.
+        if ($u->isAuditor() && ($novo['papel'] !== User::PAPEL_AUDITOR || ! $novo['ativo'])
+            && ($n = DB::table('empresas')->where('auditor_id', $u->id)->count()) > 0) {
+            throw new DomainException("Este usuário é auditor de {$n} empresa(s): troque o auditor no cadastro dos clientes antes de mudar o cargo ou inativar.");
+        }
+
+        // Auditoria (08/12/2026): quem vira auditor não pode continuar com trabalho que não conseguiria editar
+        // (nem auditaria o próprio trabalho).
+        if (! $u->isAuditor() && $novo['papel'] === User::PAPEL_AUDITOR) {
+            $empresas = DB::table('empresas')->where('analista_id', $u->id)->count();
+            $abertos = DB::table('registros')->where('responsavel_id', $u->id)->whereNotIn('status', ['concluida', 'nao_aplicavel', 'suspensa'])->count()
+                + DB::table('solicitacoes')->where('responsavel_id', $u->id)->whereNotIn('status', ['concluida', 'suspensa'])->count();
+            if ($empresas > 0 || $abertos > 0) {
+                throw new DomainException("Este usuário é analista de {$empresas} empresa(s) e responsável por {$abertos} item(ns) em aberto: repasse no cadastro dos clientes antes de mudar o cargo para auditor.");
+            }
         }
 
         $mudou = [];
@@ -111,8 +132,8 @@ class GerenciarUsuarios
         if (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 180 || str_ends_with($email, '.invalid')) {
             throw new DomainException('E-mail inválido.');
         }
-        if (! in_array($papel, [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR, User::PAPEL_VISUALIZADOR], true)) {
-            throw new DomainException('Papel inválido: gerente, colaborador ou visualizador.');
+        if (! in_array($papel, User::PAPEIS, true)) {
+            throw new DomainException('Papel inválido: gerente, colaborador, auditor ou visualizador.');
         }
     }
 }

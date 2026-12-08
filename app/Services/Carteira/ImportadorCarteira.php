@@ -39,6 +39,13 @@ class ImportadorCarteira
         'analista_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
     ];
 
+    /**
+     * Segmento gravado quando a classificação da planilha é PRODUTOR RURAL (08/12/2026): o tipo de folha continua
+     * "variavel"; o segmento é separado do grupo de empresas e só é preenchido se estiver vazio (nunca sobrescreve
+     * o que a gerência definiu).
+     */
+    public const SEGMENTO_PRODUTOR_RURAL = 'Produtor rural';
+
     /** Classificações da planilha mensal do DP → tipo_folha. */
     private const CLASSIFICACOES = [
         'FOLHA VARIAVEL' => 'variavel',
@@ -92,9 +99,11 @@ class ImportadorCarteira
         $plano = new PlanoImportacao;
         $linhas = $this->lerCsv($arquivo, $plano);
 
-        // Só usuários marcados como analista; comparação sem acento ("JOAO" = "JOÃO").
+        // Só usuários marcados como analista e com cargo que edita (auditor nunca é analista, 08/12/2026);
+        // comparação sem acento ("JOAO" = "JOÃO").
         $this->analistas = [];
-        foreach (User::query()->where('analista', true)->orderBy('id')->get(['id', 'nome']) as $u) {
+        foreach (User::query()->where('analista', true)->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])
+            ->orderBy('id')->get(['id', 'nome']) as $u) {
             $this->analistas[$this->chave($u->nome)] ??= ['id' => $u->id, 'nome' => $u->nome];
         }
 
@@ -345,6 +354,7 @@ class ImportadorCarteira
             'razao_social' => $l['razao_social'],
             'documento' => $documento,
             'grupo' => $this->vazioParaNulo(mb_strtoupper($l['grupo'])),
+            'segmento' => $this->semAcento(trim($l['tipo_folha'])) === 'PRODUTOR RURAL' ? self::SEGMENTO_PRODUTOR_RURAL : null,
             'qtd_funcionarios' => ctype_digit($qtd) ? (int) $qtd : null,
             'tipo_folha' => $tipo,
             'analista' => $analista,
@@ -397,6 +407,11 @@ class ImportadorCarteira
             $campos['revisar'] = [$empresa->revisar, $novos === [] ? null : implode('; ', $novos)];
         }
 
+        // Segmento (08/12/2026): só preenche o vazio; nunca apaga nem troca o que a gerência definiu.
+        if ($dados['segmento'] !== null && $empresa->segmento === null) {
+            $campos['segmento'] = [null, $dados['segmento']];
+        }
+
         $inicioAtual = $empresa->inicio_competencia?->format('Y-m-d');
         if ($dados['inicio_competencia'] !== null && $dados['inicio_competencia'] !== $inicioAtual) {
             $plano->avisos[] = "Código {$dados['codigo']}: inicio_competencia no arquivo ({$dados['inicio_competencia']}) difere do cadastro ({$inicioAtual}) — mantido o cadastro.";
@@ -439,6 +454,7 @@ class ImportadorCarteira
 
         // Empresa nova sem tipo de folha: entra como sem_folha (nenhum serviço gerado) e marcada para revisão.
         $atributos['tipo_folha'] ??= 'sem_folha';
+        $atributos['segmento'] = $dados['segmento'];
 
         return $this->resolverIds($atributos);
     }

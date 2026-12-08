@@ -4,11 +4,14 @@ namespace App\Livewire;
 
 use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Auditoria;
 use App\Domain\Rotinas\AlteracaoEmMassa;
 use App\Domain\Rotinas\AlteracaoRegistro;
 use App\Domain\Rotinas\AplicarEmMassa;
 use App\Domain\Rotinas\AtualizarRegistro;
+use App\Domain\Rotinas\DevolverAuditoria;
 use App\Domain\Rotinas\Indicadores;
+use App\Domain\Rotinas\MarcarAuditado;
 use App\Domain\Rotinas\MarcarEtapa;
 use App\Domain\Rotinas\MarcarRevisado;
 use App\Domain\Rotinas\RotinaException;
@@ -72,14 +75,14 @@ class Rotinas extends Component
 
     /**
      * Situações escolhidas, separadas por vírgula (OU entre elas; '' = todas): status gravados (incluindo os vencidos),
-     * em_atraso (calculado) e aguardando_validacao. Ver SITUACOES.
+     * em_atraso (calculado), aguardando_validacao e aguardando_auditoria. Ver SITUACOES.
      */
     #[Url(except: '')]
     public string $situacao = '';
 
     /** Opções do filtro de situação, na ordem da tela. */
     public const SITUACOES = [Situacao::EM_ATRASO, 'pendente', 'em_andamento', 'aguardando_documentacao', Indicadores::AGUARDANDO_VALIDACAO,
-        Situacao::REVISAO_INTERNA, 'concluida', 'suspensa', 'nao_aplicavel'];
+        Situacao::REVISAO_INTERNA, Indicadores::AGUARDANDO_AUDITORIA, 'concluida', 'suspensa', 'nao_aplicavel'];
 
     /** '' todos · 'eu' · 'nenhum' · id do usuário */
     #[Url(except: '')]
@@ -132,6 +135,13 @@ class Rotinas extends Component
     #[Locked]
     public int $rodadaRevisado = 0;
 
+    /** Igual a $rodadaEtapas, para a caixa "Auditado" (08/12/2026). */
+    #[Locked]
+    public int $rodadaAuditado = 0;
+
+    /** Motivo da devolução pela auditoria (08/12/2026). */
+    public string $motivoDevolucao = '';
+
     // ---- alteração em massa
     /** '' fora do modo · selecao · confirmacao · resultado */
     #[Locked]
@@ -176,9 +186,9 @@ class Rotinas extends Component
 
     public bool $massaSemEtapaEntrega = false;
 
-    /** @var array{empresas: list<array<string, mixed>>, semEntrega: list<array<string, mixed>>, semRevisado: list<array<string, mixed>>} */
+    /** @var array{empresas: list<array<string, mixed>>, semEntrega: list<array<string, mixed>>, semRevisado: list<array<string, mixed>>, semAuditoria: list<array<string, mixed>>} */
     #[Locked]
-    public array $massaConfirmacao = ['empresas' => [], 'semEntrega' => [], 'semRevisado' => []];
+    public array $massaConfirmacao = ['empresas' => [], 'semEntrega' => [], 'semRevisado' => [], 'semAuditoria' => []];
 
     /** @var array<string, mixed>|null */
     #[Locked]
@@ -326,6 +336,10 @@ class Rotinas extends Component
             'semRevisado' => $alteracao->status === 'concluida'
                 ? $aplicar->semRevisado(auth()->user(), $this->competenciaId, $alteracao->servico, array_keys($alteracao->versoes))
                 : [],
+            // Empresa com auditor sem a auditoria completa (08/12/2026): concluir recusa — avisa antes de aplicar.
+            'semAuditoria' => $alteracao->status === 'concluida'
+                ? $aplicar->semAuditoria(auth()->user(), $this->competenciaId, $alteracao->servico, array_keys($alteracao->versoes))
+                : [],
         ];
         $this->massaAssinatura = $alteracao->assinatura();
         $this->massaSemEtapaEntrega = false;
@@ -450,7 +464,7 @@ class Rotinas extends Component
     public function fecharPainel(): void
     {
         $this->reset(['registroId', 'versao', 'statusOriginal', 'status', 'pendencias', 'observacoes', 'responsavelId',
-            'dataConclusao', 'entregaConfirmada', 'semEtapaEntrega', 'motivo', 'mensagem', 'erro']);
+            'dataConclusao', 'entregaConfirmada', 'semEtapaEntrega', 'motivo', 'motivoDevolucao', 'mensagem', 'erro']);
     }
 
     public function salvar(AtualizarRegistro $atualizar): void
@@ -519,13 +533,51 @@ class Rotinas extends Component
         }
     }
 
+    /**
+     * Check "Auditado" da auditoria (08/12/2026): auditor da empresa ou gerência. Não recarrega o formulário.
+     */
+    public function marcarAuditado(bool $auditado, MarcarAuditado $marcar): void
+    {
+        $registro = $this->registro($this->registroId);
+        Gate::authorize('auditar', $registro);
+
+        try {
+            $mudou = $marcar->executar($registro->id, $auditado, auth()->user());
+            $this->erro = null;
+            $this->mensagem = $mudou ? ($auditado ? 'Marcada como auditada.' : '“Auditado” desmarcado.') : '“Auditado” já estava assim.';
+        } catch (RotinaException $e) {
+            $this->mensagem = null;
+            $this->erro = $e->getMessage();
+        } finally {
+            $this->rodadaAuditado++;
+        }
+    }
+
+    /** Devolução pela auditoria (08/12/2026): revisão interna → em andamento, com motivo. */
+    public function devolverAuditoria(DevolverAuditoria $devolver): void
+    {
+        $registro = $this->registro($this->registroId);
+        Gate::authorize('auditar', $registro);
+
+        try {
+            $devolver->executar($registro->id, $this->versao, $this->motivoDevolucao, auth()->user());
+            $this->carregar($registro->fresh());
+            $this->motivoDevolucao = '';
+            $this->erro = null;
+            $this->mensagem = 'Devolvida para correção (em andamento).';
+        } catch (RotinaException $e) {
+            $this->mensagem = null;
+            $this->erro = $e->getMessage();
+        }
+    }
+
     /** Registro desta competência (nunca de outra, mesmo que o id venha do navegador). */
     private function registro(?int $id): Registro
     {
         abort_if($id === null, 404);
 
         return Registro::query()->where('competencia_id', $this->competenciaId)
-            ->with(['competencia', 'empresa', 'servico', 'responsavel', 'revisadoPor'])
+            ->with(['competencia', 'empresa.auditor', 'servico', 'responsavel', 'revisadoPor', 'auditadoPor'])
             ->findOrFail($id);
     }
 
@@ -602,6 +654,9 @@ class Rotinas extends Component
             }
             if (in_array(Indicadores::AGUARDANDO_VALIDACAO, $situacoes, true)) {
                 $q->orWhereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings());
+            }
+            if (in_array(Indicadores::AGUARDANDO_AUDITORIA, $situacoes, true)) {
+                $q->orWhereRaw(Indicadores::aguardandoAuditoriaSql());
             }
         });
     }
@@ -810,6 +865,7 @@ class Rotinas extends Component
             ->leftJoin('usuarios as u', 'u.id', '=', 'r.responsavel_id')
             ->select('r.id', 'r.empresa_id', 'r.servico_codigo', 'r.status', 'r.prazo', 'r.tipo_folha', 'u.nome as responsavel')
             ->selectRaw("(r.status = 'revisao_interna' AND r.revisado_em IS NOT NULL) AS revisado")
+            ->selectRaw("(r.status = 'revisao_interna' AND r.auditado_em IS NOT NULL) AS auditado")
             ->selectRaw('(SELECT count(*) FILTER (WHERE re.concluida) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_ok')
             ->selectRaw('(SELECT count(*) FROM registro_etapas re WHERE re.registro_id = r.id) AS etapas_total')
             ->selectRaw(Indicadores::aguardandoValidacaoSql().' AS aguardando_validacao', Indicadores::aguardandoValidacaoBindings())
@@ -848,6 +904,10 @@ class Rotinas extends Component
 
         $totais[Indicadores::AGUARDANDO_VALIDACAO] = Visibilidade::filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id), $usuario)
             ->whereRaw(Indicadores::aguardandoValidacaoSql(), Indicadores::aguardandoValidacaoBindings())
+            ->count();
+
+        $totais[Indicadores::AGUARDANDO_AUDITORIA] = Visibilidade::filtrar(DB::table('registros as r')->where('r.competencia_id', $competencia->id), $usuario)
+            ->whereRaw(Indicadores::aguardandoAuditoriaSql())
             ->count();
 
         return $totais;
@@ -904,6 +964,7 @@ class Rotinas extends Component
             : collect();
 
         $mudouStatus = $this->status !== $this->statusOriginal;
+        $auditada = $registro->empresa->auditor_id !== null;
 
         return [
             'registro' => $registro,
@@ -928,6 +989,12 @@ class Rotinas extends Component
             'mostraRevisado' => $registro->status === Situacao::REVISAO_INTERNA,
             'faltaRevisado' => $mudouStatus && $this->status === 'concluida'
                 && $registro->status === Situacao::REVISAO_INTERNA && $registro->revisado_em === null,
+            // Auditoria (08/12/2026): só em empresa com auditor.
+            'auditada' => $auditada,
+            'mostraAuditado' => $auditada && $registro->status === Situacao::REVISAO_INTERNA,
+            'podeAuditar' => Gate::allows('auditar', $registro),
+            'faltaAuditoria' => $auditada && $mudouStatus && $this->status === 'concluida'
+                && Auditoria::problemaAoConcluir($registro->status, 'concluida', true, $registro->revisado_em, $registro->auditado_em) !== null,
             'opcoesResponsavel' => $opcoesResponsavel,
         ];
     }
@@ -946,10 +1013,14 @@ class Rotinas extends Component
             'status' => 'Status: '.Situacao::rotulo($anterior['status'] ?? '?').' → '.Situacao::rotulo($novo['status'] ?? '?')
                 .(isset($novo['data_conclusao']) ? ' (conclusão '.$data($novo['data_conclusao']).')' : '')
                 .(isset($novo['sem_etapa_entrega']) ? " — concluída sem a etapa “{$novo['sem_etapa_entrega']}”" : '')
+                .(($novo['devolvida_auditoria'] ?? false) ? ' — devolvida pela auditoria' : '')
                 .(isset($novo['motivo']) ? " — motivo: {$novo['motivo']}" : '')
-                .(($novo['revisado'] ?? null) === false ? ' — “Revisado” desmarcado' : ''),
+                .(($novo['revisado'] ?? null) === false ? ' — “Revisado” desmarcado' : '')
+                .(($novo['auditado'] ?? null) === false ? ' — “Auditado” desmarcado' : ''),
             'etapa' => 'Etapa “'.($novo['descricao'] ?? '?').'” '.(($novo['concluida'] ?? false) ? 'marcada' : 'desmarcada'),
-            'revisado' => ($novo['revisado'] ?? false) ? 'Revisão interna: marcada como revisada' : 'Revisão interna: “Revisado” desmarcado',
+            'revisado' => (($novo['revisado'] ?? false) ? 'Revisão interna: marcada como revisada' : 'Revisão interna: “Revisado” desmarcado')
+                .(($novo['auditado'] ?? null) === false ? ' (e “Auditado”)' : ''),
+            'auditado' => ($novo['auditado'] ?? false) ? 'Auditoria: marcada como auditada' : 'Auditoria: “Auditado” desmarcado',
             'responsavel' => 'Responsável: '.($anterior['nome'] ?? 'ninguém').' → '.($novo['nome'] ?? 'ninguém'),
             'anotacoes' => implode(' e ', array_map(fn ($c) => $c === 'pendencias' ? 'Pendências' : 'Observações', $novo['campos'] ?? [])).' atualizadas',
             default => ucfirst(str_replace('_', ' ', $acao)),

@@ -21,7 +21,7 @@ class Usuario extends Command
     protected $signature = 'dp:usuario
         {acao : listar | criar | alterar | senha}
         {usuario? : id ou e-mail (alterar, senha)}
-        {--nome=} {--email=} {--papel= : gerente | colaborador | visualizador}
+        {--nome=} {--email=} {--papel= : gerente | colaborador | auditor | visualizador}
         {--analista} {--nao-analista} {--ativar} {--desativar}
         {--por= : e-mail ou id do gerente ativo responsável pela alteração (auditoria)}';
 

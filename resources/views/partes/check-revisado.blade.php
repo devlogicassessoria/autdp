@@ -1,6 +1,6 @@
 {{-- Check "Revisado" da revisão interna (02/12/2026), no painel das Rotinas e das Solicitações.
      Parâmetros: $item (registro ou solicitação, com revisado_em e revisadoPor), $travado (somente leitura),
-     $rodada (contador #[Locked] incrementado a cada clique), $dica (opcional, mostrada enquanto não revisado).
+     $rodada (contador #[Locked] incrementado a cada clique). Sem legenda fixa (instruções no "?" da tela).
      wire:key com o estado e a rodada: a cada clique a caixa é trocada pela do servidor, inclusive quando recusado. --}}
 @php $marcado = $item->revisado_em !== null; @endphp
 <h2>Revisão interna <small class="gravando-aviso" wire:loading wire:target="marcarRevisado">gravando…</small></h2>
@@ -13,9 +13,5 @@
     </label>
     @if ($marcado)
         <small class="suave">Revisado por {{ $item->revisadoPor?->nome ?? '—' }} em {{ $item->revisado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</small>
-    @elseif (! empty($dica))
-        <small class="suave">{{ $dica }}</small>
-    @else
-        <small class="suave">Marque depois de revisar. Para concluir a partir da revisão, “Revisado” precisa estar marcado.</small>
     @endif
 </div>

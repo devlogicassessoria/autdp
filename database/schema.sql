@@ -6,7 +6,8 @@
 
 -- ---------------------------------------------------------------- tipos
 CREATE TYPE tipo_folha       AS ENUM ('variavel', 'fixa', 'domestica', 'prolabore', 'sem_folha');
-CREATE TYPE papel_usuario    AS ENUM ('gerente', 'colaborador', 'visualizador');
+CREATE TYPE papel_usuario    AS ENUM ('gerente', 'colaborador', 'auditor', 'visualizador');
+-- auditor: 08/12/2026 (migration 2026_12_08_100000; ADD VALUE IF NOT EXISTS 'auditor' AFTER 'colaborador', fora de transação).
 CREATE TYPE status_atividade AS ENUM ('pendente', 'aguardando_documentacao', 'em_andamento', 'revisao_interna', 'concluida', 'suspensa', 'nao_aplicavel');
 -- revisao_interna: 30/11/2026 (migration 2026_11_30_100000; ALTER TYPE ... ADD VALUE IF NOT EXISTS 'revisao_interna' BEFORE 'concluida', fora de transação). Não é status final.
 CREATE TYPE status_competencia AS ENUM ('aberta', 'fechada');
@@ -51,11 +52,14 @@ CREATE TABLE empresas (
     ativo               boolean NOT NULL DEFAULT true,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
+    segmento            varchar(60),                   -- atividade (ex.: Produtor rural); separado do grupo (08/12/2026)
+    auditor_id          bigint REFERENCES usuarios(id), -- auditoria obrigatória quando preenchido (08/12/2026)
     CHECK (extract(day FROM inicio_competencia) = 1),
     CHECK (saida_competencia IS NULL OR extract(day FROM saida_competencia) = 1),
     CHECK (saida_competencia IS NULL OR saida_competencia >= inicio_competencia)
 );
 CREATE INDEX ON empresas (analista_id);
+CREATE INDEX empresas_auditor_id_idx ON empresas (auditor_id);
 CREATE INDEX ON empresas (tipo_folha) WHERE ativo;
 
 -- ---------------------------------------------------------------- catálogo de serviços
@@ -140,11 +144,16 @@ CREATE TABLE registros (
     tipo_folha           tipo_folha NOT NULL,             -- da empresa na abertura (congela prazo e etapas)
     revisado_em          timestamptz,                     -- check "Revisado" da revisão interna (02/12/2026)
     revisado_por_id      bigint REFERENCES usuarios(id),
+    auditado_em          timestamptz,                     -- check "Auditado" da auditoria (08/12/2026)
+    auditado_por_id      bigint REFERENCES usuarios(id),
     UNIQUE (competencia_id, empresa_id, servico_codigo),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND data_conclusao IS NOT NULL)),
     CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(pendencias), '') <> ''),
     CONSTRAINT registros_revisado_completo CHECK ((revisado_em IS NULL) = (revisado_por_id IS NULL)),
-    CONSTRAINT registros_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida'))
+    CONSTRAINT registros_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida')),
+    CONSTRAINT registros_auditado_completo CHECK ((auditado_em IS NULL) = (auditado_por_id IS NULL)),
+    CONSTRAINT registros_auditado_so_revisao_ou_concluida CHECK (auditado_em IS NULL OR status IN ('revisao_interna', 'concluida')),
+    CONSTRAINT registros_auditado_exige_revisado CHECK (auditado_em IS NULL OR revisado_em IS NOT NULL)
 );
 CREATE INDEX ON registros (competencia_id, servico_codigo, status);
 CREATE INDEX ON registros (responsavel_id) WHERE status NOT IN ('concluida', 'nao_aplicavel', 'suspensa');
@@ -153,6 +162,7 @@ CREATE INDEX ON registros (empresa_id);
 CREATE INDEX ON registros (servico_codigo);
 CREATE INDEX ON registros (atualizado_por);
 CREATE INDEX registros_revisado_por_id_idx ON registros (revisado_por_id);
+CREATE INDEX registros_auditado_por_id_idx ON registros (auditado_por_id);
 
 CREATE TABLE registro_etapas (
     registro_id   bigint NOT NULL REFERENCES registros(id) ON DELETE CASCADE,
@@ -242,6 +252,8 @@ CREATE TABLE solicitacoes (
     updated_at                 timestamptz NOT NULL DEFAULT now(),
     revisado_em                timestamptz,                         -- check "Revisado" da revisão interna (02/12/2026)
     revisado_por_id            bigint REFERENCES usuarios(id),
+    auditado_em                timestamptz,                         -- check "Auditado" da auditoria (08/12/2026)
+    auditado_por_id            bigint REFERENCES usuarios(id),
     CHECK (status <> 'concluida' OR (entrega_confirmada AND concluida_em IS NOT NULL)),
     CHECK (status <> 'aguardando_documentacao' OR coalesce(trim(documentacao_pendente), '') <> ''),
     CHECK (documentacao_completa OR documentacao_completa_em IS NOT NULL OR prazo IS NULL),  -- incompleta = sem prazo
@@ -252,13 +264,17 @@ CREATE TABLE solicitacoes (
     CONSTRAINT solicitacoes_completa_sem_data CHECK (NOT (documentacao_completa AND documentacao_completa_em IS NOT NULL)),
     CONSTRAINT solicitacoes_concluida_documentacao_completa CHECK (status <> 'concluida' OR documentacao_completa OR documentacao_completa_em IS NOT NULL),
     CONSTRAINT solicitacoes_revisado_completo CHECK ((revisado_em IS NULL) = (revisado_por_id IS NULL)),
-    CONSTRAINT solicitacoes_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida'))
+    CONSTRAINT solicitacoes_revisado_so_revisao_ou_concluida CHECK (revisado_em IS NULL OR status IN ('revisao_interna', 'concluida')),
+    CONSTRAINT solicitacoes_auditado_completo CHECK ((auditado_em IS NULL) = (auditado_por_id IS NULL)),
+    CONSTRAINT solicitacoes_auditado_so_revisao_ou_concluida CHECK (auditado_em IS NULL OR status IN ('revisao_interna', 'concluida')),
+    CONSTRAINT solicitacoes_auditado_exige_revisado CHECK (auditado_em IS NULL OR revisado_em IS NOT NULL)
 );
 CREATE INDEX ON solicitacoes (status, prazo);
 CREATE INDEX ON solicitacoes (empresa_id);
 CREATE INDEX ON solicitacoes (responsavel_id);
 CREATE INDEX ON solicitacoes (criada_por);
 CREATE INDEX solicitacoes_revisado_por_id_idx ON solicitacoes (revisado_por_id);
+CREATE INDEX solicitacoes_auditado_por_id_idx ON solicitacoes (auditado_por_id);
 
 CREATE TABLE solicitacao_etapas (
     solicitacao_id bigint NOT NULL REFERENCES solicitacoes(id) ON DELETE CASCADE,

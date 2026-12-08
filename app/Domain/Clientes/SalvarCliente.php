@@ -25,7 +25,9 @@ use Illuminate\Support\Facades\Gate;
  *   aberto de todos os tipos, inclusive rescisões, que ainda estavam com o analista anterior (as que a gerência
  *   já tinha passado para outra pessoa ficam como estão). Cada repasse gera histórico. Não existe mais
  *   responsável separado para rescisões (24/11/2026): o analista faz todas as obrigações da empresa;
- * - tipo de folha novo vale a partir da próxima competência (o registro congela o tipo na abertura).
+ * - tipo de folha novo vale a partir da próxima competência (o registro congela o tipo na abertura);
+ * - segmento (ex.: Produtor rural) é separado do grupo de empresas; auditor (cargo auditor) torna a auditoria
+ *   obrigatória antes de concluir (08/12/2026, regras §3 "Auditoria"). Trocar o auditor fica no histórico.
  */
 class SalvarCliente
 {
@@ -36,15 +38,15 @@ class SalvarCliente
 
     /** Campos gravados, na ordem do formulário. */
     public const CAMPOS = [
-        'codigo', 'codigo_dominio', 'razao_social', 'documento', 'grupo', 'qtd_funcionarios', 'tipo_folha',
-        'analista_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
+        'codigo', 'codigo_dominio', 'razao_social', 'documento', 'grupo', 'segmento', 'qtd_funcionarios', 'tipo_folha',
+        'analista_id', 'auditor_id', 'terceirizado', 'canal_recebimento', 'canal_envio', 'observacao_fixa',
         'revisar', 'inicio_competencia', 'saida_competencia', 'ativo',
     ];
 
     /** Formato do código do cliente (também usado pela importação de empresas sem folha). */
     public const PADRAO_CODIGO = '/^[A-Z0-9][A-Z0-9.\-\/]{0,19}$/';
 
-    private const TAMANHOS = ['grupo' => 80, 'terceirizado' => 80, 'canal_recebimento' => 60, 'canal_envio' => 60];
+    private const TAMANHOS = ['grupo' => 80, 'segmento' => 60, 'terceirizado' => 80, 'canal_recebimento' => 60, 'canal_envio' => 60];
 
     public function __construct(private GeradorRegistros $gerador) {}
 
@@ -185,6 +187,7 @@ class SalvarCliente
         }
 
         $analista = $this->usuario($d['analista_id'] ?? null, $atual?->analista_id, 'Analista');
+        $auditor = $this->auditor($d['auditor_id'] ?? null, $atual?->auditor_id === null ? null : (int) $atual->auditor_id);
 
         return [
             'codigo' => $codigo,
@@ -192,9 +195,11 @@ class SalvarCliente
             'razao_social' => $razao,
             'documento' => $documento,
             'grupo' => $curtos['grupo'],
+            'segmento' => $curtos['segmento'],
             'qtd_funcionarios' => $qtd === '' ? null : (int) $qtd,
             'tipo_folha' => $tipo,
             'analista_id' => $analista,
+            'auditor_id' => $auditor,
             'terceirizado' => $curtos['terceirizado'],
             'canal_recebimento' => $curtos['canal_recebimento'],
             'canal_envio' => $curtos['canal_envio'],
@@ -229,6 +234,7 @@ class SalvarCliente
         $v['saida_competencia'] = $e->saida_competencia?->format('Y-m-d');
         $v['qtd_funcionarios'] = $e->qtd_funcionarios === null ? null : (int) $e->qtd_funcionarios;
         $v['analista_id'] = $e->analista_id === null ? null : (int) $e->analista_id;
+        $v['auditor_id'] = $e->auditor_id === null ? null : (int) $e->auditor_id;
 
         return $v;
     }
@@ -291,6 +297,23 @@ class SalvarCliente
             ->whereIn('papel', [User::PAPEL_GERENTE, User::PAPEL_COLABORADOR])->exists();
         if (! $ok) {
             throw new ClienteException("{$rotulo}: escolha um usuário ativo da equipe.");
+        }
+
+        return $id;
+    }
+
+    /** Auditor (08/12/2026): usuário ativo com o cargo auditor. O já gravado continua aceito. */
+    private function auditor(mixed $valor, ?int $atual): ?int
+    {
+        $id = (int) $valor;
+        if ($id <= 0) {
+            return null;
+        }
+        if ($id === $atual) {
+            return $id;
+        }
+        if (! User::query()->whereKey($id)->where('ativo', true)->where('papel', User::PAPEL_AUDITOR)->exists()) {
+            throw new ClienteException('Auditor: escolha um usuário ativo com o cargo auditor.');
         }
 
         return $id;

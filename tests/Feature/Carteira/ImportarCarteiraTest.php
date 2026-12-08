@@ -359,3 +359,18 @@ it('arquivo sem a coluna resp_rescisao importa sem aviso sobre ela', function ()
 
     expect(Empresa::where('codigo', '100')->sole()->analista->nome)->toBe('KELEN');
 });
+
+it('PRODUTOR RURAL grava o segmento (separado do grupo) só quando o segmento está vazio', function () {
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'PRODUTOR RURAL', 'grupo' => 'fast'])])])->assertSuccessful();
+    $e = Empresa::where('codigo', '100')->sole();
+    expect($e->segmento)->toBe('Produtor rural')->and($e->grupo)->toBe('FAST')->and($e->tipo_folha)->toBe('variavel');
+
+    // Empresa já existente sem segmento ganha o segmento; o definido pela gerência nunca é trocado.
+    $e->update(['segmento' => null]);
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'PRODUTOR RURAL', 'grupo' => 'fast'])])])->assertSuccessful();
+    expect($e->fresh()->segmento)->toBe('Produtor rural');
+
+    $e->update(['segmento' => 'Agropecuária']);
+    $this->artisan('dp:importar-carteira', ['arquivo' => csvCarteira([linhaBase(['tipo_folha' => 'PRODUTOR RURAL', 'grupo' => 'fast'])])])->assertSuccessful();
+    expect($e->fresh()->segmento)->toBe('Agropecuária');
+});

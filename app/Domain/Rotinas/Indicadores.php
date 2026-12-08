@@ -17,6 +17,9 @@ final class Indicadores
 
     public const AGUARDANDO_VALIDACAO = 'aguardando_validacao';
 
+    /** Auditoria (08/12/2026): em revisão, com "Revisado", sem "Auditado", de empresa com auditor — a fila do auditor. */
+    public const AGUARDANDO_AUDITORIA = 'aguardando_auditoria';
+
     /** Situação efetiva (igual a v_registros_situacao, mas com "hoje" como parâmetro). Binding: [hoje]. */
     public static function situacaoSql(): string
     {
@@ -35,6 +38,13 @@ final class Indicadores
                         WHERE a.registro_id = r.id AND sa.descricao = ? AND a.concluida)
             AND EXISTS (SELECT 1 FROM registro_etapas b JOIN servico_etapas sb ON sb.id = b.etapa_id
                         WHERE b.registro_id = r.id AND sb.descricao = ? AND NOT b.concluida))";
+    }
+
+    /** Condição booleana de "aguardando auditoria" sobre registros "r" (sem bindings). */
+    public static function aguardandoAuditoriaSql(): string
+    {
+        return "(r.status = 'revisao_interna' AND r.revisado_em IS NOT NULL AND r.auditado_em IS NULL
+            AND EXISTS (SELECT 1 FROM empresas ea WHERE ea.id = r.empresa_id AND ea.auditor_id IS NOT NULL))";
     }
 
     /** @return list<string> */

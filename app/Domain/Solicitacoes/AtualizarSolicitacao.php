@@ -3,6 +3,7 @@
 namespace App\Domain\Solicitacoes;
 
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Auditoria;
 use App\Domain\Revisao\Revisado;
 use App\Models\Historico;
 use App\Models\Solicitacao;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Gate;
  * - revisão interna exige a etapa de entrega marcada e a documentação completa (30/11/2026);
  * - concluir a partir da revisão exige "Revisado" marcado, para todos; mudar de status limpa o "Revisado",
  *   menos ao concluir (02/12/2026, ver Revisado);
+ * - empresa com auditor (a empresa atual): concluir só a partir da revisão com "Revisado" e "Auditado", para todos;
+ *   o "Auditado" segue o "Revisado" ao mudar de status; trocar a empresa de uma solicitação em revisão limpa os dois
+ *   (08/12/2026, ver Auditoria);
  * - concluir exige confirmação de entrega e data; sem a etapa de entrega marcada, só gerente (2ª confirmação);
  * - desfazer conclusão: só gerente, com motivo; suspensa (inclusive "lançada por engano"): motivo. Nunca se exclui;
  * - responsável, empresa e data de recebimento: só gerente troca depois de criada; tipo não muda (etapas copiadas).
@@ -134,7 +138,27 @@ class AtualizarSolicitacao
             if ($completaEmAtual === null && $completaEm !== null && $s->status === 'aguardando_documentacao' && $para === 'aguardando_documentacao') {
                 $para = 'pendente';
             }
-            $this->status($s, $usuario, $a, $para, $motivo, $completaEm ?? $recebida, $hoje, $campos, $historico);
+            $auditada = Auditoria::auditorDaEmpresa($campos['empresa_id'] ?? $s->empresa_id) !== null;
+            // A revisão e a auditoria eram da empresa anterior: trocar a empresa e concluir no mesmo salvar não vale.
+            if (array_key_exists('empresa_id', $campos) && $s->status !== 'concluida' && $para === 'concluida'
+                && ($s->revisado_em !== null || $auditada)) {
+                throw new SolicitacaoException('Trocar a empresa recomeça a revisão e a auditoria: salve a troca antes de concluir.');
+            }
+            $this->status($s, $usuario, $a, $para, $motivo, $completaEm ?? $recebida, $hoje, $auditada, $campos, $historico);
+
+            // Auditoria (08/12/2026): a revisão e a auditoria eram da empresa anterior — trocar a empresa recomeça.
+            if (array_key_exists('empresa_id', $campos) && ($campos['status'] ?? $s->status) === Situacao::REVISAO_INTERNA
+                && ! array_key_exists('revisado_em', $campos) && $s->revisado_em !== null) {
+                $anteriorRev = ['revisado' => true, 'revisado_por_id' => $s->revisado_por_id, 'revisado_em' => $s->revisado_em->toIso8601String()];
+                $novoRev = ['revisado' => false, 'empresa_trocada' => true];
+                $campos += ['revisado_em' => null, 'revisado_por_id' => null];
+                if ($s->auditado_em !== null) {
+                    $anteriorRev += ['auditado' => true, 'auditado_por_id' => $s->auditado_por_id, 'auditado_em' => $s->auditado_em->toIso8601String()];
+                    $novoRev['auditado'] = false;
+                    $campos += ['auditado_em' => null, 'auditado_por_id' => null];
+                }
+                $historico[] = ['revisado', $anteriorRev, $novoRev];
+            }
 
             $statusFinal = $campos['status'] ?? $s->status;
             $incompleta = ! $s->documentacao_completa && $completaEm === null;
@@ -182,7 +206,7 @@ class AtualizarSolicitacao
      * @param  array<string, mixed>  $campos
      * @param  list<array{0: string, 1: array<string, mixed>|null, 2: array<string, mixed>}>  $historico
      */
-    private function status(Solicitacao $s, User $usuario, AlteracaoSolicitacao $a, string $para, ?string $motivo, string $inicio, string $hoje, array &$campos, array &$historico): void
+    private function status(Solicitacao $s, User $usuario, AlteracaoSolicitacao $a, string $para, ?string $motivo, string $inicio, string $hoje, bool $auditada, array &$campos, array &$historico): void
     {
         $de = $s->status;
         if ($de === $para) {
@@ -239,6 +263,19 @@ class AtualizarSolicitacao
                 'revisado_em' => $s->revisado_em->toIso8601String(),
             ];
             $novo['revisado'] = false;
+        }
+        if (($problema = Auditoria::problemaAoConcluir($de, $para, $auditada, $s->revisado_em, $s->auditado_em)) !== null) {
+            throw new SolicitacaoException($problema);
+        }
+        if ($s->auditado_em !== null && ! Auditoria::mantemAoMudar($para)) {
+            $campos['auditado_em'] = null;
+            $campos['auditado_por_id'] = null;
+            $anterior += [
+                'auditado' => true,
+                'auditado_por_id' => $s->auditado_por_id,
+                'auditado_em' => $s->auditado_em->toIso8601String(),
+            ];
+            $novo['auditado'] = false;
         }
 
         if ($para === 'concluida') {

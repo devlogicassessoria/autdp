@@ -34,4 +34,14 @@ class Empresa extends Model
     {
         return $this->belongsTo(User::class, 'analista_id');
     }
+
+    /**
+     * Auditor da empresa (08/12/2026): com ele, a auditoria é obrigatória antes de concluir.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function auditor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'auditor_id');
+    }
 }

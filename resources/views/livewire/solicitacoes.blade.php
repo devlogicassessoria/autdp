@@ -7,11 +7,20 @@
 <div>
     <div class="cabecalho">
         <h1>Solicitações por demanda</h1>
+        <x-ajuda titulo="Solicitações por demanda">
+            <ul>
+                <li>Prazo: 1º dia útil após o recebimento ou, se a documentação veio incompleta, após ela ficar completa. Enquanto incompleta, fica sem prazo.</li>
+                <li>Depois de registrada, só a gerência troca o responsável, a empresa e a data de recebimento. Solicitação concluída: só a gerência altera.</li>
+                <li>Revisão interna exige a etapa de entrega marcada e a documentação completa. Para concluir a partir da revisão, “Revisado” precisa estar marcado.</li>
+                <li>Empresa com auditor: só conclui pela revisão interna, com “Revisado” e “Auditado”.</li>
+                <li>Motivos (suspensão, desfazer conclusão, devolução) ficam no histórico: sem nome de funcionário nem dado de saúde.</li>
+                <li>Não registre senhas, logins de portais nem dados de saúde (CID, atestado). Afastamento: só tipo e datas.</li>
+            </ul>
+        </x-ajuda>
         @if ($podeCriar)
             <div class="direita"><button type="button" wire:click="nova">+ Nova solicitação</button></div>
         @endif
     </div>
-    <p class="descricao">Prazo: 1º dia útil após o recebimento ou, se a documentação veio incompleta, após ela ficar completa.</p>
 
     <div class="totais">
         @foreach (['abertas' => 'Em aberto', 'em_atraso' => 'Em atraso', 'aguardando_documentacao' => 'Aguardando documentação', 'sem_prazo' => 'Sem prazo (documentação incompleta)', Situacao::REVISAO_INTERNA => 'Revisão interna'] as $s => $rotulo)
@@ -83,7 +92,7 @@
                                 <td class="{{ $s->situacao === 'em_atraso' ? 'atraso' : '' }}">{{ $data($s->prazo) }}</td>
                                 <td>{{ $s->responsavel ?? 'Sem responsável' }}</td>
                                 <td class="num">{{ $s->etapas_ok }}/{{ $s->etapas_total }}</td>
-                                <td><span class="selo s-{{ $s->situacao }}">{{ Situacao::rotulo($s->situacao) }}</span>@if ($s->revisado) @include('partes.marca-revisado', ['texto' => $s->situacao === 'revisao_interna' ? '✓' : 'Revisão ✓'])@endif</td>
+                                <td><span class="selo s-{{ $s->situacao }}">{{ Situacao::rotulo($s->situacao) }}</span>@if ($s->revisado) @include('partes.marca-revisado', ['texto' => ($s->situacao === 'revisao_interna' ? '' : 'Revisão ').($s->auditado ? '✓✓' : '✓'), 'auditado' => $s->auditado])@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -131,7 +140,7 @@
                 </select>
                 <label for="n-func">Funcionário</label>
                 <input id="n-func" type="text" wire:model="form.funcionario_nome" maxlength="150">
-                <label for="n-titulo">Título (opcional)</label>
+                <label for="n-titulo">Título</label>
                 <input id="n-titulo" type="text" wire:model="form.titulo" maxlength="250">
                 <label for="n-rec">Recebida em</label>
                 <input id="n-rec" type="date" wire:model.live="form.recebida_em" max="{{ now()->toDateString() }}">
@@ -142,17 +151,15 @@
                 @endunless
                 <div class="aviso atencao">
                     @if ($painel['prazoPrevisto'])Prazo de entrega: <strong>{{ $data($painel['prazoPrevisto']) }}</strong>
-                    @else O prazo começa a contar quando a documentação ficar completa.@endif
+                    @else Sem prazo (documentação incompleta).@endif
                 </div>
                 <label for="n-resp">Responsável</label>
                 <select id="n-resp" wire:model="form.responsavel_id">
                     <option value="">Padrão do cadastro{{ $painel['padrao'] ? ' ('.$painel['padrao'].')' : '' }}</option>
                     @foreach ($painel['editores'] as $u)<option value="{{ $u->id }}">{{ $u->nome }}</option>@endforeach
                 </select>
-                <small class="suave">Depois de registrada, só a gerência troca o responsável.</small>
                 <label for="n-obs">Observações</label>
                 <textarea id="n-obs" rows="2" wire:model="form.observacoes" maxlength="2000"></textarea>
-                <small class="suave">Não registre senhas, logins de portais nem dados de saúde (CID, atestado). Afastamento: só tipo e datas.</small>
                 <div class="rodape">
                     <button type="button" class="secundario" wire:click="fecharPainel">Cancelar</button>
                     <button type="submit" wire:loading.attr="disabled" wire:target="criar">
@@ -201,9 +208,14 @@
             </ul>
 
             @if ($painel['mostraRevisado'])
-                @include('partes.check-revisado', ['item' => $s, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado, 'dica' => null])
+                @include('partes.check-revisado', ['item' => $s, 'travado' => $bloqueado, 'rodada' => $rodadaRevisado])
             @elseif ($s->status === 'concluida' && $s->revisado_em)
                 <p class="suave revisado-info">Revisão interna: revisado por {{ $s->revisadoPor?->nome ?? '—' }} em {{ $s->revisado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+            @endif
+            @if ($painel['mostraAuditado'])
+                @include('partes.check-auditado', ['item' => $s, 'podeAuditar' => $painel['podeAuditar'], 'rodada' => $rodadaAuditado])
+            @elseif ($s->status === 'concluida' && $s->auditado_em)
+                <p class="suave revisado-info">Auditoria: auditado por {{ $s->auditadoPor?->nome ?? '—' }} em {{ $s->auditado_em->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
             @endif
 
             <form wire:submit="salvar">
@@ -213,13 +225,14 @@
                     <select id="e-status" wire:model.live="form.status" @disabled($painel['statusTravado'])>
                         @foreach (Catalogo::STATUS as $st)<option value="{{ $st }}">{{ $st === 'suspensa' ? 'Suspensa / cancelada' : Situacao::rotulo($st) }}</option>@endforeach
                     </select>
-                    @if ($painel['statusTravado'])<small class="suave">Só a gerência altera solicitação concluída.</small>@endif
                     @if (($form['status'] ?? '') === 'revisao_interna' && $statusOriginal !== 'revisao_interna' && $painel['entregaPendente'])
                         <div class="aviso atencao">Marque a etapa “{{ $painel['entregaPendente'] }}” antes de pôr em revisão interna.</div>
                     @endif
 
                     @if ($painel['faltaRevisado'])
                         <div class="aviso atencao">Marque “Revisado” antes de concluir.</div>
+                    @elseif ($painel['faltaAuditoria'])
+                        <div class="aviso atencao">{{ \App\Domain\Revisao\Auditoria::MSG_CONCLUIR }}</div>
                     @endif
                     @if ($painel['pedeConclusao'])
                         <div class="bloco">
@@ -237,13 +250,13 @@
                         </div>
                     @endif
                     @if ($painel['pedeMotivo'])
-                        <label for="e-motivo">Motivo (fica no histórico — sem nome de funcionário nem dado de saúde)</label>
+                        <label for="e-motivo">Motivo</label>
                         <input id="e-motivo" type="text" wire:model="form.motivo" maxlength="2000">
                     @endif
 
                     <h2>Documentação</h2>
                     @if ($painel['recebeuIncompleta'])
-                        <label for="e-docem">Documentação completa em (vazio enquanto falta algo)</label>
+                        <label for="e-docem">Documentação completa em</label>
                         <input id="e-docem" type="date" wire:model.live="form.documentacao_completa_em" max="{{ now()->toDateString() }}">
                     @else
                         <p class="suave">Veio completa no recebimento.</p>
@@ -278,7 +291,6 @@
                     @endif
                     <label for="e-obs">Observações</label>
                     <textarea id="e-obs" rows="2" wire:model="form.observacoes" maxlength="2000"></textarea>
-                    <small class="suave">Não registre senhas, logins de portais nem dados de saúde.</small>
 
                     @unless ($bloqueado)
                         <div class="rodape">

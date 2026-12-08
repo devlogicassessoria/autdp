@@ -10,9 +10,22 @@
 <section class="cartao massa" aria-label="Alteração em massa">
     <div class="cartao-topo">
         <h2>Alterar em massa</h2>
+        <x-ajuda titulo="Alteração em massa">
+            <ul>
+                <li>Passos: escolher o serviço, as empresas e o que alterar → conferir → aplicar. Máximo de {{ AlteracaoEmMassa::LIMITE }} atividades por lote.</li>
+                <li>Cada atividade segue as mesmas regras da edição individual; a recusa de uma não desfaz as outras. As etapas são aplicadas primeiro, depois o status.</li>
+                <li>“Não aplicável”, desfazer conclusão e troca de responsável: só na edição individual.</li>
+                <li>Concluir: em revisão interna sem “Revisado”, ou de empresa com auditor sem “Auditado”, a atividade é recusada.</li>
+                <li>Revisão interna: na folha, atividade com a etapa de entrega marcada é recusada; nos demais serviços, a sem a etapa de entrega.</li>
+                <li>Aguardando documentação: atividade que ficar sem pendências é recusada.</li>
+                <li>Serviço com etapas por tipo de folha: cada atividade recebe só as do seu tipo.</li>
+                <li>O motivo da suspensão vale para o lote e fica no histórico (sem nome de funcionário nem dado de saúde). Das pendências e observações, o histórico guarda só que o campo mudou.</li>
+                <li>Não registre senhas, logins de portais nem dados de saúde.</li>
+            </ul>
+        </x-ajuda>
         <span class="suave">
-            @if ($massaPasso === 'selecao') 1. Escolha o serviço, as empresas e o que alterar
-            @elseif ($massaPasso === 'confirmacao') 2. Confira antes de aplicar
+            @if ($massaPasso === 'selecao') 1. Seleção
+            @elseif ($massaPasso === 'confirmacao') 2. Confirmação
             @else 3. Resultado
             @endif
         </span>
@@ -22,7 +35,7 @@
     @if ($massaErro)<div class="aviso erro" role="alert">{{ $massaErro }}</div>@endif
 
     @if ($massaPasso === 'selecao')
-        <label for="massaServico" style="margin-top:0">Serviço (obrigatório)</label>
+        <label for="massaServico" style="margin-top:0">Serviço</label>
         <select id="massaServico" wire:model.live="massaServico">
             <option value="">Escolha o serviço…</option>
             @foreach ($massa['servicos'] as $s)<option value="{{ $s->codigo }}">{{ $s->nome }}</option>@endforeach
@@ -35,7 +48,6 @@
                     <div class="acoes">
                         <button type="button" class="secundario pequeno-btn" wire:click="marcarTodasMassa">Marcar todas do filtro</button>
                         <button type="button" class="secundario pequeno-btn" wire:click="desmarcarTodasMassa">Desmarcar todas</button>
-                        <small class="suave">Máximo de {{ AlteracaoEmMassa::LIMITE }} atividades por lote.</small>
                     </div>
                     @if ($massaAviso)<div class="aviso info" role="status">{{ $massaAviso }}</div>@endif
                     @if ($massaAtividades === [])
@@ -60,34 +72,21 @@
                         <option value="">Não alterar</option>
                         @foreach (AlteracaoEmMassa::STATUS as $st)<option value="{{ $st }}">{{ Situacao::rotulo($st) }}</option>@endforeach
                     </select>
-                    <small class="suave">"Não aplicável", desfazer conclusão e troca de responsável só na edição individual.</small>
 
                     @if ($massaStatus === 'concluida')
                         <div class="bloco">
-                            <label for="massaDataConclusao">Data de conclusão (vale para todas)</label>
+                            <label for="massaDataConclusao">Data de conclusão</label>
                             <input id="massaDataConclusao" type="date" wire:model="massaDataConclusao" max="{{ now()->toDateString() }}">
                             <label class="opcao"><input type="checkbox" wire:model="massaEntregaConfirmada"> Confirmo que a entrega/transmissão foi feita em todas as empresas marcadas</label>
-                            <small class="suave">Atividade em revisão interna sem “Revisado” marcado é recusada.</small>
                         </div>
                     @endif
                     @if ($massaStatus === 'suspensa')
-                        <label for="massaMotivo">Motivo da suspensão (um só para o lote; fica no histórico — sem nome de funcionário nem dado de saúde)</label>
+                        <label for="massaMotivo">Motivo da suspensão</label>
                         <input id="massaMotivo" type="text" wire:model="massaMotivo" maxlength="2000">
-                    @endif
-                    @if ($massaStatus === 'revisao_interna')
-                        <small class="suave">{{ $massaServico === Servico::FOLHA
-                            ? 'Na folha, a revisão vem antes do envio: atividade com a etapa de entrega marcada (depois das etapas do lote) é recusada.'
-                            : 'Atividade sem a etapa de entrega marcada (depois das etapas do lote) é recusada.' }}</small>
-                    @endif
-                    @if ($massaStatus === 'aguardando_documentacao')
-                        <small class="suave">Atividade que ficar sem pendências é recusada: preencha Pendências abaixo, se precisar.</small>
                     @endif
 
                     @if ($massa['grupos']->isNotEmpty())
-                        <h3>Etapas <small class="suave">(etapas primeiro, depois o status)</small></h3>
-                        @if ($massa['porTipo'])
-                            <small class="suave">Este serviço tem etapas por tipo de folha: cada atividade recebe só as do seu tipo. Se nenhuma etapa escolhida for do tipo dela, a atividade é recusada.</small>
-                        @endif
+                        <h3>Etapas</h3>
                         @foreach ($massa['grupos'] as $grupo => $etapas)
                             <div class="bloco" wire:key="massa-grupo-{{ $massaServico }}-{{ $loop->index }}">
                                 @if ($massa['porTipo'])<strong>{{ $grupo }}</strong>@endif
@@ -116,7 +115,6 @@
                                 aria-label="{{ $rotulo }}"></textarea>
                         @endif
                     @endforeach
-                    <small class="suave">Não registre senhas, logins de portais nem dados de saúde. O histórico guarda só que o campo mudou, nunca o texto.</small>
 
                     <div class="acoes" style="margin-top:12px">
                         <button type="button" wire:click="revisarMassa" wire:loading.attr="disabled" wire:target="revisarMassa">Revisar alteração</button>
@@ -126,7 +124,7 @@
         @endif
 
     @elseif ($massaPasso === 'confirmacao')
-        @php $empresasLote = $massaConfirmacao['empresas']; $semEntrega = $massaConfirmacao['semEntrega']; $semRevisado = $massaConfirmacao['semRevisado'] ?? []; @endphp
+        @php $empresasLote = $massaConfirmacao['empresas']; $semEntrega = $massaConfirmacao['semEntrega']; $semRevisado = $massaConfirmacao['semRevisado'] ?? []; $semAuditoria = $massaConfirmacao['semAuditoria'] ?? []; @endphp
         <p><strong>{{ count($empresasLote) }} atividade(s)</strong> de <strong>{{ $massa['nomeServico'] }}</strong> — competência {{ $competencia->rotulo() }}.</p>
         <ul class="resumo-massa">
             @if ($massaStatus !== '')
@@ -166,6 +164,13 @@
             <div class="aviso atencao">
                 {{ count($semRevisado) }} atividade(s) em revisão interna sem “Revisado” marcado serão recusadas (marque “Revisado” antes de concluir):
                 @foreach ($semRevisado as $l){{ $l['codigo'] }}{{ $loop->last ? '.' : ', ' }}@endforeach
+            </div>
+        @endif
+
+        @if ($semAuditoria !== [])
+            <div class="aviso atencao">
+                {{ count($semAuditoria) }} atividade(s) de empresa com auditoria ainda sem “Auditado” serão recusadas (só concluem pela revisão interna, com “Revisado” e “Auditado”):
+                @foreach ($semAuditoria as $l){{ $l['codigo'] }}{{ $loop->last ? '.' : ', ' }}@endforeach
             </div>
         @endif
 

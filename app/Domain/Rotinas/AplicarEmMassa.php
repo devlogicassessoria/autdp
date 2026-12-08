@@ -162,6 +162,33 @@ class AplicarEmMassa
     }
 
     /**
+     * Atividades selecionadas (e visíveis ao usuário) de empresa com auditor que não estão em revisão com "Revisado"
+     * e "Auditado" (08/12/2026): concluir em massa as recusa. As em revisão sem "Revisado" já saem em semRevisado().
+     *
+     * @param  list<int>  $ids
+     * @return list<array{id: int, codigo: string, razao_social: string}>
+     */
+    public function semAuditoria(User $usuario, int $competenciaId, string $servico, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Visibilidade::filtrar(DB::table('registros as r'), $usuario)
+            ->join('empresas as e', 'e.id', '=', 'r.empresa_id')
+            ->where('r.competencia_id', $competenciaId)->where('r.servico_codigo', $servico)
+            ->whereIn('r.id', $ids)
+            ->whereNotNull('e.auditor_id')
+            ->whereNotIn('r.status', ['concluida', 'nao_aplicavel'])
+            ->where(fn (Builder $q) => $q->where('r.status', '<>', Situacao::REVISAO_INTERNA)
+                ->orWhere(fn (Builder $q) => $q->whereNotNull('r.revisado_em')->whereNull('r.auditado_em')))
+            ->orderBy('e.razao_social')->orderBy('r.id')
+            ->get(['r.id', 'e.codigo', 'e.razao_social'])
+            ->map(fn ($l) => ['id' => (int) $l->id, 'codigo' => (string) $l->codigo, 'razao_social' => (string) $l->razao_social])
+            ->all();
+    }
+
+    /**
      * @return ResultadoEmMassa aplicadas, sem alteração e recusadas (com motivo)
      *
      * @throws RotinaException|AuthorizationException lote inteiro recusado, nada gravado

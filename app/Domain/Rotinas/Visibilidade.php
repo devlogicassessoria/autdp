@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\DB;
  * Por serviço, cada usuário tem um escopo (usuario_visibilidade, definido pela gerência na tela Equipe):
  * - todas: vê todas as atividades do serviço;
  * - carteira: só a atividade de que é responsável (registros.responsavel_id) ou de empresa de que é o analista
- *   (empresas.analista_id, o atual);
+ *   (empresas.analista_id, o atual) ou o auditor (empresas.auditor_id, o atual — 08/12/2026);
  * - nenhuma: não vê o serviço.
- * Sem configuração vale o padrão do papel: gerente e visualizador "todas", colaborador "carteira".
+ * Sem configuração vale o padrão do papel: gerente e visualizador "todas", colaborador e auditor "carteira".
  * O gerente vê sempre tudo (não pode ser restringido). O escopo não dá permissão de escrita: isso continua com o papel.
  *
  * Único lugar da condição: a RegistroPolicy, o quadro, os totais, os filtros e os links das outras telas usam esta classe.
@@ -52,7 +52,7 @@ final class Visibilidade
     /** Escopo de quem não tem configuração para o serviço. */
     public static function padraoDoPapel(User $usuario): string
     {
-        return $usuario->papel === User::PAPEL_COLABORADOR ? self::CARTEIRA : self::TODAS;
+        return in_array($usuario->papel, [User::PAPEL_COLABORADOR, User::PAPEL_AUDITOR], true) ? self::CARTEIRA : self::TODAS;
     }
 
     /**
@@ -131,7 +131,8 @@ final class Visibilidade
                     ->where(fn ($d) => $d->where("{$alias}.responsavel_id", $usuario->id)
                         ->orWhereExists(fn (Builder $e) => $e->from('empresas as empresa_visivel')
                             ->whereColumn('empresa_visivel.id', "{$alias}.empresa_id")
-                            ->where('empresa_visivel.analista_id', $usuario->id))));
+                            ->where(fn (Builder $p) => $p->where('empresa_visivel.analista_id', $usuario->id)
+                                ->orWhere('empresa_visivel.auditor_id', $usuario->id)))));
             }
         });
     }

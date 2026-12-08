@@ -6,12 +6,22 @@
 <div>
     <div class="cabecalho">
         <h1>Clientes</h1>
+        <x-ajuda titulo="Clientes">
+            <p>Carteira do DP. O <strong>analista</strong> de cada cliente recebe as atividades das competências e todas as solicitações, inclusive rescisões. Só a gerência cadastra e altera.</p>
+            <ul>
+                <li><strong>Grupo</strong> (grupo de empresas, ex.: Fast) e <strong>segmento</strong> (ex.: Produtor rural) são independentes.</li>
+                <li><strong>Auditor</strong>: com ele, toda atividade e solicitação do cliente só conclui pela revisão interna, com “Revisado” e “Auditado”.</li>
+                <li>Domésticas não têm código na Domínio: use D01, D02…</li>
+                <li><strong>Revisar</strong>: motivos separados por “;”; vazio = cadastro conferido.</li>
+                <li>Ao trocar o analista, o repasse leva o que está em aberto nas competências abertas; o que a gerência já passou a outra pessoa fica como está.</li>
+                <li>Carteira por analista: clientes ativos; clique numa linha para filtrar a lista.</li>
+                <li>Não registre senhas, logins de portais nem dados de saúde.</li>
+            </ul>
+        </x-ajuda>
         @if ($podeEditar)
             <div class="direita"><button type="button" wire:click="novo">+ Novo cliente</button></div>
         @endif
     </div>
-    <p class="descricao">Carteira do DP. O analista de cada cliente define a carteira de cada pessoa: é ele que recebe as atividades
-        nas competências e todas as solicitações, inclusive rescisões. Só a gerência cadastra e altera.</p>
 
     <div class="totais">
         <button type="button" class="total s-abertas {{ $situacao === 'ativas' && $analista === '' ? 'ativo' : '' }}" wire:click="limparFiltros"><b>{{ $totais['ativas'] }}</b>Clientes ativos</button>
@@ -25,7 +35,6 @@
     <section class="cartao tabela">
         <div class="cartao-topo">
             <h2>Carteira por analista</h2>
-            <small class="suave">clientes ativos · clique para filtrar a lista</small>
         </div>
         <div class="rolagem">
             <table>
@@ -106,7 +115,8 @@
                                 <td class="suave">{{ $e->codigo }}</td>
                                 <td>
                                     <span class="nome-empresa" title="{{ $e->razao_social }}">{{ $e->razao_social }}</span>
-                                    @if ($e->grupo)<small class="suave">{{ $e->grupo }}</small>@endif
+                                    @if ($e->grupo || $e->segmento)<small class="suave">{{ $e->grupo ? 'Grupo '.$e->grupo : '' }}{{ $e->grupo && $e->segmento ? ' · ' : '' }}{{ $e->segmento }}</small>@endif
+                                    @if ($e->auditor_nome)<small class="suave" title="Auditoria obrigatória antes de concluir">Auditoria: {{ $e->auditor_nome }}</small>@endif
                                     @if ($e->revisar)<small style="color:var(--amarelo)" title="{{ $e->revisar }}">⚑ {{ \Illuminate\Support\Str::limit($e->revisar, 60) }}</small>@endif
                                 </td>
                                 @if ($verDocumento)<td style="white-space:nowrap">{{ Documento::formatar($e->documento) ?: '—' }}</td>@endif
@@ -174,7 +184,6 @@
                                 <label class="opcao" style="margin-top:24px"><input type="checkbox" wire:model="form.codigo_dominio"> Código da Domínio</label>
                             </div>
                         </div>
-                        <small class="suave">Domésticas não têm código na Domínio (use D01, D02…).</small>
                         <label for="c-razao">Razão social / nome</label>
                         <input id="c-razao" type="text" wire:model="form.razao_social" maxlength="200">
                         <div class="dupla">
@@ -183,10 +192,13 @@
                                 <input id="c-doc" type="text" wire:model="form.documento" maxlength="18" inputmode="numeric" @if (! $verDocumento) placeholder="oculto" @endif>
                             </div>
                             <div>
-                                <label for="c-grupo">Grupo</label>
+                                <label for="c-grupo">Grupo de empresas</label>
                                 <input id="c-grupo" type="text" wire:model="form.grupo" maxlength="80">
                             </div>
                         </div>
+                        <label for="c-segmento">Segmento</label>
+                        <input id="c-segmento" type="text" wire:model="form.segmento" maxlength="60" list="c-segmentos" placeholder="ex.: Produtor rural">
+                        <datalist id="c-segmentos">@foreach ($segmentos as $sg)<option value="{{ $sg }}">@endforeach</datalist>
 
                         <h2>Folha e carteira</h2>
                         <div class="dupla">
@@ -204,7 +216,7 @@
                         </div>
                         <div class="dupla">
                             <div>
-                                <label for="c-analista">Analista (carteira)</label>
+                                <label for="c-analista">Analista</label>
                                 <select id="c-analista" wire:model.live="form.analista_id">
                                     <option value="">Sem analista</option>
                                     @foreach ($equipe as $u)
@@ -215,13 +227,20 @@
                                 </select>
                             </div>
                             <div>
-                                <p class="suave" style="margin-top:1.6em"><small>O analista faz todas as obrigações do cliente, inclusive rescisões.</small></p>
+                                <label for="c-auditor">Auditor</label>
+                                <select id="c-auditor" wire:model="form.auditor_id">
+                                    <option value="">Sem auditoria</option>
+                                    @foreach ($auditores as $u)
+                                        @if ($u->ativo || (string) $u->id === (string) ($form['auditor_id'] ?? ''))
+                                            <option value="{{ $u->id }}">{{ $u->nome }}{{ $u->ativo ? '' : ' (inativo)' }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
                         @if ($modo === 'editar' && $podeEditar)
                             <label class="opcao"><input type="checkbox" wire:model="repassar">
-                                <span>Ao trocar o analista, passar para a nova pessoa as atividades e solicitações (inclusive rescisões)
-                                    <strong>em aberto</strong> nas competências abertas (o que a gerência já tinha passado para outra pessoa fica como está).</span></label>
+                                <span>Repassar ao novo analista o que está em aberto</span></label>
                         @endif
 
                         <h2>Atendimento</h2>
@@ -252,9 +271,8 @@
                         <h2>Anotações</h2>
                         <label for="c-obs" style="margin-top:0">Observação fixa</label>
                         <textarea id="c-obs" rows="2" wire:model="form.observacao_fixa" maxlength="2000"></textarea>
-                        <label for="c-rev">Revisar (motivos separados por “;” — vazio = conferido)</label>
+                        <label for="c-rev">Revisar</label>
                         <textarea id="c-rev" rows="2" wire:model="form.revisar" maxlength="2000"></textarea>
-                        <small class="suave">Não registre senhas, logins de portais nem dados de saúde.</small>
 
                         @unless ($bloqueado)
                             <div class="rodape">

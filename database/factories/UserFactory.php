@@ -37,6 +37,11 @@ class UserFactory extends Factory
         return $this->state(['papel' => User::PAPEL_VISUALIZADOR, 'analista' => false]);
     }
 
+    public function auditor(): static
+    {
+        return $this->state(['papel' => User::PAPEL_AUDITOR, 'analista' => false]);
+    }
+
     public function inativo(): static
     {
         return $this->state(['ativo' => false]);

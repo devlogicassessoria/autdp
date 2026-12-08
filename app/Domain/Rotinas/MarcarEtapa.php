@@ -3,6 +3,7 @@
 namespace App\Domain\Rotinas;
 
 use App\Domain\Prazos\Situacao;
+use App\Domain\Revisao\Auditoria;
 use App\Models\Competencia;
 use App\Models\Historico;
 use App\Models\Registro;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Gate;
  * Recebe o valor desejado (não "inverte"), para clique repetido ou tela desatualizada não desfazer o que outra pessoa fez.
  * Atividade concluída: só a gerência mexe nas etapas (desfazer conclusão também é só dela).
  * Folha em revisão interna sem "Revisado": a etapa de entrega não pode ser marcada (02/12/2026; a revisão vem antes do envio).
+ * Folha de empresa com auditor: a etapa de entrega só com revisão, "Revisado" e "Auditado" (08/12/2026).
  */
 class MarcarEtapa
 {
@@ -51,9 +53,14 @@ class MarcarEtapa
             if ((bool) $etapa->concluida === $concluida) {
                 return false;
             }
-            if ($concluida && $etapa->indica_entrega && $registro->servico_codigo === Servico::FOLHA
-                && $registro->status === Situacao::REVISAO_INTERNA && $registro->revisado_em === null) {
-                throw new RotinaException("Marque “Revisado” antes de “{$etapa->descricao}”.");
+            if ($concluida && $etapa->indica_entrega && $registro->servico_codigo === Servico::FOLHA) {
+                if ($registro->status === Situacao::REVISAO_INTERNA && $registro->revisado_em === null) {
+                    throw new RotinaException("Marque “Revisado” antes de “{$etapa->descricao}”.");
+                }
+                if ($registro->status !== 'concluida' && Auditoria::auditorDaEmpresa($registro->empresa_id) !== null
+                    && ($problema = Auditoria::problemaEntregaFolha($registro->status, $registro->revisado_em, $registro->auditado_em, $etapa->descricao)) !== null) {
+                    throw new RotinaException($problema);
+                }
             }
 
             DB::table('registro_etapas')

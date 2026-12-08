@@ -1,17 +1,23 @@
 @php
     use App\Domain\Equipe\ConfigurarVisibilidade;
     use App\Domain\Rotinas\Visibilidade;
-    $papeis = ['gerente' => 'Gerente', 'colaborador' => 'Colaborador', 'visualizador' => 'Visualizador'];
+    $papeis = \App\Models\User::ROTULOS_PAPEL;
     $curtos = [Visibilidade::TODAS => 'Todas', Visibilidade::CARTEIRA => 'Carteira', Visibilidade::NENHUMA => 'Não vê'];
 @endphp
 <div>
     <div class="cabecalho">
         <h1>Equipe</h1>
+        <x-ajuda titulo="Equipe — visibilidade nas Rotinas">
+            <p>O que cada pessoa vê de cada serviço nas Rotinas, independente do cargo:</p>
+            <ul>
+                <li><strong>Todas</strong>: todas as empresas.</li>
+                <li><strong>Carteira</strong>: só as atividades de que é responsável ou de empresas em que é a analista ou a auditora.</li>
+                <li><strong>Não vê</strong>: o serviço some do quadro.</li>
+            </ul>
+            <p>Sem configuração vale o padrão do cargo (colaborador e auditor: carteira; visualizador: todas). O gerente vê sempre tudo.
+                Ver não dá permissão de alterar: isso continua com o cargo.</p>
+        </x-ajuda>
     </div>
-    <p class="descricao">O que cada pessoa vê de cada serviço nas Rotinas, independente do cargo. <strong>Todas</strong>: todas as
-        empresas; <strong>Carteira</strong>: só as atividades de que é responsável ou de empresas em que é a analista;
-        <strong>Não vê</strong>: o serviço some do quadro. Sem configuração vale o padrão do cargo (colaborador: carteira;
-        visualizador: todas). O gerente vê sempre tudo. Ver não dá permissão de alterar: isso continua com o cargo.</p>
     @if ($erro && ! $usuario)<div class="aviso erro" role="alert">{{ $erro }}</div>@endif
 
     <section class="cartao tabela">
