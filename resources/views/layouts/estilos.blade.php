@@ -276,6 +276,12 @@
     .painel fieldset { border:0; padding:0; margin:0; min-width:0; }
     .painel .bloco { background:var(--fundo); border-radius:8px; padding:4px 12px 12px; margin-top:12px; }
     .painel .dupla { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+    .confirmacao-fundo { position:fixed; inset:0; z-index:60; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; padding:16px; }
+    .confirmacao-janela { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.25); width:min(480px, 100%); padding:20px; }
+    .confirmacao-janela p { margin:10px 0 14px; font-size:14px; }
+    .confirmacao-opcoes { display:flex; flex-direction:column; gap:4px; }
+    .confirmacao-opcoes small { margin-bottom:10px; font-size:12px; }
+    .confirmacao-rodape { display:flex; justify-content:flex-end; border-top:1px solid var(--borda); padding-top:12px; margin-top:4px; }
     .painel .rodape { position:sticky; bottom:0; background:var(--cartao); border-top:1px solid var(--borda); margin:16px -20px 0; padding:12px 20px; display:flex; gap:8px; justify-content:flex-end; }
     .resumo { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:13px; }
     .resumo .suave { font-size:12px; }

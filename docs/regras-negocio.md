@@ -14,6 +14,7 @@ Histórico de decisões:
 - 02/12/2026 — **check "Revisado" e revisão antes do envio na folha**: na revisão interna (rotinas e solicitações), concluir a partir dela exige "Revisado" marcado (quem e quando), para todos; na **folha**, a revisão interna vem **antes** de "Enviada ao cliente" (entrar em revisão não exige a etapa de entrega e é recusado com ela marcada; marcar a entrega em revisão exige "Revisado"). Demais serviços como antes. Prazos não mudam. Detalhes no §3, "Revisão interna", e no §5.
 - 02/12/2026 — **filtros avançados por condição** (igual, exceto, entre, em) e **ordenação por coluna** em Clientes, Solicitações, Pendências do Onvio e Rotinas. Detalhes no §3, "Filtros avançados e ordenação".
 - 08/12/2026 — **auditoria**: novo cargo **auditor** e **auditor por empresa** (cadastro de clientes). Empresa com auditor: toda atividade (todos os serviços) e toda solicitação só conclui a partir da revisão interna com "Revisado" **e** "Auditado" — **sem exceção**, inclusive para a gerência. Novo campo **segmento** da empresa (ex.: produtor rural), separado do **grupo** de empresas. Prazos não mudam. Detalhes no §3, "Auditoria".
+- 08/12/2026 — **troca do tipo de folha no cadastro do cliente**: com competência aberta em que a empresa já tem atividades, a gerência escolhe (pop-up) se a troca vale **agora** (também nas competências abertas) ou **a partir da próxima competência** (como antes). Detalhes no §6b.
 
 ## 1. Serviços recorrentes (por empresa e competência)
 
@@ -219,7 +220,16 @@ Acompanhamento (decisões de 23/11/2026):
 - Todos os usuários ativos consultam; **só a gerência cadastra e altera**. CNPJ/CPF não aparece para o visualizador. Cliente nunca é excluído: sai por "inativo" ou pela última competência atendida.
 - O **analista** do cliente define a carteira de cada pessoa: recebe as atividades na abertura da competência e todas as solicitações, inclusive rescisões (24/11/2026: deixou de existir o responsável de rescisões).
 - Trocar o analista **repassa** (opção marcada por padrão) o que está em aberto nas competências abertas: atividades não concluídas e solicitações em aberto que ainda estavam com o responsável anterior. O que a gerência já tinha passado a outra pessoa e o que está concluído ficam como estão. Cada repasse vai para o histórico.
-- Cliente novo ou reativado com competência aberta ganha as atividades na hora (§6). Trocar o tipo de folha vale a partir da próxima competência (o registro congela o tipo na abertura). Se o cliente deixa de ser atendido numa competência já aberta, a tela avisa — as atividades não são apagadas; a gerência marca "não aplicável" em Rotinas.
+- Cliente novo ou reativado com competência aberta ganha as atividades na hora (§6). Trocar o tipo de folha: o registro congela o tipo na abertura. Se a empresa já tem atividades em competência aberta, a tela pergunta (só gerência) se a troca vale **a partir da próxima competência** (as abertas ficam como estão) ou **agora** (08/12/2026). "Agora", em cada competência **aberta** (fechada nunca muda):
+  - atividade **concluída** não muda (entrega já feita; mantém o tipo anterior) — a tela avisa quantas;
+  - nas demais, o tipo congelado passa a ser o novo e o prazo é recalculado por ele;
+  - o novo tipo não prevê o serviço (§2) ou há exceção da empresa → `nao_aplicavel`, sem prazo ("Revisado"/"Auditado" são desmarcados e ficam no histórico); atividade `suspensa` continua suspensa (só perde o prazo);
+  - estava `nao_aplicavel` porque o tipo anterior não previa o serviço e o novo prevê → volta a `pendente`, com prazo e etapas. "Não aplicável" marcado pela gerência (o tipo anterior previa o serviço) continua não aplicável;
+  - as etapas passam a ser as do novo tipo (§4); etapa com a mesma descrição leva a marcação, e a etapa de entrega marcada passa para a entrega do novo tipo (os nomes variam, ex.: "Enviada"/"Enviado ao cliente"); as outras saem (as marcadas que saíram ficam no histórico);
+  - atividade em revisão interna (fora da folha) que ficar sem a entrega marcada volta a `em_andamento`, com "Revisado"/"Auditado" desmarcados;
+  - cada atividade alterada gera histórico (tipo de folha e, se mudou, status, com o motivo "tipo de folha alterado no cadastro do cliente"); a competência registra o resumo.
+
+  Se o cliente deixa de ser atendido numa competência já aberta, a tela avisa — as atividades não são apagadas; a gerência marca "não aplicável" em Rotinas.
 - **Grupo** (grupo de empresas, ex.: Fast) e **segmento** (atividade da empresa, ex.: produtor rural) são campos **separados**: uma empresa pode estar num grupo e ser de um segmento ao mesmo tempo. Segmento é texto livre editado pela gerência; a importação da carteira grava "Produtor rural" quando o tipo da planilha é PRODUTOR RURAL e o segmento está vazio (decisão de 08/12/2026).
 - **Auditor** do cliente (08/12/2026): só a gerência define; ver §3, "Auditoria".
 - Marcações automáticas de revisão: escolher o tipo de folha resolve "Tipo de folha vazio na importação"; cliente com folha e sem analista fica marcado "Empresa com folha sem analista".

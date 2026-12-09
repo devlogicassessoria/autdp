@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Domain\Clientes\ClienteException;
 use App\Domain\Clientes\SalvarCliente;
+use App\Domain\Competencias\AplicarTipoFolhaNasAbertas;
 use App\Livewire\Concerns\FiltrosEOrdenacao;
 use App\Models\Competencia;
 use App\Models\Empresa;
@@ -69,6 +70,15 @@ class Clientes extends Component
 
     /** Repassar atividades/solicitações em aberto (inclusive rescisões) quando o analista mudar. */
     public bool $repassar = true;
+
+    /**
+     * Pop-up da troca de tipo de folha (08/12/2026): competências abertas (rótulos) que a troca alcançaria.
+     * Preenchido quando o "Salvar" encontra tipo novo e competência aberta; a gerência escolhe agora ou na próxima.
+     *
+     * @var list<string>|null
+     */
+    #[Locked]
+    public ?array $perguntaTipo = null;
 
     /** @var list<string> */
     public array $mensagens = [];
@@ -153,7 +163,7 @@ class Clientes extends Component
 
     public function fecharPainel(): void
     {
-        $this->reset(['modo', 'empresaId', 'versao', 'form', 'erro', 'mensagens']);
+        $this->reset(['modo', 'empresaId', 'versao', 'form', 'erro', 'mensagens', 'perguntaTipo']);
         $this->repassar = true;
     }
 
@@ -162,13 +172,46 @@ class Clientes extends Component
         Gate::authorize('gerenciar');
         $this->erro = null;
         $this->mensagens = [];
+        if ($this->modo === 'editar' && $this->empresaId !== null) {
+            $atual = Empresa::query()->whereKey($this->empresaId)->value('tipo_folha');
+            $novo = (string) ($this->form['tipo_folha'] ?? '');
+            $alcancadas = AplicarTipoFolhaNasAbertas::competenciasAlcancadas($this->empresaId);
+            if ($novo !== '' && $novo !== $atual && $alcancadas->isNotEmpty()) {
+                $this->perguntaTipo = $alcancadas->map->rotulo()->values()->all();
+
+                return;
+            }
+        }
+        $this->gravar($salvar, false);
+    }
+
+    /** Resposta do pop-up da troca de tipo de folha: 'agora' (competências abertas também) ou 'proxima'. */
+    public function confirmarTipo(SalvarCliente $salvar, string $quando): void
+    {
+        Gate::authorize('gerenciar');
+        if ($this->perguntaTipo === null || ! in_array($quando, ['agora', 'proxima'], true)) {
+            abort(400);
+        }
+        $this->perguntaTipo = null;
+        $this->gravar($salvar, $quando === 'agora');
+    }
+
+    public function cancelarTipo(): void
+    {
+        $this->perguntaTipo = null;
+    }
+
+    private function gravar(SalvarCliente $salvar, bool $tipoAgora): void
+    {
+        $this->erro = null;
+        $this->mensagens = [];
         try {
             if ($this->modo === 'nova') {
                 $mensagens = $salvar->criar($this->form, auth()->user());
                 $codigo = mb_strtoupper(trim((string) $this->form['codigo']));
                 $this->abrir((int) Empresa::query()->whereRaw('upper(codigo) = ?', [$codigo])->value('id'));
             } elseif ($this->modo === 'editar' && $this->empresaId !== null) {
-                $mensagens = $salvar->alterar($this->empresaId, (string) $this->versao, $this->form, auth()->user(), $this->repassar);
+                $mensagens = $salvar->alterar($this->empresaId, (string) $this->versao, $this->form, auth()->user(), $this->repassar, $tipoAgora);
                 $this->abrir($this->empresaId);
                 $mensagens = $mensagens === [] ? ['Nada foi alterado.'] : $mensagens;
             } else {
@@ -224,6 +267,7 @@ class Clientes extends Component
             'podeEditar' => Gate::allows('gerenciar'),
             'verDocumento' => $this->verDocumento(),
             'historico' => $this->modo === 'editar' ? $this->historico() : collect(),
+            'tipoGravado' => $this->perguntaTipo !== null ? Empresa::query()->whereKey($this->empresaId)->value('tipo_folha') : null,
             ...$this->dadosFiltrosEOrdenacao(),
         ]);
     }

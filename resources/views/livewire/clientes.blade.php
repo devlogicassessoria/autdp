@@ -285,6 +285,30 @@
                     </fieldset>
                 </form>
 
+                @if ($perguntaTipo !== null)
+                    {{-- Troca de tipo de folha com competência aberta (08/12/2026): a gerência escolhe quando vale. --}}
+                    <div class="confirmacao-fundo" x-data x-init="$nextTick(() => $el.querySelector('button')?.focus())"
+                         @keydown.escape.window="$wire.cancelarTipo()">
+                        <div class="confirmacao-janela" role="dialog" aria-modal="true" aria-labelledby="tipo-titulo">
+                            <strong id="tipo-titulo">Alterar o tipo de folha</strong>
+                            <p>De <b>{{ $tipos[$tipoGravado] ?? $tipoGravado }}</b> para <b>{{ $tipos[$form['tipo_folha']] ?? $form['tipo_folha'] }}</b>.
+                                Já há atividades deste cliente em {{ count($perguntaTipo) > 1 ? 'competências abertas' : 'competência aberta' }}
+                                ({{ implode(', ', $perguntaTipo) }}). Quando a troca deve valer?</p>
+                            <div class="confirmacao-opcoes">
+                                <button type="button" wire:click="confirmarTipo('agora')" wire:loading.attr="disabled" wire:target="confirmarTipo">
+                                    Agora — alterar as rotinas de {{ implode(', ', $perguntaTipo) }}</button>
+                                <small class="suave">Prazos, aplicabilidade e etapas das atividades não concluídas passam a seguir o novo tipo. As concluídas não mudam.</small>
+                                <button type="button" class="secundario" wire:click="confirmarTipo('proxima')" wire:loading.attr="disabled" wire:target="confirmarTipo">
+                                    A partir da próxima competência</button>
+                                <small class="suave">As atividades já abertas mantêm o tipo e os prazos da abertura.</small>
+                            </div>
+                            <div class="confirmacao-rodape">
+                                <button type="button" class="secundario" wire:click="cancelarTipo">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 @if ($historico->isNotEmpty())
                     <h2>Histórico do cadastro</h2>
                     <ul class="historico">

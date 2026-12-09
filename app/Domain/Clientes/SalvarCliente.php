@@ -2,6 +2,7 @@
 
 namespace App\Domain\Clientes;
 
+use App\Domain\Competencias\AplicarTipoFolhaNasAbertas;
 use App\Domain\Competencias\GeradorRegistros;
 use App\Domain\Solicitacoes\Regras as RegrasSolicitacao;
 use App\Models\Competencia;
@@ -25,7 +26,8 @@ use Illuminate\Support\Facades\Gate;
  *   aberto de todos os tipos, inclusive rescisões, que ainda estavam com o analista anterior (as que a gerência
  *   já tinha passado para outra pessoa ficam como estão). Cada repasse gera histórico. Não existe mais
  *   responsável separado para rescisões (24/11/2026): o analista faz todas as obrigações da empresa;
- * - tipo de folha novo vale a partir da próxima competência (o registro congela o tipo na abertura);
+ * - tipo de folha novo vale a partir da próxima competência (o registro congela o tipo na abertura), salvo se a
+ *   gerência escolher aplicá-lo já às competências abertas (08/12/2026, AplicarTipoFolhaNasAbertas);
  * - segmento (ex.: Produtor rural) é separado do grupo de empresas; auditor (cargo auditor) torna a auditoria
  *   obrigatória antes de concluir (08/12/2026, regras §3 "Auditoria"). Trocar o auditor fica no histórico.
  */
@@ -48,7 +50,7 @@ class SalvarCliente
 
     private const TAMANHOS = ['grupo' => 80, 'segmento' => 60, 'terceirizado' => 80, 'canal_recebimento' => 60, 'canal_envio' => 60];
 
-    public function __construct(private GeradorRegistros $gerador) {}
+    public function __construct(private GeradorRegistros $gerador, private AplicarTipoFolhaNasAbertas $aplicarTipo) {}
 
     /** Versão da empresa para a trava otimista. */
     public static function versao(int $empresaId): ?string
@@ -83,13 +85,14 @@ class SalvarCliente
 
     /**
      * @param  array<string, mixed>  $dados
+     * @param  bool  $tipoAgora  aplicar o novo tipo de folha também às competências abertas (padrão: só na próxima)
      * @return list<string> mensagens para a tela (vazia = nada mudou)
      */
-    public function alterar(int $empresaId, string $versao, array $dados, User $autor, bool $repassar = true): array
+    public function alterar(int $empresaId, string $versao, array $dados, User $autor, bool $repassar = true, bool $tipoAgora = false): array
     {
         Gate::forUser($autor)->authorize('gerenciar');
 
-        return DB::transaction(function () use ($empresaId, $versao, $dados, $autor, $repassar) {
+        return DB::transaction(function () use ($empresaId, $versao, $dados, $autor, $repassar, $tipoAgora) {
             $empresa = Empresa::query()->lockForUpdate()->findOrFail($empresaId);
             if (self::versao($empresaId) !== $versao) {
                 throw new ClienteException('Este cliente foi alterado por outra pessoa enquanto você editava. Reabra o cadastro para ver a versão atual.');
@@ -122,11 +125,14 @@ class SalvarCliente
             $empresa->refresh();
 
             $mensagens = ['Cadastro atualizado.', ...$this->gerarRegistros($empresa, $autor)];
+            if ($tipoAgora && array_key_exists('tipo_folha', $alterados)) {
+                array_push($mensagens, ...$this->aplicarTipo->executar($empresa, (string) $anterior['tipo_folha'], $autor));
+            }
             if ($repassar && array_key_exists('analista_id', $alterados)) {
                 array_push($mensagens, ...$this->repassar($antes, $empresa, $autor));
             }
 
-            return [...$mensagens, ...$this->avisos($empresa, $alterados)];
+            return [...$mensagens, ...$this->avisos($empresa, $alterados, $tipoAgora)];
         });
     }
 
@@ -410,14 +416,12 @@ class SalvarCliente
      * @param  array<string, mixed>  $alterados
      * @return list<string>
      */
-    private function avisos(Empresa $empresa, array $alterados): array
+    private function avisos(Empresa $empresa, array $alterados, bool $tipoAgora): array
     {
         $avisos = [];
-        $abertas = Competencia::query()->where('status', Competencia::ABERTA)
-            ->whereExists(fn ($q) => $q->from('registros as r')->whereColumn('r.competencia_id', 'competencias.id')->where('r.empresa_id', $empresa->id))
-            ->orderBy('referencia')->get();
+        $abertas = AplicarTipoFolhaNasAbertas::competenciasAlcancadas($empresa->id);
 
-        if (array_key_exists('tipo_folha', $alterados) && $abertas->isNotEmpty()) {
+        if (! $tipoAgora && array_key_exists('tipo_folha', $alterados) && $abertas->isNotEmpty()) {
             $avisos[] = 'Atenção: o novo tipo de folha vale a partir da próxima competência. Na(s) competência(s) já aberta(s) ('
                 .$abertas->map->rotulo()->implode(', ').') as atividades mantêm o tipo e os prazos da abertura.';
         }

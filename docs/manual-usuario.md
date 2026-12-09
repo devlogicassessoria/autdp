@@ -67,6 +67,10 @@ O que continua aparecendo na tela: avisos que são **resposta ao que a pessoa fe
 - Domésticas não têm código na Domínio: use D01, D02…
 - **Revisar**: motivos separados por ";"; vazio = cadastro conferido.
 - "Repassar ao novo analista o que está em aberto": ao trocar o analista, leva as atividades e solicitações em aberto nas competências abertas; o que a gerência já tinha passado a outra pessoa fica como está.
+- Trocar o **tipo de folha** de um cliente que já tem atividades numa competência aberta abre uma janela de confirmação:
+  - **Agora** — as atividades não concluídas da(s) competência(s) aberta(s) passam a seguir o novo tipo: prazo recalculado, serviços que deixam de existir viram "não aplicável", os que passam a existir voltam a "pendente" e as etapas mudam para as do novo tipo (as marcações com o mesmo nome e a da entrega são mantidas). Atividades concluídas não mudam; suspensas continuam suspensas.
+  - **A partir da próxima competência** — o cadastro muda, mas as atividades já abertas mantêm o tipo e os prazos da abertura.
+  - **Cancelar** — nada é gravado.
 - Carteira por analista: clientes ativos; clique numa linha para filtrar a lista.
 
 ## Pendências do Onvio

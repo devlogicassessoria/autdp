@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Domain\Clientes\SalvarCliente;
 use App\Domain\Competencias\CompetenciaEscolhida;
 use App\Domain\Prazos\Situacao;
 use App\Domain\Revisao\Auditoria;
@@ -1022,6 +1023,12 @@ class Rotinas extends Component
                 .(($novo['auditado'] ?? null) === false ? ' (e “Auditado”)' : ''),
             'auditado' => ($novo['auditado'] ?? false) ? 'Auditoria: marcada como auditada' : 'Auditoria: “Auditado” desmarcado',
             'responsavel' => 'Responsável: '.($anterior['nome'] ?? 'ninguém').' → '.($novo['nome'] ?? 'ninguém'),
+            'tipo_folha' => 'Tipo de folha: '.(SalvarCliente::ROTULOS_TIPO[$anterior['tipo_folha'] ?? ''] ?? '?')
+                .' → '.(SalvarCliente::ROTULOS_TIPO[$novo['tipo_folha'] ?? ''] ?? '?').' (cadastro do cliente)'
+                .(($anterior['prazo'] ?? null) !== ($novo['prazo'] ?? null)
+                    ? ' — prazo '.($data($anterior['prazo'] ?? null) ?: 'nenhum').' → '.($data($novo['prazo'] ?? null) ?: 'nenhum') : '')
+                .(($novo['marcacoes_perdidas'] ?? []) !== []
+                    ? ' — etapas marcadas que saíram: '.implode(', ', $novo['marcacoes_perdidas']) : ''),
             'anotacoes' => implode(' e ', array_map(fn ($c) => $c === 'pendencias' ? 'Pendências' : 'Observações', $novo['campos'] ?? [])).' atualizadas',
             default => ucfirst(str_replace('_', ' ', $acao)),
         }.(isset($novo['lote']) ? ' (alteração em massa)' : '');
